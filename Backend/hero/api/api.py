@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List
 from uuid import UUID
 
+from app.cache import public_cache
 from database.database import get_db
 from logs.service.service import create_user_action_log
 
@@ -23,7 +24,7 @@ from admin.service.service import get_current_admin
 router = APIRouter(prefix="/heroes", tags=["heroes"])
 
 
-@router.get("/", response_model=List[HeroOut])
+@router.get("/", response_model=List[HeroOut], dependencies=[Depends(public_cache)])
 def list_heroes(
     skip: int = 0,
     limit: int = 50,
@@ -64,7 +65,7 @@ def read_hero_by_uuid(
     return serialize_hero_media(db_hero)
 
 
-@router.get("/by-type/{hero_type}", response_model=List[HeroOut])
+@router.get("/by-type/{hero_type}", response_model=List[HeroOut], dependencies=[Depends(public_cache)])
 def read_heroes_by_type(
     hero_type: str,
     db: Session = Depends(get_db),

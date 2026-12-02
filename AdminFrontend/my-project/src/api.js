@@ -8,6 +8,11 @@ const API = axios.create({
 // Request Interceptor
 API.interceptors.request.use(
   (config) => {
+    // Admins must see their edits immediately, so skip the public CDN cache.
+    if ((config.method || "get").toLowerCase() === "get") {
+      config.params = { ...config.params, _: Date.now() };
+    }
+
     const token = localStorage.getItem("admin_token");
 
     if (token) {

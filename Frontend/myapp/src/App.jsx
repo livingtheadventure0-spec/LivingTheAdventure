@@ -1,23 +1,27 @@
 // App.jsx
+import { lazy, Suspense } from 'react';
 import './index.css';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import Home from './components/Home/Home.jsx'
-import EventDetail from './components/EventDetails/EventDetail.jsx'
-import ViewAll from './components/View/ViewAll.jsx';
-import Auth from './Authentication/Auth.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
-import Profile from './components/Profile/Profile.jsx';
-import AboutUs from './components/Legal/AboutUs.jsx';
-import ContactUs from './components/Legal/ContactUs.jsx';
-import PrivacyPolicyPage from './components/Legal/PrivacyPolicyPage.jsx';
-import TermsConditions from './components/Legal/TermsConditions.jsx';
-import RefundPolicy from './components/Legal/RefundPolicy.jsx';
-import HelpCenter from './components/Legal/HelpCenter.jsx';
+
+// Pages other than Home are downloaded only when visited.
+const EventDetail = lazy(() => import('./components/EventDetails/EventDetail.jsx'));
+const ViewAll = lazy(() => import('./components/View/ViewAll.jsx'));
+const Auth = lazy(() => import('./Authentication/Auth.jsx'));
+const Profile = lazy(() => import('./components/Profile/Profile.jsx'));
+const AboutUs = lazy(() => import('./components/Legal/AboutUs.jsx'));
+const ContactUs = lazy(() => import('./components/Legal/ContactUs.jsx'));
+const PrivacyPolicyPage = lazy(() => import('./components/Legal/PrivacyPolicyPage.jsx'));
+const TermsConditions = lazy(() => import('./components/Legal/TermsConditions.jsx'));
+const RefundPolicy = lazy(() => import('./components/Legal/RefundPolicy.jsx'));
+const HelpCenter = lazy(() => import('./components/Legal/HelpCenter.jsx'));
 
 function App() {
   return (
     <AuthProvider>
       <Router>
+        <Suspense fallback={<div className="min-h-screen bg-black" />}>
         <Routes>
           <Route path="/" element={<Home heroType="home" />} />
           <Route path="/treks" element={<Home heroType="trek" />} />
@@ -84,6 +88,7 @@ function App() {
           <Route path="/refund-policy" element={<RefundPolicy />} />
           <Route path="/help" element={<HelpCenter />} />
         </Routes>
+        </Suspense>
       </Router>
     </AuthProvider>
   )

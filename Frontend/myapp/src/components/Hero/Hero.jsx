@@ -24,16 +24,23 @@ function Hero({ heroType }) {
             try {
                 const heroes = await fetchHero(heroType);
 
-                let favIds = [];
-                if (user) {
-                    const token = await user.getIdToken();
-                    favIds = await fetchFavourites(token);
-                }
-
                 if (!isMounted) return;
 
+                // Show the heroes now; favourites fill in when they arrive.
                 setEvents(heroes);
-                setFavourites(new Set(favIds));
+                setIsLoading(false);
+
+                let favIds = [];
+                if (user) {
+                    try {
+                        const token = await user.getIdToken();
+                        favIds = await fetchFavourites(token);
+                    } catch (err) {
+                        console.error("Failed to load favourites", err);
+                    }
+                }
+
+                if (isMounted) setFavourites(new Set(favIds));
             } catch (err) {
                 if (isMounted) {
                     setError(getApiErrorMessage(err, "Failed to load hero events"));

@@ -1,10 +1,19 @@
 """Server-side helpers for S3 uploads and reads."""
 
 import os
+import time
+from datetime import datetime, timezone
 from urllib.parse import quote
 
 import boto3
+from botocore.auth import S3SigV4QueryAuth
+from botocore.awsrequest import AWSRequest
 from botocore.config import Config
+
+# Media URLs stay identical for this long, so browsers can reuse their cache.
+MEDIA_URL_WINDOW_SECONDS = 6 * 60 * 60
+# A URL issued at the end of a window must still be valid for a full window.
+MEDIA_URL_MIN_EXPIRY_SECONDS = 2 * MEDIA_URL_WINDOW_SECONDS
 
 
 def _region() -> str:
@@ -58,8 +67,44 @@ def read_url(key: str, expires_in: int = 3600) -> str:
     )
 
 
+class _FixedTimeQueryAuth(S3SigV4QueryAuth):
+    """SigV4 query signing with a caller-chosen signing time."""
+
+    def __init__(self, credentials, region: str, expires: int, signed_at: int):
+        super().__init__(credentials, "s3", region, expires=expires)
+        self._timestamp = datetime.fromtimestamp(signed_at, timezone.utc).strftime(
+            "%Y%m%dT%H%M%SZ"
+        )
+
+    def add_auth(self, request):
+        request.context["timestamp"] = self._timestamp
+        self._modify_request_before_signing(request)
+        canonical_request = self.canonical_request(request)
+        string_to_sign = self.string_to_sign(request, canonical_request)
+        signature = self.signature(string_to_sign, request)
+        self._inject_signature_to_request(request, signature)
+
+
+def stable_read_url(key: str, expires_in: int) -> str:
+    """Signed read URL that is the same for every request in a time window."""
+    region = _region()
+    window = MEDIA_URL_WINDOW_SECONDS
+    signed_at = int(time.time()) // window * window
+    expires = min(max(expires_in, MEDIA_URL_MIN_EXPIRY_SECONDS), 604800)
+    request = AWSRequest(
+        method="GET",
+        url=(
+            f"https://{bucket()}.s3.{region}.amazonaws.com/{quote(key, safe='/~')}"
+            f"?response-cache-control={quote(f'private, max-age={window}', safe='')}"
+        ),
+    )
+    credentials = boto3.Session().get_credentials().get_frozen_credentials()
+    _FixedTimeQueryAuth(credentials, region, expires, signed_at).add_auth(request)
+    return request.url
+
+
 def private_media_url(value: str | None, expires_in: int = 3300) -> str | None:
-    """Return a short-lived read URL for objects in this private S3 bucket.
+    """Return a temporary, browser-cacheable read URL for this private S3 bucket.
 
     Non-S3 URLs are preserved. Stored database values remain canonical URLs;
     only API response values are signed.
@@ -93,4 +138,4 @@ def private_media_url(value: str | None, expires_in: int = 3300) -> str | None:
     if not key:
         return str(value)
 
-    return read_url(key, expires_in=expires_in)
+    return stable_read_url(key, expires_in)
