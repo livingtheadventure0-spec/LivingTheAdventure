@@ -75,7 +75,7 @@ export default function Policy({ event }) {
                             <span
                                 id="event-policy-agreement-tooltip"
                                 role="tooltip"
-                                className="pointer-events-none absolute left-1/2 top-full z-20 mt-2 w-64 -translate-x-1/2 rounded-lg border border-white/10 bg-neutral-900 px-3 py-2 text-left text-xs font-normal leading-5 text-neutral-200 opacity-0 shadow-xl transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 sm:w-72"
+                                className="pointer-events-none fixed inset-x-4 bottom-24 z-[60] rounded-lg sm:absolute sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-full sm:z-20 sm:mt-2 sm:-translate-x-1/2 border border-white/10 bg-neutral-900 px-3 py-2 text-left text-xs font-normal leading-5 text-neutral-200 opacity-0 shadow-xl transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 sm:w-72"
                             >
                                 By continuing with your booking, you acknowledge that you’ve read and agree to the event policies below.
                             </span>
