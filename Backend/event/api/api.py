@@ -7,6 +7,7 @@ from html import escape
 import os
 from urllib.parse import unquote, urlparse
 
+from app.cache import public_cache
 from database.database import get_db
 from event.model.model import Event
 from upload.s3 import bucket, client, private_media_url
@@ -30,7 +31,7 @@ from logs.service.service import create_user_action_log
 router = APIRouter(prefix="/events", tags=["events"])
 
 
-@router.get("/", response_model=List[EventOut])
+@router.get("/", response_model=List[EventOut], dependencies=[Depends(public_cache)])
 def list_events(
     skip: int = 0,
     limit: int = 50,
@@ -348,6 +349,7 @@ def remove_event(
 
 @router.get(
     "/by-type/{event_type}",
+    dependencies=[Depends(public_cache)],
     response_model=List[EventOut],
 )
 def read_events_by_type(
