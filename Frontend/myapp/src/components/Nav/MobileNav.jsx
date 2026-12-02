@@ -17,10 +17,10 @@ const TABS = [
     { href: '/', label: 'Home', Icon: FaHome },
     { href: '/trips', label: 'Tours', Icon: FaSuitcaseRolling },
     { href: '/treks', label: 'Treks', Icon: FaHiking },
+    { href: '/adventure-activity', label: 'Adventure', Icon: FaCampground },
 ];
 
 const MORE = [
-    { href: '/adventure-activity', label: 'Adventure Activity', hint: 'Rappelling, camping and more', Icon: FaCampground },
     { href: '/peak-expedition', label: 'Peak Expedition', hint: 'Summit climbs and expeditions', Icon: FaMountain },
     { href: '/park-development-design', label: 'Park Development', hint: 'Adventure park design and build', Icon: FaTree },
 ];
@@ -83,6 +83,17 @@ function MobileNav({ user, onSearch }) {
                 </div>
             )}
 
+            {!open && (
+                <button
+                    type="button"
+                    onClick={onSearch}
+                    aria-label="Search adventures"
+                    className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-black/90 text-white shadow-lg shadow-black/50 outline-none backdrop-blur-md transition active:scale-95 focus-visible:ring-2 focus-visible:ring-white"
+                >
+                    <FaSearch className="h-5 w-5" />
+                </button>
+            )}
+
             <nav aria-label="Explore" className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-black/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
                 <div className="grid grid-cols-5">
                     {TABS.map(({ href, label, Icon }) => (
@@ -91,10 +102,6 @@ function MobileNav({ user, onSearch }) {
                             {label}
                         </a>
                     ))}
-                    <button type="button" onClick={() => { setOpen(false); onSearch(); }} className={itemClass(false)}>
-                        <FaSearch className="h-5 w-5" />
-                        Search
-                    </button>
                     <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className={itemClass(moreActive)}>
                         <FaThLarge className="h-5 w-5" />
                         More

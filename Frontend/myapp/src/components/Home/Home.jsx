@@ -1,13 +1,19 @@
 import NavBar from '../Nav/NavBar';
 import Hero from '../Hero/Hero';
 import Footer from '../Footer/Footer';
+import Logo from '../Common/Logo/logo';
 import AuthButton from '../../Authentication/authButton';
 import { useAuth } from '../../context/AuthContext';
 
 function Home({ heroType }) {
     const { user } = useAuth();
     return (
-        <main className="flex flex-col min-h-screen bg-black">
+        <main className="relative flex flex-col min-h-screen bg-black">
+
+            {/* Phone logo: scrolls away with the page */}
+            <a href="/" aria-label="Home" className="absolute left-3 top-3 z-40 flex h-12 w-12 items-center justify-center sm:hidden">
+                <Logo />
+            </a>
 
             {/* Navbar */}
             <div className="sticky top-0 z-50">
