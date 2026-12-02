@@ -88,10 +88,9 @@ function MobileNav({ user, onSearch }) {
                     type="button"
                     onClick={onSearch}
                     aria-label="Search adventures"
-                    className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-12 items-center gap-2 rounded-full bg-amber-300 px-5 text-sm font-semibold text-black shadow-lg shadow-black/50 outline-none transition active:scale-95 focus-visible:ring-2 focus-visible:ring-white"
+                    className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-black/90 text-white shadow-lg shadow-black/50 outline-none backdrop-blur-md transition active:scale-95 focus-visible:ring-2 focus-visible:ring-white"
                 >
-                    <FaSearch className="h-4 w-4" />
-                    Search
+                    <FaSearch className="h-5 w-5" />
                 </button>
             )}
 
