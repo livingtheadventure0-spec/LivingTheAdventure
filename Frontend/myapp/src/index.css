@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* Keep the area behind the phone's status bar and browser bars black, not white. */
+html,
+body {
+  background-color: #000;
+}
+
 .scrollbar-hide::-webkit-scrollbar {
   display: none; /* Chrome/Safari */
 }

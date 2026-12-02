@@ -198,7 +198,6 @@ function NavBar() {
 
     return (
         <>
-            <div className="absolute left-3 top-3 z-40 sm:hidden"><a href="/" aria-label="Home" className="flex h-12 w-12 items-center justify-center"><Logo /></a></div>
             <MobileNav user={user} onSearch={() => setSearchOpen(true)} />
             <aside
                 aria-label="Main navigation"
