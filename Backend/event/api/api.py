@@ -183,7 +183,7 @@ def share_event_preview(event_id: int, db: Session = Depends(get_db)):
     return HTMLResponse(content=html, headers={"Cache-Control": "public, max-age=300"})
 
 
-@router.get("/{event_id}", response_model=EventOut)
+@router.get("/{event_id}", response_model=EventOut, dependencies=[Depends(public_cache)])
 def read_event(
     event_id: int,
     db: Session = Depends(get_db),
@@ -199,7 +199,7 @@ def read_event(
     return serialize_event_media(db_event)
 
 
-@router.get("/by-uuid/{event_uuid}", response_model=EventOut)
+@router.get("/by-uuid/{event_uuid}", response_model=EventOut, dependencies=[Depends(public_cache)])
 def read_event_by_uuid(
     event_uuid: UUID,
     db: Session = Depends(get_db),
