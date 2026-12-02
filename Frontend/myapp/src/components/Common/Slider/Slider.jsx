@@ -48,7 +48,7 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
 
     return (
         <div className="bg-black text-white">
-            <section className="relative h-[70vh] sm:h-[80vh] lg:h-screen w-full pl-10 md:pl-0 overflow-hidden">
+            <section className="relative h-[70vh] sm:h-[80vh] lg:h-screen w-full sm:pl-10 md:pl-0 overflow-hidden">
 
                 {/* Use the poster image on mobile to prevent iOS from showing a video play overlay. */}
                 <img

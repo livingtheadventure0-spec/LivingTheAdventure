@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import NavLink from './NavLink';
+import MobileNav from './MobileNav';
 import { useAuth } from '../../context/AuthContext';
 import Logo from '../Common/Logo/logo';
 import {
@@ -197,9 +198,11 @@ function NavBar() {
 
     return (
         <>
+            <div className="absolute left-3 top-3 z-40 sm:hidden"><a href="/" aria-label="Home" className="flex h-12 w-12 items-center justify-center"><Logo /></a></div>
+            <MobileNav user={user} onSearch={() => setSearchOpen(true)} />
             <aside
                 aria-label="Main navigation"
-                className="group/sidebar fixed inset-y-0 left-0 z-40 flex w-[68px] flex-col items-center overflow-visible py-5 motion-reduce:transition-none"
+                className="group/sidebar fixed inset-y-0 left-0 z-40 hidden sm:flex w-[68px] flex-col items-center overflow-visible py-5 motion-reduce:transition-none"
             >
                 <div
                     aria-hidden="true"
