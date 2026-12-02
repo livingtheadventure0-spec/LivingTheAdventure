@@ -10,7 +10,7 @@ function Home({ heroType }) {
         <main className="flex flex-col min-h-screen bg-black">
 
             {/* Navbar */}
-            <div className="sticky top-0 z-40">
+            <div className="sticky top-0 z-50">
                 <NavBar />
             </div>
             {user ? null : <div className='z-40'>

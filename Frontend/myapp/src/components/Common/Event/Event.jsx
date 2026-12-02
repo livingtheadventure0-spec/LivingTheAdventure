@@ -101,7 +101,7 @@ const Event = ({ heroType }) => {
     }
 
     return (
-        <div className="min-h-screen font-sans ml-10 mt-4">
+        <div className="min-h-screen font-sans ml-0 sm:ml-10 mt-4">
             <EventCollection
                 heroType={heroType}
                 data={events}
