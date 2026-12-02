@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List
 from uuid import UUID
 
+from app.cache import public_cache
 from database.database import get_db
 
 from schedule.service.service import (
@@ -32,6 +33,7 @@ router = APIRouter(
 
 @router.get(
     "/",
+    dependencies=[Depends(public_cache)],
     response_model=List[EventScheduleOut],
 )
 def list_event_schedules(
@@ -44,6 +46,7 @@ def list_event_schedules(
 
 @router.get(
     "/by-uuid/{schedule_uuid}",
+    dependencies=[Depends(public_cache)],
     response_model=EventScheduleOut,
 )
 def read_event_schedule_by_uuid(
@@ -63,6 +66,7 @@ def read_event_schedule_by_uuid(
 
 @router.get(
     "/by-event/{event_id}",
+    dependencies=[Depends(public_cache)],
     response_model=List[EventScheduleOut],
 )
 def read_event_schedules_by_event_id(
@@ -82,6 +86,7 @@ def read_event_schedules_by_event_id(
 
 @router.get(
     "/{schedule_id}",
+    dependencies=[Depends(public_cache)],
     response_model=EventScheduleOut,
 )
 def read_event_schedule(
