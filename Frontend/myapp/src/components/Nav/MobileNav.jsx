@@ -11,7 +11,9 @@ import {
     FaTimes,
     FaThLarge,
     FaChevronRight,
+    FaPlus,
 } from 'react-icons/fa';
+import { isInstalled, isIos, promptInstall } from '../../utils/installApp.js';
 
 const TABS = [
     { href: '/', label: 'Home', Icon: FaHome },
@@ -31,7 +33,13 @@ const itemClass = (active) =>
 // Phone-only navigation: every destination has a visible name.
 function MobileNav({ user, onSearch }) {
     const [open, setOpen] = useState(false);
+    const [showSteps, setShowSteps] = useState(false);
     const path = window.location.pathname;
+
+    // Use the browser's install dialog if it has one, otherwise explain the steps.
+    const addShortcut = async () => {
+        if (!(await promptInstall())) setShowSteps(true);
+    };
     const account = user
         ? { href: '/profile', label: 'My Profile', hint: 'Bookings and favourites', Icon: FaUserCircle }
         : { href: '/auth', label: 'Login / Signup', hint: 'Save favourites and book', Icon: FaUserCircle };
@@ -79,6 +87,35 @@ function MobileNav({ user, onSearch }) {
                                 </li>
                             ))}
                         </ul>
+                        {!isInstalled() && (
+                            <div className="mt-3 border-t border-white/10 pt-3">
+                                <button type="button" onClick={addShortcut} aria-expanded={showSteps} className="flex w-full items-center gap-4 rounded-2xl border border-amber-300/40 bg-amber-300/10 p-3 text-left">
+                                    <img src="/icons/icon-192.png" alt="" width="44" height="44" className="h-11 w-11 shrink-0 rounded-xl border border-white/15" />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block text-sm font-semibold">Add Living to Home Screen</span>
+                                        <span className="block text-xs text-neutral-400">Open it like an app, in one tap</span>
+                                    </span>
+                                    <FaPlus className="h-3.5 w-3.5 text-amber-300" />
+                                </button>
+                                {showSteps && (
+                                    <ol role="status" className="mt-3 list-decimal space-y-1 pl-6 text-sm leading-6 text-neutral-300">
+                                        {isIos() ? (
+                                            <>
+                                                <li>Tap the Share button in your browser</li>
+                                                <li>Choose “Add to Home Screen”</li>
+                                                <li>Tap “Add”</li>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <li>Open your browser menu (⋮)</li>
+                                                <li>Choose “Add to Home screen” or “Install app”</li>
+                                                <li>Confirm</li>
+                                            </>
+                                        )}
+                                    </ol>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
