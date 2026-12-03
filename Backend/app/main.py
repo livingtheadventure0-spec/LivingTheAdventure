@@ -30,6 +30,8 @@ _COLUMN_UPGRADES = (
     "ALTER TABLE admins ADD COLUMN IF NOT EXISTS role VARCHAR NOT NULL DEFAULT 'admin'",
     "ALTER TABLE admins ADD COLUMN IF NOT EXISTS permissions JSON",
     "ALTER TABLE admins ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE",
+    # Very old admin rows may have no admin_id (sign-in and logs need one).
+    "UPDATE admins SET admin_id = CAST(gen_random_uuid() AS TEXT) WHERE admin_id IS NULL OR admin_id = ''",
     # The first admin ever created becomes the one super admin (only if none exists yet).
     "UPDATE admins SET role = 'super_admin', is_active = TRUE "
     "WHERE id = (SELECT MIN(id) FROM admins) "
