@@ -37,6 +37,9 @@ class HeroUpdate(BaseModel):
 
 class HeroOut(HeroBase):
     id: int
+    # Small copies made by scripts/make_mobile_media.py (None until they exist).
+    video_mobile_url: Optional[str] = None
+    thumbnail_small_url: Optional[str] = None
     hero_id: Optional[UUID] = None
     event_id: UUID
     created_at: Optional[datetime] = None

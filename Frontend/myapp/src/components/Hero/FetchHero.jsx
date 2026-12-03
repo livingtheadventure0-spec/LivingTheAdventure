@@ -42,7 +42,10 @@ const fetchHero = async (heroType) => {
         eventId: item.event_id ?? item.event_uid ?? item.uid,
         title: item.title,
         video: item.video_url,
+        // Small copies for phones / fast first paint (null until they exist).
+        videoMobile: item.video_mobile_url || null,
         thumbnail: item.thumbnail_image_url,
+        thumbnailSmall: item.thumbnail_small_url || null,
         logo: item.thumbnail_image_url,
         description: item.description,
         details: item.details,

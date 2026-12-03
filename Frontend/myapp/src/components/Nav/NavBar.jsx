@@ -16,7 +16,9 @@ import {
     FaArrowRight,
     FaMapMarkerAlt
 } from 'react-icons/fa';
+import { FiDownload } from 'react-icons/fi';
 import { apiUrl } from '../../api/config.js';
+import { isInstalled, openInstallDialog } from '../../utils/installApp.js';
 
 const QUICK_SEARCHES = ['Trek', 'Trip', 'Adventure', 'Peak', 'Climbing', 'Rappelling', 'Camping'];
 
@@ -341,7 +343,12 @@ function NavBar() {
                     </a>
                 </nav>
 
-                <div className="mt-3 w-full px-2 pt-3">
+                <div className="mt-3 flex w-full flex-col gap-2 px-2 pt-3">
+                    {!isInstalled() && (
+                        <button type="button" onClick={openInstallDialog} aria-label="Get the app" title="Get the app" className="block rounded-full text-left outline-none focus-visible:ring-2 focus-visible:ring-white/80">
+                            <NavLink icon={<FiDownload className="h-5 w-5 sm:h-[21px] sm:w-[21px]" />} label="Get the app" />
+                        </button>
+                    )}
                     <a href={user ? "/profile" : "/auth"} aria-label="Profile" className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80">
                         <NavLink icon={<FaUserCircle className="h-5 w-5 sm:h-[21px] sm:w-[21px]" />} label="Profile" />
                     </a>

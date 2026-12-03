@@ -13,13 +13,17 @@ function Hero({
     const [videoReady, setVideoReady] = useState(false);
     const [showVideo, setShowVideo] = useState(false);
     const [fade, setFade] = useState(false);
+    // Phones hide this video (it is `sm:block`), so they keep the poster and
+    // never download the video; otherwise the poster faded out to a black hero.
+    const [isPhone] = useState(() => Boolean(window.matchMedia?.("(max-width: 639px)").matches));
 
     // Keep the poster as the immediate hero visual. Do not request the original
     // video until the initial page content has had time to render.
     useEffect(() => {
+        if (isPhone) return undefined;
         const timer = setTimeout(() => setMinTimePassed(true), 3000);
         return () => clearTimeout(timer);
-    }, []);
+    }, [isPhone]);
 
     useEffect(() => {
         if (minTimePassed && videoReady) {

@@ -6,7 +6,11 @@ from fastapi import HTTPException, status
 
 from hero.model.model import Hero
 from hero.schema.schema import HeroCreate, HeroOut, HeroUpdate
-from upload.s3 import private_media_url
+import logging
+import time
+from urllib.parse import unquote, urlparse
+
+from upload.s3 import bucket, client, private_media_url
 
 def get_heroes(db: Session, skip: int = 0, limit: int = 100) -> List[Hero]:
     return db.query(Hero).offset(skip).limit(limit).all()
@@ -98,9 +102,65 @@ def get_heroes_by_type(db: Session, hero_type: str) -> List[Hero]:
     )
 
 
+# Phone-friendly copies sit next to the originals in S3 (same name + suffix).
+# They are made by scripts/make_mobile_media.py; the originals are never changed.
+MOBILE_VIDEO_SUFFIX = "_m720.mp4"
+SMALL_POSTER_SUFFIX = "_small.jpg"
+_EXISTS_TTL_SECONDS = 30 * 60
+_exists_cache: dict = {}
+logger = logging.getLogger(__name__)
+
+
+def variant_url(url: Optional[str], suffix: str) -> Optional[str]:
+    """https://.../promo_video/abc.mp4 -> https://.../promo_video/abc_m720.mp4"""
+    if not url:
+        return None
+    base = str(url).split("?", 1)[0]
+    stem, dot, _ = base.rpartition(".")
+    return f"{stem}{suffix}" if dot else None
+
+
+def _s3_key(url: str) -> Optional[str]:
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
+    path = unquote(parsed.path.lstrip("/"))
+    name = bucket()
+    if host.startswith(f"{name}.s3."):
+        return path or None
+    if host.startswith("s3.") and path.startswith(f"{name}/"):
+        return path[len(name) + 1:] or None
+    return None
+
+
+def _exists_in_s3(url: Optional[str]) -> bool:
+    """True if the S3 object behind this URL exists (cached for 30 minutes)."""
+    if not url:
+        return False
+    now = time.time()
+    cached = _exists_cache.get(url)
+    if cached and now - cached[0] < _EXISTS_TTL_SECONDS:
+        return cached[1]
+    exists = False
+    try:
+        key = _s3_key(url)
+        if key:
+            client().head_object(Bucket=bucket(), Key=key)
+            exists = True
+    except Exception as exc:  # noqa: BLE001 - a missing copy just means "use the original"
+        if "404" not in str(exc) and "Not Found" not in str(exc):
+            logger.warning("Could not check %s: %s", url, exc)
+    _exists_cache[url] = (now, exists)
+    return exists
+
+
 def serialize_hero_media(hero: Hero) -> dict:
     """Serialize a hero with short-lived URLs for private S3 media."""
     data = HeroOut.from_orm(hero).dict()
+
+    mobile_video = variant_url(hero.video_url, MOBILE_VIDEO_SUFFIX)
+    small_poster = variant_url(hero.thumbnail_image_url, SMALL_POSTER_SUFFIX)
+    data["video_mobile_url"] = private_media_url(mobile_video) if _exists_in_s3(mobile_video) else None
+    data["thumbnail_small_url"] = private_media_url(small_poster) if _exists_in_s3(small_poster) else None
 
     for field in ("video_url", "thumbnail_image_url"):
         data[field] = private_media_url(data.get(field))
