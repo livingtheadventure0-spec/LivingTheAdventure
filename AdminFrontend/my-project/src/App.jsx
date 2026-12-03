@@ -16,6 +16,7 @@ import UsersListPage from "./Users/UsersListPage";
 import HeroManagementPage from "./Heroes/HeroManagementPage";
 import BookingsPage from "./Booking/BookingsPage";
 import LogsPage from "./Logs/LogsPage";
+import TripsPage from "./Trips/TripsPage";
 
 
 
@@ -83,6 +84,12 @@ function App() {
         <Route path="/admin/bookings" element={
           <ProtectedRoute>
             <BookingsPage />
+          </ProtectedRoute>
+        }
+        />
+        <Route path="/admin/trips" element={
+          <ProtectedRoute>
+            <TripsPage />
           </ProtectedRoute>
         }
         />
