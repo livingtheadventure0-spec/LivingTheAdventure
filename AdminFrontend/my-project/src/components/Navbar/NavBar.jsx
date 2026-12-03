@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-    Bell, CalendarCheck, ChartColumn, ChevronDown, Compass, House, Images,
+    CalendarCheck, ChartColumn, ChevronDown, Compass, House, Images,
     LayoutDashboard, LogOut, Menu, ScrollText, Settings, Users, X,
 } from "lucide-react";
 import BrandMark from "../../assets/brand-mark.svg";
+import NotificationBell from "./NotificationBell";
 
 /**
  * Admin menu: a white left sidebar on wide screens (fixed, 16rem wide; the page
@@ -178,14 +179,7 @@ export default function Navbar() {
                     </div>
 
                     <div className="flex items-center gap-2 sm:gap-3">
-                        <button
-                            type="button"
-                            className="relative hidden h-10 w-10 items-center justify-center rounded-full bg-[#F3F6FB] text-[#334155] transition-colors hover:text-[#0F172A] sm:flex"
-                            aria-label="Notifications"
-                        >
-                            <Bell size={18} />
-                            <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[#1E4FB4] ring-2 ring-[#F3F6FB]" />
-                        </button>
+                        <NotificationBell />
 
                         {/* Account pill */}
                         <div className="relative" ref={menuRef}>

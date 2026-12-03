@@ -15,3 +15,7 @@ class AdminResponse(BaseModel):
 
 class AdminLoginResponse(BaseModel):
     access_token: str
+
+class AdminChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str

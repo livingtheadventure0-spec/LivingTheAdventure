@@ -8,6 +8,8 @@ import CreateEventPage from "./CreateEvent/Createeventpage";
 import EventDetailPage from "./EventPage/EventDetailPage";
 import DashboardPage from "./Dashboard/Dashboard";
 import ComingSoonPage from "./components/ComingSoonPage";
+import AnalyticsPage from "./Analytics/AnalyticsPage";
+import SettingsPage from "./Settings/SettingsPage";
 import UsersListPage from "./Users/UsersListPage";
 import HeroManagementPage from "./Heroes/HeroManagementPage";
 import BookingsPage from "./Booking/BookingsPage";
@@ -88,7 +90,7 @@ function App() {
         />
         <Route path="/admin/analytics" element={
           <ProtectedRoute>
-            <ComingSoonPage pageName="Analytics" />
+            <AnalyticsPage />
           </ProtectedRoute>
         }
         />
@@ -101,7 +103,7 @@ function App() {
 
         <Route path="/admin/settings" element={
           <ProtectedRoute>
-            <ComingSoonPage pageName="Settings" />
+            <SettingsPage />
           </ProtectedRoute>
         }
         />
