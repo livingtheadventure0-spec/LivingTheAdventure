@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -39,6 +41,18 @@ from admin.service.access import (
 MIN_PASSWORD_LENGTH = 8
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+logger = logging.getLogger(__name__)
+
+
+def _safe_log(db: Session, **kwargs) -> None:
+    """Write an activity log entry after the real change is saved. Never raises."""
+    try:
+        create_user_action_log(db=db, **kwargs)
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        logger.exception("Admin activity log failed (%s)", kwargs.get("action"))
 
 
 def _client_ip(request: Request) -> str | None:
@@ -141,18 +155,19 @@ def change_admin_password(
 
     try:
         admin.password = hash_password(payload.new_password)
-        create_user_action_log(
-            db=db,
-            user_id=admin.admin_id,
-            action="ADMIN_PASSWORD_CHANGED",
-            entity="ADMIN",
-            entity_id=str(admin.admin_id),
-            description="Admin changed their password",
-        )
         db.commit()
     except Exception:
         db.rollback()
         raise
+
+    _safe_log(
+        db,
+        user_id=admin.admin_id,
+        action="ADMIN_PASSWORD_CHANGED",
+        entity="ADMIN",
+        entity_id=str(admin.admin_id),
+        description="Admin changed their password",
+    )
 
     return {"message": "Password changed."}
 
@@ -190,24 +205,26 @@ def recovery_reset(payload: AdminRecoveryResetRequest, request: Request, db: Ses
     _check_new_password(payload.new_password, admin.password)
 
     ip = _client_ip(request)
+    channel = record.channel
     try:
         admin.password = hash_password(payload.new_password)
         record.reset_done_at = recovery._now()
         db.commit()
-        recovery.clear_login_failures(db, admin.email)
-        create_user_action_log(
-            db=db,
-            user_id=admin.admin_id,
-            action="ADMIN_PASSWORD_RESET",
-            entity="ADMIN",
-            entity_id=str(admin.admin_id),
-            description=f"Admin password reset with a {record.channel} recovery code",
-            extra_data={"ip": ip},
-        )
     except Exception:
         db.rollback()
         raise
 
+    # The password is saved; nothing below may turn that into an error.
+    recovery.clear_login_failures(db, admin.email)
+    _safe_log(
+        db,
+        user_id=admin.admin_id,
+        action="ADMIN_PASSWORD_RESET",
+        entity="ADMIN",
+        entity_id=str(admin.admin_id),
+        description=f"Admin password reset with a {channel} recovery code for {admin.email}",
+        extra_data={"ip": ip},
+    )
     recovery.notify_password_reset(admin.email, ip)
     return {"message": "Password reset. You can sign in now."}
 
@@ -230,8 +247,8 @@ def _admin_row(admin: Admin) -> dict:
 
 
 def _log(db: Session, actor_id: str, action: str, target: Admin, description: str, extra: dict | None = None):
-    create_user_action_log(
-        db=db,
+    _safe_log(
+        db,
         user_id=actor_id,
         action=action,
         entity="ADMIN",
