@@ -1,45 +1,94 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import Logo from "../../assets/LTA_2.png";
+import {
+    Bell, CalendarCheck, ChartColumn, ChevronDown, Compass, House, Images,
+    LayoutDashboard, LogOut, Menu, ScrollText, Settings, Users, X,
+} from "lucide-react";
+import BrandMark from "../../assets/brand-mark.svg";
+
 /**
- * Shares the "Basecamp" palette introduced on the login page so the whole
- * admin experience feels like one product — independent of the client-facing
- * black/gold site.
- *
- *   Ink    #1B222C   nav background
- *   Paper  #F5F2E9   content background (used by pages that mount below this)
- *   Brass  #A9782F   accent / active state
- *   Brass Light #C9A55C
+ * Admin menu: a white left sidebar on wide screens (fixed, 16rem wide; the page
+ * makes room for it in index.css) and a slide-in drawer on phones/tablets.
+ * Light + navy theme, matching the new site icon.
  */
 
 const EASE = [0.16, 1, 0.3, 1];
 
-const NAV_LINKS = [
-    { label: "Home", to: "/admin/home" },
-    { label: "Heroes", to: "/admin/heroes" },
-    { label: "Dashboard", to: "/admin/dashboard" },
-    { label: "Bookings", to: "/admin/bookings" },
-    { label: "Guides", to: "/admin/guides" },
-    { label: "Analytics", to: "/admin/analytics" },
-    { label: "Users", to: "/admin/users" },
-    { label: "Logs", to: "/admin/logs" },
+const NAV_GROUPS = [
+    {
+        title: "Manage",
+        links: [
+            { label: "Home", to: "/admin/home", icon: House },
+            { label: "Heroes", to: "/admin/heroes", icon: Images },
+            { label: "Bookings", to: "/admin/bookings", icon: CalendarCheck },
+            { label: "Users", to: "/admin/users", icon: Users },
+            { label: "Guides", to: "/admin/guides", icon: Compass },
+        ],
+    },
+    {
+        title: "Insights",
+        links: [
+            { label: "Dashboard", to: "/admin/dashboard", icon: LayoutDashboard },
+            { label: "Analytics", to: "/admin/analytics", icon: ChartColumn },
+            { label: "Logs", to: "/admin/logs", icon: ScrollText },
+        ],
+    },
 ];
 
-function BellIcon() {
+function Brand() {
     return (
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-        </svg>
+        <Link to="/admin/home" className="flex items-center gap-2.5">
+            <img src={BrandMark} alt="" width={36} height={36} className="h-9 w-9" />
+            <span className="leading-tight">
+                <span className="block text-[15px] font-semibold text-[#0F172A]">Living The Adventure</span>
+                <span className="block text-[11px] font-medium text-[#6B7586]">Admin</span>
+            </span>
+        </Link>
     );
 }
 
-function ChevronIcon() {
+function NavItem({ link, active, onClick }) {
+    const Icon = link.icon;
     return (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="m6 9 6 6 6-6" />
-        </svg>
+        <Link
+            to={link.to}
+            onClick={onClick}
+            aria-current={active ? "page" : undefined}
+            className={`group flex items-center gap-3 rounded-2xl px-2.5 py-2 text-[15px] font-medium transition-colors ${active
+                ? "bg-[#EAF0FB] text-[#0F3D91]"
+                : "text-[#334155] hover:bg-[#F3F6FB] hover:text-[#0F172A]"
+                }`}
+        >
+            <span
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${active
+                    ? "bg-[#0F3D91] text-white shadow-sm"
+                    : "bg-[#F3F6FB] text-[#0F172A] group-hover:bg-white"
+                    }`}
+            >
+                <Icon size={18} strokeWidth={2} aria-hidden="true" />
+            </span>
+            {link.label}
+        </Link>
+    );
+}
+
+function NavLinks({ isActive, onNavigate }) {
+    return (
+        <nav className="flex flex-col gap-6" aria-label="Admin">
+            {NAV_GROUPS.map((group) => (
+                <div key={group.title}>
+                    <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                        {group.title}
+                    </p>
+                    <div className="flex flex-col gap-1">
+                        {group.links.map((link) => (
+                            <NavItem key={link.to} link={link} active={isActive(link.to)} onClick={onNavigate} />
+                        ))}
+                    </div>
+                </div>
+            ))}
+        </nav>
     );
 }
 
@@ -48,7 +97,6 @@ export default function Navbar() {
     const [mobileOpen, setMobileOpen] = useState(false);
     const menuRef = useRef(null);
     const location = useLocation();
-    const navigate = useNavigate();
 
     const adminEmail = (() => {
         try {
@@ -78,75 +126,80 @@ export default function Navbar() {
 
     const isActive = (to) => location.pathname.startsWith(to);
 
-    return (
-        <header className="sticky top-0 z-40 bg-[#1B222C]">
-            <div className="mx-auto max-w-7xl px-6">
-                <div className="flex h-16 items-center justify-between">
-                    {/* Wordmark */}
-                    <Link to="/admin/home" className="flex items-baseline gap-2 shrink-0">
-                        {/* <span className="text-[10px] font-medium tracking-[0.3em] text-[#C9A55C]/80 uppercase hidden sm:inline">
-                            Living The
-                        </span>
-                        <span className="text-xl font-serif text-[#F5F2E9] tracking-wide">
-                            Adventure
-                        </span>*/}
-                        <img src={Logo} alt="Living The Adventure Logo" width={100} height={50} className="hidden sm:block" />
-                    </Link>
-                    {/* Desktop nav */}
-                    <nav className="hidden lg:flex items-center gap-1">
-                        {NAV_LINKS.map((link) => {
-                            const active = isActive(link.to);
-                            return (
-                                <Link
-                                    key={link.to}
-                                    to={link.to}
-                                    className="relative px-4 py-2 text-sm font-medium transition-colors"
-                                >
-                                    <span
-                                        className={
-                                            active
-                                                ? "text-[#F5F2E9]"
-                                                : "text-[#F5F2E9]/55 hover:text-[#F5F2E9]/85"
-                                        }
-                                    >
-                                        {link.label}
-                                    </span>
-                                    {active && (
-                                        <motion.span
-                                            layoutId="nav-underline"
-                                            transition={{ duration: 0.35, ease: EASE }}
-                                            className="absolute left-4 right-4 -bottom-[1px] h-[2px] bg-[#A9782F] rounded-full"
-                                        />
-                                    )}
-                                </Link>
-                            );
-                        })}
-                    </nav>
+    const footer = (
+        <div className="flex flex-col gap-1 border-t border-[#E3E8F0] pt-4">
+            <NavItem
+                link={{ label: "Settings", to: "/admin/settings", icon: Settings }}
+                active={isActive("/admin/settings")}
+                onClick={() => setMobileOpen(false)}
+            />
+            <button
+                type="button"
+                onClick={handleLogout}
+                className="group flex items-center gap-3 rounded-2xl px-2.5 py-2 text-left text-[15px] font-medium text-[#334155] transition-colors hover:bg-[#FDECEA] hover:text-[#B42318]"
+            >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3F6FB] text-[#0F172A] transition-colors group-hover:bg-white group-hover:text-[#B42318]">
+                    <LogOut size={18} strokeWidth={2} aria-hidden="true" />
+                </span>
+                Log out
+            </button>
+            <p className="mt-3 px-3 text-xs text-[#94A3B8]">© {new Date().getFullYear()} Living The Adventure</p>
+        </div>
+    );
 
-                    {/* Right cluster */}
-                    <div className="flex items-center gap-4">
+    return (
+        <>
+            {/* Wide screens: fixed left sidebar */}
+            <aside className="admin-sidebar fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-[#E3E8F0] bg-white px-4 py-6 lg:flex">
+                <div className="px-2">
+                    <Brand />
+                </div>
+                <div className="mt-8 flex-1 overflow-y-auto pr-1">
+                    <NavLinks isActive={isActive} />
+                </div>
+                {footer}
+            </aside>
+
+            {/* Top bar */}
+            <header className="sticky top-0 z-30 border-b border-[#E3E8F0] bg-white/90 backdrop-blur">
+                <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+                    <div className="flex items-center gap-3">
                         <button
-                            className="hidden sm:flex text-[#F5F2E9]/60 hover:text-[#F5F2E9] transition-colors relative"
+                            type="button"
+                            className="flex h-10 w-10 items-center justify-center rounded-full text-[#0F172A] hover:bg-[#F3F6FB] lg:hidden"
+                            onClick={() => setMobileOpen(true)}
+                            aria-label="Open menu"
+                        >
+                            <Menu size={22} />
+                        </button>
+                        <div className="lg:hidden">
+                            <Brand />
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 sm:gap-3">
+                        <button
+                            type="button"
+                            className="relative hidden h-10 w-10 items-center justify-center rounded-full bg-[#F3F6FB] text-[#334155] transition-colors hover:text-[#0F172A] sm:flex"
                             aria-label="Notifications"
                         >
-                            <BellIcon />
-                            <span className="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full bg-[#A9782F]" />
+                            <Bell size={18} />
+                            <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[#1E4FB4] ring-2 ring-[#F3F6FB]" />
                         </button>
 
-                        <div className="h-6 w-px bg-[#F5F2E9]/10 hidden sm:block" />
-
-                        {/* Avatar / menu */}
+                        {/* Account pill */}
                         <div className="relative" ref={menuRef}>
                             <button
+                                type="button"
                                 onClick={() => setMenuOpen((v) => !v)}
-                                className="flex items-center gap-2 group"
+                                aria-expanded={menuOpen}
+                                className="flex items-center gap-2 rounded-full bg-[#0F172A] py-1 pl-1 pr-3 text-white transition-colors hover:bg-[#1E293B]"
                             >
-                                <span className="h-8 w-8 rounded-full bg-[#A9782F]/20 border border-[#A9782F]/40 flex items-center justify-center text-[#C9A55C] text-sm font-medium">
+                                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-sm font-semibold text-[#0F3D91]">
                                     {initial}
                                 </span>
-                                <span className="hidden md:block text-[#F5F2E9]/40 group-hover:text-[#F5F2E9]/70 transition-colors">
-                                    <ChevronIcon />
-                                </span>
+                                <span className="hidden max-w-[180px] truncate text-sm font-medium md:block">{adminEmail}</span>
+                                <ChevronDown size={16} className="text-white/70" />
                             </button>
 
                             <AnimatePresence>
@@ -156,71 +209,68 @@ export default function Navbar() {
                                         animate={{ opacity: 1, y: 0, scale: 1 }}
                                         exit={{ opacity: 0, y: -6, scale: 0.98 }}
                                         transition={{ duration: 0.18, ease: EASE }}
-                                        className="absolute right-0 mt-3 w-52 rounded-sm bg-[#F5F2E9] shadow-xl overflow-hidden"
+                                        className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white p-1.5 shadow-xl"
                                     >
-                                        <div className="px-4 py-3 border-b border-[#1B222C]/10">
-                                            <p className="text-xs text-[#6E6A5E] truncate">{adminEmail}</p>
-                                        </div>
+                                        <p className="truncate px-3 py-2 text-xs text-[#6B7586]">{adminEmail}</p>
                                         <Link
                                             to="/admin/settings"
                                             onClick={() => setMenuOpen(false)}
-                                            className="block px-4 py-2.5 text-sm text-[#1B222C] hover:bg-[#1B222C]/5 transition-colors"
+                                            className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-[#0F172A] transition-colors hover:bg-[#F3F6FB]"
                                         >
-                                            Settings
+                                            <Settings size={16} /> Settings
                                         </Link>
                                         <button
+                                            type="button"
                                             onClick={handleLogout}
-                                            className="w-full text-left px-4 py-2.5 text-sm text-[#9C4A3C] hover:bg-[#9C4A3C]/5 transition-colors"
+                                            className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-[#B42318] transition-colors hover:bg-[#FDECEA]"
                                         >
-                                            Log out
+                                            <LogOut size={16} /> Log out
                                         </button>
                                     </motion.div>
                                 )}
                             </AnimatePresence>
                         </div>
-
-                        {/* Mobile toggle */}
-                        <button
-                            className="lg:hidden text-[#F5F2E9]/70"
-                            onClick={() => setMobileOpen((v) => !v)}
-                            aria-label="Toggle menu"
-                        >
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-                                {mobileOpen ? <path d="M18 6 6 18M6 6l12 12" /> : <path d="M3 6h18M3 12h18M3 18h18" />}
-                            </svg>
-                        </button>
                     </div>
                 </div>
-            </div>
+            </header>
 
-            {/* Mobile nav */}
+            {/* Phones and tablets: slide-in menu */}
             <AnimatePresence>
                 {mobileOpen && (
-                    <motion.nav
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.3, ease: EASE }}
-                        className="lg:hidden overflow-hidden border-t border-[#F5F2E9]/10"
-                    >
-                        <div className="px-6 py-3 flex flex-col gap-1">
-                            {NAV_LINKS.map((link) => (
-                                <Link
-                                    key={link.to}
-                                    to={link.to}
+                    <>
+                        <motion.div
+                            className="fixed inset-0 z-40 bg-[#0F172A]/40 lg:hidden"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            onClick={() => setMobileOpen(false)}
+                        />
+                        <motion.aside
+                            initial={{ x: "-100%" }}
+                            animate={{ x: 0 }}
+                            exit={{ x: "-100%" }}
+                            transition={{ duration: 0.3, ease: EASE }}
+                            className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-white px-4 py-5 shadow-2xl lg:hidden"
+                        >
+                            <div className="flex items-center justify-between px-2">
+                                <Brand />
+                                <button
+                                    type="button"
                                     onClick={() => setMobileOpen(false)}
-                                    className={`py-2.5 text-sm font-medium ${isActive(link.to)
-                                        ? "text-[#C9A55C]"
-                                        : "text-[#F5F2E9]/60"
-                                        }`}
+                                    className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F3F6FB]"
+                                    aria-label="Close menu"
                                 >
-                                    {link.label}
-                                </Link>
-                            ))}
-                        </div>
-                    </motion.nav>
+                                    <X size={20} />
+                                </button>
+                            </div>
+                            <div className="mt-7 flex-1 overflow-y-auto">
+                                <NavLinks isActive={isActive} onNavigate={() => setMobileOpen(false)} />
+                            </div>
+                            {footer}
+                        </motion.aside>
+                    </>
                 )}
             </AnimatePresence>
-        </header>
+        </>
     );
 }

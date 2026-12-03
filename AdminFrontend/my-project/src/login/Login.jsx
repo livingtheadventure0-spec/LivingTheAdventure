@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import API from "../api";
-import Logo from "../assets/LTA_2.png";
+import Logo from "../assets/brand-mark.svg";
 
 const EASE = [0.16, 1, 0.3, 1];
 
@@ -81,7 +81,7 @@ export default function Login() {
     };
 
     return (
-        <div className="relative flex min-h-screen bg-[#F5F2E9]">
+        <div className="relative flex min-h-screen bg-[#F3F6FB]">
             {/* Company logo — subtle top-left placement */}
             <Link
                 to="/"
@@ -91,7 +91,7 @@ export default function Login() {
                 <img
                     src={Logo}
                     alt="Living The Adventure"
-                    className="h-auto max-h-12 w-auto max-w-[150px] object-contain sm:max-w-[175px]"
+                    className="h-11 w-11"
                 />
             </Link>
             {/* Left — login form */}
@@ -104,13 +104,13 @@ export default function Login() {
                         transition={{ duration: 0.6, ease: EASE }}
                         className="mb-10"
                     >
-                        <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.35em] text-[#4B5842]">
+                        <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.35em] text-[#1E4FB4]">
                             Living The
                         </p>
-                        <h2 className="font-serif text-4xl tracking-wide text-[#1B222C]">
+                        <h2 className="font-serif text-4xl tracking-wide text-[#0F172A]">
                             Adventure
                         </h2>
-                        <div className="mt-4 h-[3px] w-10 rounded-full bg-[#A9782F]" />
+                        <div className="mt-4 h-[3px] w-10 rounded-full bg-[#1E4FB4]" />
                     </motion.div>
 
                     {/* Login heading */}
@@ -124,13 +124,13 @@ export default function Login() {
                         }}
                         className="mb-9"
                     >
-                        <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#A9782F]">
+                        <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#1E4FB4]">
                             Administration
                         </p>
-                        <h1 className="mb-2 font-serif text-3xl tracking-tight text-[#1B222C]">
+                        <h1 className="mb-2 font-serif text-3xl tracking-tight text-[#0F172A]">
                             Basecamp Access
                         </h1>
-                        <p className="max-w-sm text-[15px] leading-6 text-[#6E6A5E]">
+                        <p className="max-w-sm text-[15px] leading-6 text-[#5B6475]">
                             Sign in to manage bookings, content, and expeditions.
                         </p>
                     </motion.div>
@@ -141,11 +141,11 @@ export default function Login() {
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: "auto" }}
                             transition={{ duration: 0.35, ease: EASE }}
-                            className="mb-6 border-l-2 border-[#9C4A3C] bg-[#9C4A3C]/[0.06] py-3 pl-4"
+                            className="mb-6 border-l-2 border-[#C2362F] bg-[#C2362F]/[0.06] py-3 pl-4"
                             role="alert"
                             aria-live="polite"
                         >
-                            <p className="text-sm text-[#9C4A3C]">{error}</p>
+                            <p className="text-sm text-[#C2362F]">{error}</p>
                         </motion.div>
                     )}
 
@@ -159,7 +159,7 @@ export default function Login() {
                         >
                             <label
                                 htmlFor="email"
-                                className="mb-2 block text-xs font-medium uppercase tracking-wide text-[#6E6A5E]"
+                                className="mb-2 block text-xs font-medium uppercase tracking-wide text-[#5B6475]"
                             >
                                 Email
                             </label>
@@ -169,7 +169,7 @@ export default function Login() {
                                 type="email"
                                 placeholder="your.email@example.com"
                                 autoComplete="username"
-                                className="w-full border-b border-[#1B222C]/15 bg-transparent pb-3 text-[#1B222C] outline-none transition-colors placeholder:text-[#6E6A5E]/50 focus:border-[#A9782F]"
+                                className="w-full rounded-2xl border border-[#E3E8F0] bg-white px-4 py-3.5 text-[#0F172A] shadow-sm outline-none transition-colors placeholder:text-[#5B6475]/50 focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10"
                                 value={email}
                                 onChange={(event) => setEmail(event.target.value)}
                                 required
@@ -184,7 +184,7 @@ export default function Login() {
                         >
                             <label
                                 htmlFor="password"
-                                className="mb-2 block text-xs font-medium uppercase tracking-wide text-[#6E6A5E]"
+                                className="mb-2 block text-xs font-medium uppercase tracking-wide text-[#5B6475]"
                             >
                                 Password
                             </label>
@@ -195,7 +195,7 @@ export default function Login() {
                                     type={showPassword ? "text" : "password"}
                                     placeholder="Enter your password"
                                     autoComplete="current-password"
-                                    className="w-full border-b border-[#1B222C]/15 bg-transparent pb-3 pr-9 text-[#1B222C] outline-none transition-colors placeholder:text-[#6E6A5E]/50 focus:border-[#A9782F]"
+                                    className="w-full rounded-2xl border border-[#E3E8F0] bg-white px-4 py-3.5 pr-12 text-[#0F172A] shadow-sm outline-none transition-colors placeholder:text-[#5B6475]/50 focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10"
                                     value={password}
                                     onChange={(event) =>
                                         setPassword(event.target.value)
@@ -207,7 +207,7 @@ export default function Login() {
                                     onClick={() =>
                                         setShowPassword((previous) => !previous)
                                     }
-                                    className="absolute bottom-2.5 right-0 text-[#6E6A5E] transition-colors hover:text-[#1B222C]"
+                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#5B6475] transition-colors hover:text-[#0F172A]"
                                     aria-label={
                                         showPassword
                                             ? "Hide password"
@@ -228,10 +228,10 @@ export default function Login() {
                             disabled={loading}
                             whileHover={{ y: -1 }}
                             whileTap={{ y: 0, scale: 0.99 }}
-                            className="flex w-full items-center justify-center gap-2 rounded-sm bg-[#1B222C] py-3.5 font-medium text-[#F5F2E9] transition-colors duration-300 hover:bg-[#A9782F] disabled:cursor-not-allowed disabled:bg-[#1B222C]/40"
+                            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F3D91] py-3.5 font-medium text-white transition-colors duration-300 hover:bg-[#1E4FB4] disabled:cursor-not-allowed disabled:bg-[#0F3D91]/40"
                         >
                             {loading && (
-                                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#F5F2E9]/40 border-t-[#F5F2E9]" />
+                                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-[#F3F6FB]" />
                             )}
                             {loading ? "Signing in..." : "Sign in"}
                         </motion.button>
@@ -242,9 +242,9 @@ export default function Login() {
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         transition={{ duration: 0.6, delay: 0.5 }}
-                        className="mt-12 border-t border-[#1B222C]/10 pt-7"
+                        className="mt-12 border-t border-[#0F172A]/10 pt-7"
                     >
-                        <p className="text-center text-xs tracking-wide text-[#6E6A5E]/70">
+                        <p className="text-center text-xs tracking-wide text-[#5B6475]/70">
                             Authorized personnel only
                         </p>
                     </motion.div>
@@ -252,8 +252,8 @@ export default function Login() {
             </div>
 
             {/* Right — expedition panel */}
-            <div className="relative hidden overflow-hidden bg-[#1B222C] lg:block lg:w-1/2">
-                <div className="absolute inset-0 bg-gradient-to-b from-[#1B222C] to-[#12171E]" />
+            <div className="relative hidden overflow-hidden rounded-[32px] bg-[#0F3D91] lg:my-4 lg:mr-4 lg:block lg:flex-1">
+                <div className="absolute inset-0 bg-gradient-to-br from-[#1E4FB4] via-[#0F3D91] to-[#0B2A66]" />
 
                 {/* Decorative contour lines */}
                 <svg
@@ -276,8 +276,8 @@ export default function Login() {
                             d={path}
                             stroke={
                                 index === 2
-                                    ? "#A9782F"
-                                    : "rgba(245,242,233,0.14)"
+                                    ? "rgba(255,255,255,0.6)"
+                                    : "rgba(255,255,255,0.14)"
                             }
                             strokeWidth={index === 2 ? 1.6 : 1}
                             initial={{ pathLength: 0, opacity: 0 }}
@@ -305,7 +305,7 @@ export default function Login() {
                             ease: EASE,
                             delay: 1.1,
                         }}
-                        className="absolute inset-0 h-2.5 w-2.5 rounded-full bg-[#A9782F]/40"
+                        className="absolute inset-0 h-2.5 w-2.5 rounded-full bg-white/40"
                     />
                     <motion.span
                         initial={{ scale: 0 }}
@@ -315,7 +315,7 @@ export default function Login() {
                             ease: EASE,
                             delay: 1.2,
                         }}
-                        className="relative block h-2.5 w-2.5 rounded-full bg-[#C9A55C] ring-4 ring-[#C9A55C]/20"
+                        className="relative block h-2.5 w-2.5 rounded-full bg-white ring-4 ring-white/20"
                     />
                 </div>
 
@@ -330,17 +330,17 @@ export default function Login() {
                             delay: 0.6,
                         }}
                     >
-                        <p className="mb-4 text-[11px] uppercase tracking-[0.35em] text-[#C9A55C]">
+                        <p className="mb-4 text-[11px] uppercase tracking-[0.35em] text-white/70">
                             Current Expedition
                         </p>
 
-                        <h2 className="mb-6 font-serif text-5xl leading-tight text-[#F5F2E9]">
+                        <h2 className="mb-6 font-serif text-5xl leading-tight text-white">
                             Chart every
                             <br />
                             journey.
                         </h2>
 
-                        <p className="max-w-sm text-lg leading-relaxed text-[#F5F2E9]/60">
+                        <p className="max-w-sm text-lg leading-relaxed text-white/75">
                             One basecamp for bookings, guests, and every trip
                             your team runs.
                         </p>
@@ -362,7 +362,7 @@ export default function Login() {
                                     }}
                                     className="flex items-center gap-4"
                                 >
-                                    <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#A9782F]/40 text-[#C9A55C]">
+                                    <span className="flex h-8 w-8 items-center justify-center rounded-full border border-white/30 bg-white/10 text-white">
                                         <svg
                                             width="14"
                                             height="14"
@@ -375,7 +375,7 @@ export default function Login() {
                                             <path d="M20 6 9 17l-5-5" />
                                         </svg>
                                     </span>
-                                    <span className="text-[#F5F2E9]/85">
+                                    <span className="text-white/85">
                                         {label}
                                     </span>
                                 </motion.div>

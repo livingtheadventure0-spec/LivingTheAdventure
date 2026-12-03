@@ -24,11 +24,11 @@ function fmtDate(iso) {
 
 function Section({ title, description, children, className = "" }) {
     return (
-        <div className={`bg-white rounded-sm border border-[#1B222C]/8 p-6 md:p-7 mb-5 ${className}`}>
+        <div className={`bg-white rounded-xl border border-[#0F172A]/8 p-6 md:p-7 mb-5 ${className}`}>
             <div className="mb-5">
-                <h3 className="text-lg font-serif text-[#1B222C]">{title}</h3>
+                <h3 className="text-lg font-serif text-[#0F172A]">{title}</h3>
                 {description && (
-                    <p className="text-sm text-[#6E6A5E] mt-0.5">{description}</p>
+                    <p className="text-sm text-[#5B6475] mt-0.5">{description}</p>
                 )}
             </div>
             {children}
@@ -108,14 +108,14 @@ function StatCard({ icon, label, value, tint, delay = 0 }) {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: EASE, delay }}
-            className="bg-white rounded-sm border border-[#1B222C]/8 p-5 flex items-center gap-4"
+            className="bg-white rounded-xl border border-[#0F172A]/8 p-5 flex items-center gap-4"
         >
-            <div className={`h-11 w-11 rounded-sm flex items-center justify-center shrink-0 ${tint}`}>
+            <div className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 ${tint}`}>
                 {icon}
             </div>
             <div className="min-w-0">
-                <p className="text-2xl font-serif text-[#1B222C] leading-none">{value}</p>
-                <p className="text-xs text-[#6E6A5E] uppercase tracking-wide mt-1.5 truncate">
+                <p className="text-2xl font-serif text-[#0F172A] leading-none">{value}</p>
+                <p className="text-xs text-[#5B6475] uppercase tracking-wide mt-1.5 truncate">
                     {label}
                 </p>
             </div>
@@ -128,10 +128,10 @@ function BarRow({ label, value, max, barClass, delay = 0 }) {
     return (
         <div>
             <div className="flex items-center justify-between mb-1.5">
-                <span className="text-sm text-[#1B222C]">{label}</span>
-                <span className="text-sm font-medium text-[#1B222C]">{value}</span>
+                <span className="text-sm text-[#0F172A]">{label}</span>
+                <span className="text-sm font-medium text-[#0F172A]">{value}</span>
             </div>
-            <div className="h-2 rounded-full bg-[#1B222C]/[0.06] overflow-hidden">
+            <div className="h-2 rounded-full bg-[#0F3D91]/[0.06] overflow-hidden">
                 <motion.div
                     initial={{ width: 0 }}
                     animate={{ width: `${pct}%` }}
@@ -149,12 +149,12 @@ function StatePill({ label, value, styleClass, delay = 0 }) {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: EASE, delay }}
-            className="flex items-center justify-between px-4 py-3.5 rounded-sm border border-[#1B222C]/8 bg-white"
+            className="flex items-center justify-between px-4 py-3.5 rounded-xl border border-[#0F172A]/8 bg-white"
         >
             <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium ${styleClass}`}>
                 {label}
             </span>
-            <span className="text-lg font-serif text-[#1B222C]">{value}</span>
+            <span className="text-lg font-serif text-[#0F172A]">{value}</span>
         </motion.div>
     );
 }
@@ -200,17 +200,17 @@ export default function DashboardPage() {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-[#F5F2E9]">
+            <div className="min-h-screen bg-[#F3F6FB]">
                 <Navbar />
                 <main className="max-w-7xl mx-auto px-6 py-10">
-                    <div className="h-8 w-48 bg-[#1B222C]/5 rounded-sm animate-pulse mb-8" />
+                    <div className="h-8 w-48 bg-[#0F3D91]/5 rounded-xl animate-pulse mb-8" />
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
                         {Array.from({ length: 4 }).map((_, i) => (
-                            <div key={i} className="h-20 bg-[#1B222C]/5 rounded-sm animate-pulse" />
+                            <div key={i} className="h-20 bg-[#0F3D91]/5 rounded-xl animate-pulse" />
                         ))}
                     </div>
-                    <div className="h-56 bg-[#1B222C]/5 rounded-sm animate-pulse mb-5" />
-                    <div className="h-56 bg-[#1B222C]/5 rounded-sm animate-pulse" />
+                    <div className="h-56 bg-[#0F3D91]/5 rounded-xl animate-pulse mb-5" />
+                    <div className="h-56 bg-[#0F3D91]/5 rounded-xl animate-pulse" />
                 </main>
             </div>
         );
@@ -218,11 +218,11 @@ export default function DashboardPage() {
 
     if (error || !meta) {
         return (
-            <div className="min-h-screen bg-[#F5F2E9]">
+            <div className="min-h-screen bg-[#F3F6FB]">
                 <Navbar />
                 <main className="max-w-7xl mx-auto px-6 py-10">
-                    <div className="pl-4 py-3 border-l-2 border-[#9C4A3C] bg-[#9C4A3C]/[0.06]">
-                        <p className="text-sm text-[#9C4A3C]">{error || "No data available."}</p>
+                    <div className="pl-4 py-3 border-l-2 border-[#C2362F] bg-[#C2362F]/[0.06]">
+                        <p className="text-sm text-[#C2362F]">{error || "No data available."}</p>
                     </div>
                 </main>
             </div>
@@ -243,27 +243,27 @@ export default function DashboardPage() {
     const maxLabelValue = Math.max(1, ...labelEntries.map(([, v]) => v));
 
     const TYPE_BAR_COLORS = [
-        "bg-[#A9782F]",
-        "bg-[#4B5842]",
-        "bg-[#1B222C]",
-        "bg-[#9C4A3C]",
-        "bg-[#C9A55C]",
+        "bg-[#1E4FB4]",
+        "bg-[#15803D]",
+        "bg-[#0F3D91]",
+        "bg-[#C2362F]",
+        "bg-[#2C5AA8]",
     ];
 
     return (
-        <div className="min-h-screen bg-[#F5F2E9]">
+        <div className="min-h-screen bg-[#F3F6FB]">
             <Navbar />
 
             <main className="max-w-7xl mx-auto px-6 py-10">
                 {/* Header */}
                 <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
                     <div>
-                        <p className="text-[11px] font-medium tracking-[0.3em] text-[#4B5842] uppercase mb-1">
+                        <p className="text-[11px] font-medium tracking-[0.3em] text-[#1E4FB4] uppercase mb-1">
                             Basecamp
                         </p>
-                        <h1 className="text-3xl font-serif text-[#1B222C]">Dashboard</h1>
+                        <h1 className="text-3xl font-serif text-[#0F172A]">Dashboard</h1>
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs text-[#6E6A5E]">
+                    <div className="flex items-center gap-1.5 text-xs text-[#5B6475]">
                         <IconClock />
                         Last updated {fmtDate(meta.last_updated)}
                     </div>
@@ -275,28 +275,28 @@ export default function DashboardPage() {
                         icon={<IconCalendar />}
                         label="Total events"
                         value={meta.total_events}
-                        tint="bg-[#1B222C]/[0.06] text-[#1B222C]"
+                        tint="bg-[#0F3D91]/[0.06] text-[#0F172A]"
                         delay={0}
                     />
                     <StatCard
                         icon={<IconCheck />}
                         label="Published"
                         value={meta.published_events}
-                        tint="bg-[#4B5842]/10 text-[#4B5842]"
+                        tint="bg-[#15803D]/10 text-[#15803D]"
                         delay={0.04}
                     />
                     <StatCard
                         icon={<IconDraft />}
                         label="Draft"
                         value={meta.draft_events}
-                        tint="bg-[#A9782F]/10 text-[#A9782F]"
+                        tint="bg-[#1E4FB4]/10 text-[#1E4FB4]"
                         delay={0.08}
                     />
                     <StatCard
                         icon={<IconArchive />}
                         label="Archived"
                         value={meta.archived_events}
-                        tint="bg-[#6E6A5E]/10 text-[#6E6A5E]"
+                        tint="bg-[#5B6475]/10 text-[#5B6475]"
                         delay={0.12}
                     />
                 </div>
@@ -310,25 +310,25 @@ export default function DashboardPage() {
                                 <StatePill
                                     label="Upcoming"
                                     value={meta.upcoming_events}
-                                    styleClass="bg-[#1B222C]/[0.06] text-[#1B222C]/70 border border-[#1B222C]/15"
+                                    styleClass="bg-[#0F3D91]/[0.06] text-[#0F172A]/70 border border-[#0F172A]/15"
                                     delay={0}
                                 />
                                 <StatePill
                                     label="In Progress"
                                     value={meta.in_progress_events}
-                                    styleClass="bg-[#A9782F]/10 text-[#A9782F] border border-[#A9782F]/30"
+                                    styleClass="bg-[#1E4FB4]/10 text-[#1E4FB4] border border-[#1E4FB4]/30"
                                     delay={0.04}
                                 />
                                 <StatePill
                                     label="Completed"
                                     value={meta.completed_events}
-                                    styleClass="bg-[#6E6A5E]/10 text-[#6E6A5E] border border-[#6E6A5E]/20"
+                                    styleClass="bg-[#5B6475]/10 text-[#5B6475] border border-[#5B6475]/20"
                                     delay={0.08}
                                 />
                                 <StatePill
                                     label="Sold Out"
                                     value={meta.sold_out_events}
-                                    styleClass="bg-[#9C4A3C]/[0.08] text-[#9C4A3C] border border-[#9C4A3C]/20"
+                                    styleClass="bg-[#C2362F]/[0.08] text-[#C2362F] border border-[#C2362F]/20"
                                     delay={0.12}
                                 />
                             </div>
@@ -356,7 +356,7 @@ export default function DashboardPage() {
                             description="Display labels currently assigned across events."
                         >
                             {labelEntries.length === 0 ? (
-                                <p className="text-sm text-[#6E6A5E]/60">No labels assigned yet.</p>
+                                <p className="text-sm text-[#5B6475]/60">No labels assigned yet.</p>
                             ) : (
                                 <div className="space-y-4">
                                     {labelEntries.map(([label, value], i) => (
@@ -365,7 +365,7 @@ export default function DashboardPage() {
                                             label={label}
                                             value={value}
                                             max={maxLabelValue}
-                                            barClass="bg-[#A9782F]"
+                                            barClass="bg-[#1E4FB4]"
                                             delay={i * 0.04}
                                         />
                                     ))}
@@ -379,14 +379,14 @@ export default function DashboardPage() {
                                         icon={<IconUsers />}
                                         label="Total users"
                                         value={userMeta.total_users}
-                                        tint="bg-[#1B222C]/[0.06] text-[#1B222C]"
+                                        tint="bg-[#0F3D91]/[0.06] text-[#0F172A]"
                                         delay={0}
                                     />
                                     <StatCard
                                         icon={<IconShieldCheck />}
                                         label="Verified"
                                         value={userMeta.verified_users}
-                                        tint="bg-[#4B5842]/10 text-[#4B5842]"
+                                        tint="bg-[#15803D]/10 text-[#15803D]"
                                         delay={0.04}
                                     />
                                 </div>
@@ -395,25 +395,25 @@ export default function DashboardPage() {
                                     <StatePill
                                         label="Active"
                                         value={userMeta.active_users}
-                                        styleClass="bg-[#4B5842]/10 text-[#4B5842] border border-[#4B5842]/25"
+                                        styleClass="bg-[#15803D]/10 text-[#15803D] border border-[#15803D]/25"
                                         delay={0}
                                     />
                                     <StatePill
                                         label="Inactive"
                                         value={userMeta.inactive_users}
-                                        styleClass="bg-[#6E6A5E]/10 text-[#6E6A5E] border border-[#6E6A5E]/20"
+                                        styleClass="bg-[#5B6475]/10 text-[#5B6475] border border-[#5B6475]/20"
                                         delay={0.04}
                                     />
                                     <StatePill
                                         label="With email"
                                         value={userMeta.users_with_email}
-                                        styleClass="bg-[#A9782F]/10 text-[#A9782F] border border-[#A9782F]/30"
+                                        styleClass="bg-[#1E4FB4]/10 text-[#1E4FB4] border border-[#1E4FB4]/30"
                                         delay={0.08}
                                     />
                                     <StatePill
                                         label="Without email"
                                         value={userMeta.users_without_email}
-                                        styleClass="bg-[#9C4A3C]/[0.08] text-[#9C4A3C] border border-[#9C4A3C]/20"
+                                        styleClass="bg-[#C2362F]/[0.08] text-[#C2362F] border border-[#C2362F]/20"
                                         delay={0.12}
                                     />
                                 </div>
@@ -427,31 +427,31 @@ export default function DashboardPage() {
                             title="Recent activity"
                             description="New events and users added to Basecamp."
                         >
-                            <p className="text-xs font-medium tracking-wide text-[#6E6A5E] uppercase mb-2">
+                            <p className="text-xs font-medium tracking-wide text-[#5B6475] uppercase mb-2">
                                 Events
                             </p>
                             <div className="space-y-3 mb-5">
-                                <div className="flex items-center justify-between px-4 py-3.5 rounded-sm border border-[#1B222C]/8">
-                                    <span className="text-sm text-[#1B222C]/80 flex items-center gap-2">
+                                <div className="flex items-center justify-between px-4 py-3.5 rounded-xl border border-[#0F172A]/8">
+                                    <span className="text-sm text-[#0F172A]/80 flex items-center gap-2">
                                         <IconTrend /> Today
                                     </span>
-                                    <span className="text-lg font-serif text-[#1B222C]">
+                                    <span className="text-lg font-serif text-[#0F172A]">
                                         {meta.created_today}
                                     </span>
                                 </div>
-                                <div className="flex items-center justify-between px-4 py-3.5 rounded-sm border border-[#1B222C]/8">
-                                    <span className="text-sm text-[#1B222C]/80 flex items-center gap-2">
+                                <div className="flex items-center justify-between px-4 py-3.5 rounded-xl border border-[#0F172A]/8">
+                                    <span className="text-sm text-[#0F172A]/80 flex items-center gap-2">
                                         <IconTrend /> This week
                                     </span>
-                                    <span className="text-lg font-serif text-[#1B222C]">
+                                    <span className="text-lg font-serif text-[#0F172A]">
                                         {meta.created_this_week}
                                     </span>
                                 </div>
-                                <div className="flex items-center justify-between px-4 py-3.5 rounded-sm border border-[#1B222C]/8">
-                                    <span className="text-sm text-[#1B222C]/80 flex items-center gap-2">
+                                <div className="flex items-center justify-between px-4 py-3.5 rounded-xl border border-[#0F172A]/8">
+                                    <span className="text-sm text-[#0F172A]/80 flex items-center gap-2">
                                         <IconTrend /> This month
                                     </span>
-                                    <span className="text-lg font-serif text-[#1B222C]">
+                                    <span className="text-lg font-serif text-[#0F172A]">
                                         {meta.created_this_month}
                                     </span>
                                 </div>
@@ -459,31 +459,31 @@ export default function DashboardPage() {
 
                             {userMeta && (
                                 <>
-                                    <p className="text-xs font-medium tracking-wide text-[#6E6A5E] uppercase mb-2">
+                                    <p className="text-xs font-medium tracking-wide text-[#5B6475] uppercase mb-2">
                                         Users
                                     </p>
                                     <div className="space-y-3">
-                                        <div className="flex items-center justify-between px-4 py-3.5 rounded-sm border border-[#1B222C]/8">
-                                            <span className="text-sm text-[#1B222C]/80 flex items-center gap-2">
+                                        <div className="flex items-center justify-between px-4 py-3.5 rounded-xl border border-[#0F172A]/8">
+                                            <span className="text-sm text-[#0F172A]/80 flex items-center gap-2">
                                                 <IconUsers /> Today
                                             </span>
-                                            <span className="text-lg font-serif text-[#1B222C]">
+                                            <span className="text-lg font-serif text-[#0F172A]">
                                                 {userMeta.new_users_today}
                                             </span>
                                         </div>
-                                        <div className="flex items-center justify-between px-4 py-3.5 rounded-sm border border-[#1B222C]/8">
-                                            <span className="text-sm text-[#1B222C]/80 flex items-center gap-2">
+                                        <div className="flex items-center justify-between px-4 py-3.5 rounded-xl border border-[#0F172A]/8">
+                                            <span className="text-sm text-[#0F172A]/80 flex items-center gap-2">
                                                 <IconUsers /> This week
                                             </span>
-                                            <span className="text-lg font-serif text-[#1B222C]">
+                                            <span className="text-lg font-serif text-[#0F172A]">
                                                 {userMeta.new_users_this_week}
                                             </span>
                                         </div>
-                                        <div className="flex items-center justify-between px-4 py-3.5 rounded-sm border border-[#1B222C]/8">
-                                            <span className="text-sm text-[#1B222C]/80 flex items-center gap-2">
+                                        <div className="flex items-center justify-between px-4 py-3.5 rounded-xl border border-[#0F172A]/8">
+                                            <span className="text-sm text-[#0F172A]/80 flex items-center gap-2">
                                                 <IconUsers /> This month
                                             </span>
-                                            <span className="text-lg font-serif text-[#1B222C]">
+                                            <span className="text-lg font-serif text-[#0F172A]">
                                                 {userMeta.new_users_this_month}
                                             </span>
                                         </div>
@@ -495,8 +495,8 @@ export default function DashboardPage() {
                         <Section title="Quick summary">
                             <div className="space-y-2 text-sm">
                                 <div className="flex justify-between">
-                                    <span className="text-[#6E6A5E]">Publish rate</span>
-                                    <span className="text-[#1B222C] font-medium">
+                                    <span className="text-[#5B6475]">Publish rate</span>
+                                    <span className="text-[#0F172A] font-medium">
                                         {meta.total_events > 0
                                             ? Math.round((meta.published_events / meta.total_events) * 100)
                                             : 0}
@@ -504,14 +504,14 @@ export default function DashboardPage() {
                                     </span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-[#6E6A5E]">Distinct labels</span>
-                                    <span className="text-[#1B222C] font-medium">
+                                    <span className="text-[#5B6475]">Distinct labels</span>
+                                    <span className="text-[#0F172A] font-medium">
                                         {labelEntries.length}
                                     </span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-[#6E6A5E]">Event types in use</span>
-                                    <span className="text-[#1B222C] font-medium">
+                                    <span className="text-[#5B6475]">Event types in use</span>
+                                    <span className="text-[#0F172A] font-medium">
                                         {typeStats.filter((t) => t.value > 0).length}
                                     </span>
                                 </div>

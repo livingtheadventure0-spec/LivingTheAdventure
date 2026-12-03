@@ -3,16 +3,26 @@ import { motion, AnimatePresence } from "framer-motion";
 import API from "../api";
 import TagListInput from "./Taglistinput";
 
+/**
+ * Schedule = one departure date of an event.
+ * The website shows a date only when its visibility is "active" and it has not ended yet.
+ * Customers pick a pickup point and pay that pickup's price (plus any group discount).
+ * The data sent to the backend is unchanged; only the form's layout and wording are simpler.
+ */
+
 const EASE = [0.16, 1, 0.3, 1];
 
-const STATUS_SUGGESTIONS = ["active", "draft", "completed", "cancelled"];
-const DISCOUNT_TYPES = ["percentage", "fixed"];
-const DISCOUNT_SCOPES = ["per_person", "total_amount"];
+const STATUS_CHOICES = [
+    { value: "active", title: "Open for booking", text: "Shown on the website. Customers can book this date." },
+    { value: "draft", title: "Hidden (draft)", text: "Not shown yet. Save now, finish later." },
+    { value: "completed", title: "Finished", text: "This trip is done. Not shown." },
+    { value: "cancelled", title: "Cancelled", text: "Not shown and can't be booked." },
+];
+const STATUS_LABELS = Object.fromEntries(STATUS_CHOICES.map((s) => [s.value, s.title]));
 
 const inputClass =
-    "w-full bg-white border border-[#1B222C]/12 rounded-sm px-3 py-2.5 text-sm text-[#1B222C] placeholder:text-[#6E6A5E]/50 outline-none focus:border-[#A9782F] transition-colors";
-const textareaClass = inputClass + " resize-y min-h-[80px]";
-const smallInputClass = inputClass.replace("py-2.5", "py-2");
+    "w-full rounded-xl border border-[#E3E8F0] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#5B6475]/60 outline-none transition focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10";
+const textareaClass = inputClass + " resize-y min-h-[88px]";
 
 function getAuthHeaders() {
     const token = localStorage.getItem("admin_token");
@@ -74,16 +84,50 @@ function fmtDateTime(iso) {
     }
 }
 
-function Field({ label, full, children }) {
+/** Calendar days from start to end, counting both days ("Sat → Sun" = 2). */
+function daysBetween(start, end) {
+    const a = new Date(start);
+    const b = new Date(end);
+    if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime()) || b < a) return "";
+    const dayA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+    const dayB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+    return String(Math.round((dayB - dayA) / 86400000) + 1);
+}
+
+function Field({ label, hint, required, full, children }) {
     return (
         <div className={full ? "md:col-span-2" : ""}>
             {label && (
-                <label className="block text-xs font-medium tracking-wide text-[#6E6A5E] uppercase mb-1.5">
+                <label className="mb-2 block text-sm font-medium text-[#0F172A]">
                     {label}
+                    {required && <span className="ml-0.5 text-[#C2362F]">*</span>}
                 </label>
             )}
             {children}
+            {hint && <p className="mt-1.5 text-xs leading-5 text-[#5B6475]">{hint}</p>}
         </div>
+    );
+}
+
+function Step({ step, title, description, optional, children }) {
+    return (
+        <section className="rounded-2xl border border-[#E3E8F0] bg-white p-5 md:p-6">
+            <div className="mb-5 flex items-start gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EAF0FB] text-sm font-semibold text-[#0F3D91]">
+                    {step}
+                </span>
+                <div>
+                    <h4 className="flex flex-wrap items-center gap-2 text-base font-semibold text-[#0F172A]">
+                        {title}
+                        {optional && (
+                            <span className="rounded-full bg-[#F3F6FB] px-2 py-0.5 text-[11px] font-medium text-[#5B6475]">Optional</span>
+                        )}
+                    </h4>
+                    {description && <p className="mt-1 text-sm leading-6 text-[#5B6475]">{description}</p>}
+                </div>
+            </div>
+            {children}
+        </section>
     );
 }
 
@@ -91,77 +135,64 @@ function StatusBadge({ status }) {
     const s = (status || "").toLowerCase();
     const style =
         s === "active"
-            ? "bg-[#4B5842]/10 text-[#4B5842] border border-[#4B5842]/25"
+            ? "bg-[#15803D]/10 text-[#15803D] border border-[#15803D]/25"
             : s === "completed"
-                ? "bg-[#6E6A5E]/10 text-[#6E6A5E] border border-[#6E6A5E]/20"
+                ? "bg-[#5B6475]/10 text-[#5B6475] border border-[#5B6475]/20"
                 : s === "cancelled"
-                    ? "bg-[#9C4A3C]/[0.08] text-[#9C4A3C] border border-[#9C4A3C]/20"
-                    : "bg-[#1B222C]/[0.06] text-[#1B222C]/70 border border-[#1B222C]/15";
+                    ? "bg-[#C2362F]/[0.08] text-[#C2362F] border border-[#C2362F]/20"
+                    : "bg-[#0F3D91]/[0.06] text-[#0F172A]/70 border border-[#0F172A]/15";
     return (
         <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium ${style}`}>
-            {status}
+            {STATUS_LABELS[s] || status}
         </span>
     );
 }
 
-/* ---------- Pickup + discount editing (used inside the create form) ---------- */
+/** Plain sentence for a discount, e.g. "10% off when 4 or more people book". */
+function describeDiscount(d) {
+    const value = Number(d.value) || 0;
+    if (!value) return "";
+    const amount = d.type === "percentage"
+        ? `${value}% off`
+        : `₹${value.toLocaleString("en-IN")} off ${d.scope === "per_person" ? "for each person" : "the whole booking"}`;
+    const min = Number(d.min_group_size) || 0;
+    return min > 1 ? `${amount} when ${min} or more people book together` : `${amount} on every booking`;
+}
+
+/* ---------- Pickup + discount editing (used inside the form) ---------- */
 
 function DiscountRow({ discount, onChange, onRemove }) {
     const set = (key) => (e) => onChange({ ...discount, [key]: e.target.value });
+    const summary = describeDiscount(discount);
     return (
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-2 items-end bg-[#1B222C]/[0.02] p-3 rounded-sm">
-            <Field label="Type">
-                <select value={discount.type} onChange={set("type")} className={smallInputClass}>
-                    {DISCOUNT_TYPES.map((t) => (
-                        <option key={t} value={t}>
-                            {t}
-                        </option>
-                    ))}
-                </select>
-            </Field>
-            <Field label="Label">
-                <input
-                    value={discount.label}
-                    onChange={set("label")}
-                    placeholder="Group Discount"
-                    className={smallInputClass}
-                />
-            </Field>
-            <Field label="Scope">
-                <select value={discount.scope} onChange={set("scope")} className={smallInputClass}>
-                    {DISCOUNT_SCOPES.map((s) => (
-                        <option key={s} value={s}>
-                            {s}
-                        </option>
-                    ))}
-                </select>
-            </Field>
-            <Field label="Value">
-                <input
-                    type="number"
-                    value={discount.value}
-                    onChange={set("value")}
-                    className={smallInputClass}
-                />
-            </Field>
-            <div className="flex items-end gap-2">
-                <Field label="Min. group">
-                    <input
-                        type="number"
-                        value={discount.min_group_size}
-                        onChange={set("min_group_size")}
-                        className={smallInputClass}
-                    />
+        <div className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFD] p-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <Field label="Name">
+                    <input value={discount.label} onChange={set("label")} placeholder="Group discount" className={inputClass} />
                 </Field>
-                <button
-                    type="button"
-                    onClick={onRemove}
-                    className="h-9 w-9 shrink-0 flex items-center justify-center text-[#9C4A3C] hover:bg-[#9C4A3C]/10 rounded-sm transition-colors"
-                    aria-label="Remove discount"
-                >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                        <path d="M18 6 6 18M6 6l12 12" />
-                    </svg>
+                <Field label="Discount">
+                    <div className="flex gap-2">
+                        <input type="number" min="0" value={discount.value} onChange={set("value")} placeholder="10" className={inputClass} />
+                        <select value={discount.type} onChange={set("type")} className={`${inputClass} w-28 shrink-0`} aria-label="Discount kind">
+                            <option value="percentage">% off</option>
+                            <option value="fixed">₹ off</option>
+                        </select>
+                    </div>
+                </Field>
+                <Field label="Min. people">
+                    <input type="number" min="0" value={discount.min_group_size} onChange={set("min_group_size")} placeholder="4" className={inputClass} />
+                </Field>
+                <Field label="₹ off applies to">
+                    <select value={discount.scope} onChange={set("scope")} className={inputClass} disabled={discount.type === "percentage"} title={discount.type === "percentage" ? "Not needed for % discounts" : undefined}>
+                        <option value="per_person">Each person</option>
+                        <option value="total_amount">Whole booking</option>
+                    </select>
+                </Field>
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-3">
+                <p className="text-xs text-[#15803D]">{summary}</p>
+                <button type="button" onClick={onRemove} className="shrink-0 text-xs font-medium text-[#C2362F] hover:underline">
+                    Remove discount
                 </button>
             </div>
         </div>
@@ -181,104 +212,70 @@ function PickupCard({ pickup, index, onChange, onRemove }) {
     };
     const removeDiscount = (i) => setDiscounts(pickup.discounts.filter((_, idx) => idx !== i));
     const addDiscount = () => setDiscounts([...pickup.discounts, emptyDiscount()]);
+    const hasAddress = Object.values(pickup.address || {}).some((v) => String(v || "").trim());
 
     return (
-        <div className="border border-[#1B222C]/10 rounded-sm p-4 mb-4">
-            <div className="flex items-center justify-between mb-3">
-                <p className="text-sm font-medium text-[#1B222C]">Pickup {index + 1}</p>
-                <button
-                    type="button"
-                    onClick={onRemove}
-                    className="text-xs text-[#9C4A3C] hover:underline"
-                >
+        <div className="rounded-2xl border border-[#E3E8F0] p-4 md:p-5">
+            <div className="mb-4 flex items-center justify-between">
+                <p className="text-sm font-semibold text-[#0F172A]">Pickup {index + 1}</p>
+                <button type="button" onClick={onRemove} className="text-xs font-medium text-[#C2362F] hover:underline">
                     Remove pickup
                 </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
-                <Field label="Pickup point">
-                    <input
-                        value={pickup.pickup_point}
-                        onChange={set("pickup_point")}
-                        placeholder="Dadar Station"
-                        className={smallInputClass}
-                    />
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <Field label="Pickup point" hint="Where customers get on, e.g. a station or landmark.">
+                    <input value={pickup.pickup_point} onChange={set("pickup_point")} placeholder="Dadar Station (East)" className={inputClass} />
                 </Field>
                 <Field label="City">
-                    <input
-                        value={pickup.city_name}
-                        onChange={set("city_name")}
-                        placeholder="Mumbai"
-                        className={smallInputClass}
-                    />
+                    <input value={pickup.city_name} onChange={set("city_name")} placeholder="Mumbai" className={inputClass} />
                 </Field>
-                <Field label="Pickup date & time">
-                    <input
-                        type="datetime-local"
-                        value={pickup.pickup_datetime}
-                        onChange={set("pickup_datetime")}
-                        className={smallInputClass}
-                    />
+                <Field label="Pickup date & time" hint="Customers see this time when they choose a pickup.">
+                    <input type="datetime-local" value={pickup.pickup_datetime} onChange={set("pickup_datetime")} className={inputClass} />
                 </Field>
-                <Field label="Price per person">
-                    <input
-                        type="number"
-                        value={pickup.price_per_person}
-                        onChange={set("price_per_person")}
-                        className={smallInputClass}
-                    />
+                <Field label="Price per person (₹)" hint="The price customers pay from this pickup. The lowest one shows on the event card.">
+                    <input type="number" min="0" value={pickup.price_per_person} onChange={set("price_per_person")} placeholder="1499" className={inputClass} />
                 </Field>
             </div>
 
-            <p className="text-xs font-medium tracking-wide text-[#6E6A5E] uppercase mb-2">Address</p>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
-                <input
-                    value={pickup.address.street_address}
-                    onChange={setAddr("street_address")}
-                    placeholder="Street address"
-                    className={`md:col-span-3 ${smallInputClass}`}
-                />
-                <input value={pickup.address.area} onChange={setAddr("area")} placeholder="Area" className={smallInputClass} />
-                <input value={pickup.address.city} onChange={setAddr("city")} placeholder="City" className={smallInputClass} />
-                <input value={pickup.address.state} onChange={setAddr("state")} placeholder="State" className={smallInputClass} />
-                <input
-                    value={pickup.address.pincode}
-                    onChange={setAddr("pincode")}
-                    placeholder="Pincode"
-                    className={smallInputClass}
-                />
-                <input
-                    value={pickup.address.google_map_url}
-                    onChange={setAddr("google_map_url")}
-                    placeholder="Google Maps URL"
-                    className={`md:col-span-2 ${smallInputClass}`}
-                />
-            </div>
-
-            <div className="flex items-center justify-between mb-2">
-                <p className="text-xs font-medium tracking-wide text-[#6E6A5E] uppercase">Discounts</p>
-                <button
-                    type="button"
-                    onClick={addDiscount}
-                    className="text-xs font-medium text-[#A9782F] hover:underline"
-                >
-                    + Add discount
-                </button>
-            </div>
-            {pickup.discounts.map((d, i) => (
-                <div key={i} className="mb-2">
-                    <DiscountRow
-                        discount={d}
-                        onChange={(next) => updateDiscount(i, next)}
-                        onRemove={() => removeDiscount(i)}
-                    />
+            <details className="group mt-4 rounded-xl border border-[#E3E8F0]" open={hasAddress || undefined}>
+                <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium text-[#0F172A] marker:hidden">
+                    <span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>
+                    Address & map link <span className="font-normal text-[#5B6475]">(optional)</span>
+                </summary>
+                <div className="grid grid-cols-1 gap-3 border-t border-[#E3E8F0] p-4 md:grid-cols-3">
+                    <input value={pickup.address.street_address} onChange={setAddr("street_address")} placeholder="Street address" className={`md:col-span-3 ${inputClass}`} />
+                    <input value={pickup.address.area} onChange={setAddr("area")} placeholder="Area" className={inputClass} />
+                    <input value={pickup.address.city} onChange={setAddr("city")} placeholder="City" className={inputClass} />
+                    <input value={pickup.address.state} onChange={setAddr("state")} placeholder="State" className={inputClass} />
+                    <input value={pickup.address.pincode} onChange={setAddr("pincode")} placeholder="Pincode" className={inputClass} />
+                    <input value={pickup.address.google_map_url} onChange={setAddr("google_map_url")} placeholder="Google Maps link (customers can open it)" className={`md:col-span-2 ${inputClass}`} />
                 </div>
-            ))}
+            </details>
+
+            <div className="mt-4">
+                <div className="mb-2 flex items-center justify-between">
+                    <p className="text-sm font-medium text-[#0F172A]">
+                        Group discounts <span className="font-normal text-[#5B6475]">(optional)</span>
+                    </p>
+                    <button type="button" onClick={addDiscount} className="text-xs font-medium text-[#1E4FB4] hover:underline">
+                        + Add discount
+                    </button>
+                </div>
+                {pickup.discounts.length === 0 && (
+                    <p className="text-xs text-[#5B6475]">No discount. When a group qualifies for several, the website gives the biggest one.</p>
+                )}
+                <div className="space-y-2">
+                    {pickup.discounts.map((d, i) => (
+                        <DiscountRow key={i} discount={d} onChange={(next) => updateDiscount(i, next)} onRemove={() => removeDiscount(i)} />
+                    ))}
+                </div>
+            </div>
         </div>
     );
 }
 
-/* ---------- Create-schedule form ---------- */
+/* ---------- Schedule form ---------- */
 
 function toDateTimeInput(value) {
     if (!value) return "";
@@ -310,18 +307,35 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null }) {
     const [form, setForm] = useState(() => formFromSchedule(schedule));
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
+    const [openedAt] = useState(() => Date.now());
 
     const setBasic = (key) => (e) =>
-        setForm((f) => ({ ...f, basic_details: { ...f.basic_details, [key]: e.target.value } }));
+        setForm((f) => {
+            const basic = { ...f.basic_details, [key]: e.target.value };
+            // Fill "number of days" from the dates when it is still empty.
+            if ((key === "start_datetime" || key === "end_datetime") && String(basic.duration_days ?? "") === "") {
+                basic.duration_days = daysBetween(basic.start_datetime, basic.end_datetime);
+            }
+            return { ...f, basic_details: basic };
+        });
     const setCapacity = (key) => (e) =>
         setForm((f) => ({ ...f, capacity_pricing: { ...f.capacity_pricing, [key]: e.target.value } }));
     const setExtra = (key) => (e) =>
         setForm((f) => ({ ...f, extra_options: { ...f.extra_options, [key]: e.target.value } }));
     const setExtraList = (key) => (values) =>
         setForm((f) => ({ ...f, extra_options: { ...f.extra_options, [key]: values } }));
+    const setItinerary = (days) => setExtra("itinerary")({ target: { value: JSON.stringify(days) } });
 
+    // A new pickup starts with the trip's start time and starting price, ready to adjust.
     const addPickup = () =>
-        setForm((f) => ({ ...f, pickups: [...f.pickups, emptyPickup(f.pickups.length + 1)] }));
+        setForm((f) => ({
+            ...f,
+            pickups: [...f.pickups, {
+                ...emptyPickup(f.pickups.length + 1),
+                pickup_datetime: f.basic_details.start_datetime || "",
+                price_per_person: f.capacity_pricing.base_price_per_person ?? "",
+            }],
+        }));
     const updatePickup = (i, next) =>
         setForm((f) => {
             const pickups = [...f.pickups];
@@ -399,200 +413,172 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null }) {
         }
     };
 
+    const status = String(form.status || "").toLowerCase();
+    const statusChoices = STATUS_CHOICES.some((s) => s.value === status) || !form.status
+        ? STATUS_CHOICES
+        : [...STATUS_CHOICES, { value: form.status, title: form.status, text: "Saved earlier with this value. Not shown on the website." }];
+    const itineraryDays = parseScheduleItinerary(form.extra_options.itinerary);
+    const hasExtras = form.extra_options.inclusions.length > 0 || form.extra_options.exclusions.length > 0 || String(form.extra_options.custom_notes || "").trim();
+    const endsInPast = Number.isFinite(new Date(form.basic_details.end_datetime).getTime()) && new Date(form.basic_details.end_datetime).getTime() < openedAt;
+
     return (
-        <form onSubmit={handleSubmit} className="border-t border-[#1B222C]/8 pt-6 mt-2">
+        <form onSubmit={handleSubmit} className="mt-2 space-y-4 border-t border-[#0F172A]/8 pt-6">
+            <div>
+                <h4 className="text-base font-semibold text-[#0F172A]">{schedule ? "Edit this date" : "Add a new date"}</h4>
+                <p className="mt-0.5 text-sm text-[#5B6475]">One schedule = one departure. Add another schedule for each new date.</p>
+            </div>
+
             {error && (
-                <div className="mb-5 pl-4 py-3 border-l-2 border-[#9C4A3C] bg-[#9C4A3C]/[0.06]">
-                    <p className="text-sm text-[#9C4A3C]">
+                <div className="rounded-xl border border-[#C2362F]/20 bg-[#C2362F]/[0.06] px-4 py-3">
+                    <p className="text-sm text-[#C2362F]">
                         {typeof error === "string" ? error : JSON.stringify(error)}
                     </p>
                 </div>
             )}
 
-            <p className="text-xs font-medium tracking-wide text-[#6E6A5E] uppercase mb-3">
-                Basic details
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                <Field label="Start date & time">
-                    <input
-                        type="datetime-local"
-                        value={form.basic_details.start_datetime}
-                        onChange={setBasic("start_datetime")}
-                        className={inputClass}
-                    />
-                </Field>
-                <Field label="End date & time">
-                    <input
-                        type="datetime-local"
-                        value={form.basic_details.end_datetime}
-                        onChange={setBasic("end_datetime")}
-                        className={inputClass}
-                    />
-                </Field>
-                <Field label="Duration (days)">
-                    <input
-                        type="number"
-                        min="0"
-                        value={form.basic_details.duration_days}
-                        onChange={setBasic("duration_days")}
-                        className={inputClass}
-                    />
-                </Field>
-                <Field label="Timezone">
-                    <input
-                        value={form.basic_details.timezone}
-                        onChange={setBasic("timezone")}
-                        className={inputClass}
-                    />
-                </Field>
-                <Field label="Status">
-                    <input
-                        list="schedule-status-options"
-                        value={form.status}
-                        onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
-                        className={inputClass}
-                    />
-                    <datalist id="schedule-status-options">
-                        {STATUS_SUGGESTIONS.map((s) => (
-                            <option key={s} value={s} />
-                        ))}
-                    </datalist>
-                </Field>
-            </div>
+            <Step step={1} title="Dates" description="When this trip starts and ends.">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <Field label="Starts" required>
+                        <input type="datetime-local" value={form.basic_details.start_datetime} onChange={setBasic("start_datetime")} className={inputClass} />
+                    </Field>
+                    <Field label="Ends" required hint={endsInPast ? "This date has passed, so the website no longer shows it." : "The website hides the date after it ends."}>
+                        <input type="datetime-local" value={form.basic_details.end_datetime} onChange={setBasic("end_datetime")} className={inputClass} />
+                    </Field>
+                    <Field label="Number of days" hint="Filled from the dates. Shown on the event page.">
+                        <input type="number" min="0" value={form.basic_details.duration_days} onChange={setBasic("duration_days")} className={inputClass} />
+                    </Field>
+                </div>
+            </Step>
 
-            <p className="text-xs font-medium tracking-wide text-[#6E6A5E] uppercase mb-3">
-                Capacity & pricing
-            </p>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                <Field label="Currency">
-                    <input
-                        value={form.capacity_pricing.currency}
-                        onChange={setCapacity("currency")}
-                        className={inputClass}
-                    />
-                </Field>
-                <Field label="Base price / person">
-                    <input
-                        type="number"
-                        value={form.capacity_pricing.base_price_per_person}
-                        onChange={setCapacity("base_price_per_person")}
-                        className={inputClass}
-                    />
-                </Field>
-                <Field label="Max participants">
-                    <input
-                        type="number"
-                        value={form.capacity_pricing.max_participants}
-                        onChange={setCapacity("max_participants")}
-                        className={inputClass}
-                    />
-                </Field>
-                <Field label="Seats available">
-                    <input
-                        type="number"
-                        value={form.capacity_pricing.seats_available}
-                        onChange={setCapacity("seats_available")}
-                        className={inputClass}
-                    />
-                </Field>
-            </div>
+            <Step step={2} title="Show on website?" description="Only “Open for booking” dates appear on the event page and can be booked.">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {statusChoices.map((choice) => {
+                        const selected = status === String(choice.value).toLowerCase();
+                        return (
+                            <button
+                                key={choice.value}
+                                type="button"
+                                onClick={() => setForm((f) => ({ ...f, status: choice.value }))}
+                                aria-pressed={selected}
+                                className={`rounded-xl border px-4 py-3 text-left transition ${selected
+                                    ? "border-[#1E4FB4] bg-[#EAF0FB] ring-2 ring-[#1E4FB4]/15"
+                                    : "border-[#E3E8F0] bg-white hover:border-[#1E4FB4]/40"}`}
+                            >
+                                <span className="block text-sm font-semibold text-[#0F172A]">{choice.title}</span>
+                                <span className="mt-0.5 block text-xs leading-5 text-[#5B6475]">{choice.text}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </Step>
 
-            <div className="flex items-center justify-between mb-3">
-                <p className="text-xs font-medium tracking-wide text-[#6E6A5E] uppercase">Pickups</p>
+            <Step step={3} title="Seats & starting price">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <Field label="Seats left" hint="Shown on the event page. One booking can't be bigger than this.">
+                        <input type="number" min="0" value={form.capacity_pricing.seats_available} onChange={setCapacity("seats_available")} placeholder="20" className={inputClass} />
+                    </Field>
+                    <Field label="Total group size" hint="For your records and the event PDF.">
+                        <input type="number" min="0" value={form.capacity_pricing.max_participants} onChange={setCapacity("max_participants")} placeholder="25" className={inputClass} />
+                    </Field>
+                    <Field label="Starting price per person (₹)" hint="New pickups start with this price. Customers pay the pickup price.">
+                        <input type="number" min="0" value={form.capacity_pricing.base_price_per_person} onChange={setCapacity("base_price_per_person")} placeholder="1499" className={inputClass} />
+                    </Field>
+                </div>
+            </Step>
+
+            <Step step={4} title="Pickup points & prices" description="Customers choose one pickup when booking and pay its price.">
+                {form.pickups.length === 0 && (
+                    <div className="mb-4 rounded-xl border border-[#F3E7CE] bg-[#FFF8EB] px-4 py-3 text-sm text-[#8A5A11]">
+                        Add at least one pickup point. Without one, customers can't pick a price, and no price shows on the event card.
+                    </div>
+                )}
+                <div className="space-y-4">
+                    {form.pickups.map((p, i) => (
+                        <PickupCard key={p.pickup_uuid} pickup={p} index={i} onChange={(next) => updatePickup(i, next)} onRemove={() => removePickup(i)} />
+                    ))}
+                </div>
                 <button
                     type="button"
                     onClick={addPickup}
-                    className="text-xs font-medium text-[#A9782F] hover:underline"
+                    className="mt-4 w-full rounded-xl border border-dashed border-[#1E4FB4]/40 px-4 py-3 text-sm font-medium text-[#1E4FB4] transition hover:bg-[#1E4FB4]/[0.05]"
                 >
-                    + Add pickup
+                    + Add pickup point
                 </button>
-            </div>
-            {form.pickups.length === 0 && (
-                <p className="text-sm text-[#6E6A5E]/70 mb-6">No pickups added yet.</p>
-            )}
-            {form.pickups.map((p, i) => (
-                <PickupCard
-                    key={p.pickup_uuid}
-                    pickup={p}
-                    index={i}
-                    onChange={(next) => updatePickup(i, next)}
-                    onRemove={() => removePickup(i)}
-                />
-            ))}
+            </Step>
 
-            <p className="text-xs font-medium tracking-wide text-[#6E6A5E] uppercase mb-3 mt-6">
-                Extra options
-            </p>
-            <div className="grid grid-cols-1 gap-4 mb-6">
-                <TagListInput
-                    label="Inclusions"
-                    values={form.extra_options.inclusions}
-                    onChange={setExtraList("inclusions")}
-                    placeholder="Accommodation"
-                />
-                <TagListInput
-                    label="Exclusions"
-                    values={form.extra_options.exclusions}
-                    onChange={setExtraList("exclusions")}
-                    placeholder="Personal Expenses"
-                />
-                <Field label="Tour itinerary for this departure" full>
-                    <div className="rounded-md border border-[#1B222C]/10 bg-[#F9F7F1] p-4 md:p-5">
-                        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                            <div>
-                                <p className="text-sm font-medium text-[#1B222C]">Plan this specific departure</p>
-                                <p className="mt-1 text-xs leading-5 text-[#6E6A5E]">Each departure can have its own day-by-day plan. If left empty, the event’s general itinerary remains the fallback for older events.</p>
+            <Step step={5} title="Day-by-day plan for this date" optional description="Leave empty to use the event's main day-by-day plan. Fill it only if this date's plan is different.">
+                <div className="space-y-3">
+                    {itineraryDays.map((day, index, days) => (
+                        <div key={index} className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFD] p-3 md:p-4">
+                            <div className="mb-3 flex items-center justify-between">
+                                <span className="text-sm font-semibold text-[#0F3D91]">Day {index + 1}</span>
+                                <button type="button" disabled={days.length === 1} onClick={() => setItinerary(days.filter((_, dayIndex) => dayIndex !== index).map((item, dayIndex) => ({ ...item, day: dayIndex + 1 })))} className="text-xs font-medium text-[#C2362F] disabled:cursor-not-allowed disabled:opacity-40">Remove day</button>
                             </div>
-                            <button type="button" onClick={() => { const days = parseScheduleItinerary(form.extra_options.itinerary); setExtra("itinerary")({ target: { value: JSON.stringify([...days, EMPTY_ITINERARY_DAY(days.length + 1)]) } }); }} className="shrink-0 rounded-sm border border-[#A9782F]/40 px-3 py-2 text-xs font-medium text-[#8A641F] hover:bg-[#A9782F]/[0.08]">+ Add itinerary day</button>
+                            <div className="space-y-3">
+                                <input value={day.title || ""} onChange={(event) => setItinerary(days.map((item, dayIndex) => dayIndex === index ? { ...item, title: event.target.value } : item))} placeholder="Day title (e.g. Trek begins)" className={inputClass} />
+                                <textarea value={day.description || ""} onChange={(event) => setItinerary(days.map((item, dayIndex) => dayIndex === index ? { ...item, description: event.target.value } : item))} placeholder="Timings, activities, meals and travel for this day..." className={textareaClass} />
+                            </div>
                         </div>
-                        <div className="space-y-3">
-                            {parseScheduleItinerary(form.extra_options.itinerary).map((day, index, days) => (
-                                <div key={index} className="rounded-md border border-[#1B222C]/10 bg-white p-3 md:p-4">
-                                    <div className="mb-3 flex items-center justify-between">
-                                        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A641F]">Day {index + 1}</span>
-                                        <button type="button" disabled={days.length === 1} onClick={() => { const next = days.filter((_, dayIndex) => dayIndex !== index).map((item, dayIndex) => ({ ...item, day: dayIndex + 1 })); setExtra("itinerary")({ target: { value: JSON.stringify(next) } }); }} className="text-xs font-medium text-[#9C4A3C] disabled:cursor-not-allowed disabled:opacity-40">Remove day</button>
-                                    </div>
-                                    <div className="space-y-3">
-                                        <input value={day.title || ""} onChange={(event) => { const next = days.map((item, dayIndex) => dayIndex === index ? { ...item, title: event.target.value } : item); setExtra("itinerary")({ target: { value: JSON.stringify(next) } }); }} placeholder="Day title (e.g. Trek begins)" className={inputClass} />
-                                        <textarea value={day.description || ""} onChange={(event) => { const next = days.map((item, dayIndex) => dayIndex === index ? { ...item, description: event.target.value } : item); setExtra("itinerary")({ target: { value: JSON.stringify(next) } }); }} placeholder="Describe timings, activities, meals and travel details for this day..." className={textareaClass} />
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </Field>
-                <Field label="Custom notes">
-                    <textarea
-                        value={form.extra_options.custom_notes}
-                        onChange={setExtra("custom_notes")}
-                        placeholder="Carry warm clothes, water bottles, and ID proof"
-                        className={textareaClass}
-                    />
-                </Field>
-            </div>
+                    ))}
+                </div>
+                <button type="button" onClick={() => setItinerary([...itineraryDays, EMPTY_ITINERARY_DAY(itineraryDays.length + 1)])} className="mt-3 rounded-xl border border-[#1E4FB4]/40 px-3 py-2 text-xs font-medium text-[#173E8C] hover:bg-[#1E4FB4]/[0.08]">+ Add day</button>
+            </Step>
 
-            <div className="flex items-center justify-end gap-3">
-                <button
-                    type="button"
-                    onClick={onCancel}
-                    className="px-5 py-2.5 text-sm font-medium text-[#1B222C] hover:text-[#9C4A3C] transition-colors"
-                >
-                    Cancel
-                </button>
-                <button
-                    type="submit"
-                    disabled={submitting}
-                    className="bg-[#1B222C] hover:bg-[#A9782F] disabled:bg-[#1B222C]/40 text-[#F5F2E9] text-sm font-medium px-6 py-2.5 rounded-sm transition-colors disabled:cursor-not-allowed flex items-center gap-2"
-                >
-                    {submitting && (
-                        <span className="h-3.5 w-3.5 rounded-full border-2 border-[#F5F2E9]/40 border-t-[#F5F2E9] animate-spin" />
-                    )}
-                    {submitting ? "Saving" : schedule ? "Save changes" : "Save schedule"}
-                </button>
+            <details className="group rounded-2xl border border-[#E3E8F0] bg-white" open={hasExtras || undefined}>
+                <summary className="cursor-pointer list-none p-5 md:px-6 marker:hidden">
+                    <span className="flex items-start gap-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EAF0FB] text-sm font-semibold text-[#0F3D91]">6</span>
+                        <span>
+                            <span className="flex flex-wrap items-center gap-2 text-base font-semibold text-[#0F172A]">
+                                Notes for your team
+                                <span className="rounded-full bg-[#F3F6FB] px-2 py-0.5 text-[11px] font-medium text-[#5B6475]">Optional</span>
+                                <span className="text-sm font-normal text-[#1E4FB4] group-open:hidden">Show</span>
+                            </span>
+                            <span className="mt-1 block text-sm leading-6 text-[#5B6475]">Not shown on the website. Customers see the event's own “What's included” list.</span>
+                        </span>
+                    </span>
+                </summary>
+                <div className="space-y-4 border-t border-[#E3E8F0] p-5 md:p-6">
+                    <TagListInput label="Included for this date" values={form.extra_options.inclusions} onChange={setExtraList("inclusions")} placeholder="Accommodation" />
+                    <TagListInput label="Not included for this date" values={form.extra_options.exclusions} onChange={setExtraList("exclusions")} placeholder="Personal expenses" />
+                    <Field label="Notes">
+                        <textarea value={form.extra_options.custom_notes} onChange={setExtra("custom_notes")} placeholder="Carry warm clothes, water bottles, and ID proof" className={textareaClass} />
+                    </Field>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <Field label="Timezone" hint="Leave as Asia/Kolkata.">
+                            <input value={form.basic_details.timezone} onChange={setBasic("timezone")} className={inputClass} />
+                        </Field>
+                        <Field label="Currency" hint="Leave as INR.">
+                            <input value={form.capacity_pricing.currency} onChange={setCapacity("currency")} className={inputClass} />
+                        </Field>
+                    </div>
+                </div>
+            </details>
+
+            <div className="flex flex-col-reverse gap-3 rounded-2xl border border-[#E3E8F0] bg-[#F8FAFD] p-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-[#5B6475]">
+                    {status === "active"
+                        ? endsInPast ? "Open for booking, but the date has passed, so it stays hidden." : "Will show on the website after saving."
+                        : "Will stay hidden from the website."}
+                </p>
+                <div className="flex items-center justify-end gap-3">
+                    <button type="button" onClick={onCancel} className="px-5 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:text-[#C2362F]">
+                        Cancel
+                    </button>
+                    <button
+                        type="submit"
+                        disabled={submitting}
+                        className="flex items-center gap-2 rounded-xl bg-[#0F3D91] px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#1E4FB4] disabled:cursor-not-allowed disabled:bg-[#0F3D91]/40"
+                    >
+                        {submitting && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-[#F3F6FB]" />}
+                        {submitting ? "Saving" : schedule ? "Save changes" : "Save date"}
+                    </button>
+                </div>
             </div>
         </form>
     );
 }
+
 
 /* ---------- Read-only schedule summary card ---------- */
 
@@ -605,32 +591,32 @@ function ScheduleCard({ schedule, onEdit, onDelete }) {
     const pickups = d.pickups || [];
 
     return (
-        <div className="border border-[#1B222C]/10 rounded-sm mb-4 overflow-hidden">
-            <div className="flex flex-wrap items-center justify-end gap-2 border-b border-[#1B222C]/8 px-4 py-2">
-                <button type="button" onClick={onEdit} className="text-xs font-medium text-[#1B222C] hover:text-[#A9782F]">Edit schedule</button>
-                <button type="button" onClick={onDelete} className="text-xs font-medium text-[#9C4A3C] hover:underline">Delete schedule</button>
+        <div className="border border-[#0F172A]/10 rounded-xl mb-4 overflow-hidden">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-b border-[#0F172A]/8 px-4 py-2">
+                <button type="button" onClick={onEdit} className="text-xs font-medium text-[#0F172A] hover:text-[#1E4FB4]">Edit</button>
+                <button type="button" onClick={onDelete} className="text-xs font-medium text-[#C2362F] hover:underline">Delete</button>
             </div>
             <button
                 type="button"
                 onClick={() => setExpanded((v) => !v)}
-                className="w-full flex flex-wrap items-center justify-between gap-3 p-4 text-left hover:bg-[#1B222C]/[0.02] transition-colors"
+                className="w-full flex flex-wrap items-center justify-between gap-3 p-4 text-left hover:bg-[#0F3D91]/[0.02] transition-colors"
             >
                 <div className="flex flex-wrap items-center gap-3">
                     <StatusBadge status={schedule.status} />
-                    <span className="text-sm text-[#1B222C]">
+                    <span className="text-sm text-[#0F172A]">
                         {fmtDateTime(basic.start_datetime)} → {fmtDateTime(basic.end_datetime)}
                     </span>
-                    <span className="text-xs text-[#6E6A5E]">
+                    <span className="text-xs text-[#5B6475]">
                         {basic.duration_days ? `${basic.duration_days} days` : null}
                     </span>
                 </div>
                 <div className="flex items-center gap-4">
-                    <span className="text-sm font-medium text-[#1B222C]">
+                    <span className="text-sm font-medium text-[#0F172A]">
                         {capacity.currency} {capacity.base_price_per_person}
-                        <span className="text-[#6E6A5E] font-normal"> / person</span>
+                        <span className="text-[#5B6475] font-normal"> / person</span>
                     </span>
-                    <span className="text-xs text-[#6E6A5E]">
-                        {capacity.seats_available}/{capacity.max_participants} seats
+                    <span className="text-xs text-[#5B6475]">
+                        {capacity.seats_available} seats left
                     </span>
                     <svg
                         width="14"
@@ -639,7 +625,7 @@ function ScheduleCard({ schedule, onEdit, onDelete }) {
                         fill="none"
                         stroke="currentColor"
                         strokeWidth="2"
-                        className={`text-[#6E6A5E] transition-transform ${expanded ? "rotate-180" : ""}`}
+                        className={`text-[#5B6475] transition-transform ${expanded ? "rotate-180" : ""}`}
                     >
                         <path d="m6 9 6 6 6-6" />
                     </svg>
@@ -653,30 +639,30 @@ function ScheduleCard({ schedule, onEdit, onDelete }) {
                         animate={{ height: "auto", opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
                         transition={{ duration: 0.3, ease: EASE }}
-                        className="overflow-hidden border-t border-[#1B222C]/8"
+                        className="overflow-hidden border-t border-[#0F172A]/8"
                     >
                         <div className="p-4 space-y-5">
                             {pickups.length > 0 && (
                                 <div>
-                                    <p className="text-xs font-medium tracking-wide text-[#6E6A5E] uppercase mb-2">
-                                        Pickups
+                                    <p className="text-xs font-medium tracking-wide text-[#5B6475] uppercase mb-2">
+                                        Pickup points
                                     </p>
                                     <div className="space-y-3">
                                         {pickups.map((p, i) => (
-                                            <div key={p.pickup_uuid || i} className="bg-[#1B222C]/[0.02] rounded-sm p-3">
+                                            <div key={p.pickup_uuid || i} className="bg-[#0F3D91]/[0.02] rounded-xl p-3">
                                                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                                                    <p className="text-sm font-medium text-[#1B222C]">
+                                                    <p className="text-sm font-medium text-[#0F172A]">
                                                         {p.pickup_point} · {p.city_name}
                                                     </p>
-                                                    <p className="text-sm text-[#1B222C]">
+                                                    <p className="text-sm text-[#0F172A]">
                                                         {capacity.currency} {p.price_per_person}
                                                     </p>
                                                 </div>
-                                                <p className="text-xs text-[#6E6A5E]">
+                                                <p className="text-xs text-[#5B6475]">
                                                     {fmtDateTime(p.pickup_datetime)}
                                                 </p>
                                                 {p.address && (
-                                                    <p className="text-xs text-[#6E6A5E] mt-1">
+                                                    <p className="text-xs text-[#5B6475] mt-1">
                                                         {[
                                                             p.address.street_address,
                                                             p.address.area,
@@ -693,13 +679,13 @@ function ScheduleCard({ schedule, onEdit, onDelete }) {
                                                         {p.discounts.map((disc, di) => (
                                                             <span
                                                                 key={di}
-                                                                className="inline-block px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#A9782F]/10 text-[#A9782F] border border-[#A9782F]/25"
+                                                                className="inline-block px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#1E4FB4]/10 text-[#1E4FB4] border border-[#1E4FB4]/25"
                                                             >
                                                                 {disc.label}:{" "}
                                                                 {disc.type === "percentage"
                                                                     ? `${disc.value}%`
                                                                     : `${capacity.currency} ${disc.value}`}{" "}
-                                                                ({disc.scope}, min {disc.min_group_size})
+                                                                (min {disc.min_group_size} people)
                                                             </span>
                                                         ))}
                                                     </div>
@@ -714,14 +700,14 @@ function ScheduleCard({ schedule, onEdit, onDelete }) {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {extra.inclusions?.length > 0 && (
                                         <div>
-                                            <p className="text-xs font-medium tracking-wide text-[#6E6A5E] uppercase mb-2">
+                                            <p className="text-xs font-medium tracking-wide text-[#5B6475] uppercase mb-2">
                                                 Inclusions
                                             </p>
                                             <div className="flex flex-wrap gap-1.5">
                                                 {extra.inclusions.map((v, i) => (
                                                     <span
                                                         key={i}
-                                                        className="inline-block px-2.5 py-1 rounded-full text-xs bg-[#4B5842]/10 text-[#4B5842] border border-[#4B5842]/20"
+                                                        className="inline-block px-2.5 py-1 rounded-full text-xs bg-[#15803D]/10 text-[#15803D] border border-[#15803D]/20"
                                                     >
                                                         {v}
                                                     </span>
@@ -731,14 +717,14 @@ function ScheduleCard({ schedule, onEdit, onDelete }) {
                                     )}
                                     {extra.exclusions?.length > 0 && (
                                         <div>
-                                            <p className="text-xs font-medium tracking-wide text-[#6E6A5E] uppercase mb-2">
+                                            <p className="text-xs font-medium tracking-wide text-[#5B6475] uppercase mb-2">
                                                 Exclusions
                                             </p>
                                             <div className="flex flex-wrap gap-1.5">
                                                 {extra.exclusions.map((v, i) => (
                                                     <span
                                                         key={i}
-                                                        className="inline-block px-2.5 py-1 rounded-full text-xs bg-[#9C4A3C]/[0.08] text-[#9C4A3C] border border-[#9C4A3C]/20"
+                                                        className="inline-block px-2.5 py-1 rounded-full text-xs bg-[#C2362F]/[0.08] text-[#C2362F] border border-[#C2362F]/20"
                                                     >
                                                         {v}
                                                     </span>
@@ -751,10 +737,10 @@ function ScheduleCard({ schedule, onEdit, onDelete }) {
 
                             {extra.custom_notes && (
                                 <div>
-                                    <p className="text-xs font-medium tracking-wide text-[#6E6A5E] uppercase mb-1.5">
+                                    <p className="text-xs font-medium tracking-wide text-[#5B6475] uppercase mb-1.5">
                                         Notes
                                     </p>
-                                    <p className="text-sm text-[#1B222C]/80 whitespace-pre-wrap">
+                                    <p className="text-sm text-[#0F172A]/80 whitespace-pre-wrap">
                                         {extra.custom_notes}
                                     </p>
                                 </div>
@@ -806,38 +792,38 @@ export default function EventScheduleSection({ eventId }) {
     }, [eventId]);
 
     return (
-        <div className="bg-white rounded-sm border border-[#1B222C]/8 p-6 md:p-7 mb-5">
+        <div className="bg-white rounded-xl border border-[#0F172A]/8 p-6 md:p-7 mb-5">
             <div className="flex items-center justify-between mb-5">
                 <div>
-                    <h3 className="text-lg font-serif text-[#1B222C]">Schedule</h3>
-                    <p className="text-sm text-[#6E6A5E] mt-0.5">
-                        Departure dates, pickups, capacity, and pricing.
+                    <h3 className="text-lg font-serif text-[#0F172A]">Dates & prices</h3>
+                    <p className="text-sm text-[#5B6475] mt-0.5">
+                        Each schedule is one departure date, with its seats, pickup points and prices.
                     </p>
                 </div>
                 {!showForm && !loading && (
                     <button
                         onClick={() => { setEditingSchedule(null); setShowForm(true); }}
-                        className="bg-[#1B222C] hover:bg-[#A9782F] text-[#F5F2E9] text-sm font-medium px-4 py-2 rounded-sm transition-colors"
+                        className="bg-[#0F3D91] hover:bg-[#1E4FB4] text-white text-sm font-medium px-4 py-2 rounded-xl transition-colors"
                     >
-                        {schedules.length === 0 ? "+ Add schedule" : "+ Add another schedule"}
+                        {schedules.length === 0 ? "+ Add a date" : "+ Add another date"}
                     </button>
                 )}
             </div>
 
             {loading && (
                 <div className="space-y-3">
-                    <div className="h-16 bg-[#1B222C]/5 rounded-sm animate-pulse" />
-                    <div className="h-16 bg-[#1B222C]/5 rounded-sm animate-pulse" />
+                    <div className="h-16 bg-[#0F3D91]/5 rounded-xl animate-pulse" />
+                    <div className="h-16 bg-[#0F3D91]/5 rounded-xl animate-pulse" />
                 </div>
             )}
 
             {!loading && error && (
-                <p className="text-sm text-[#9C4A3C]">{error}</p>
+                <p className="text-sm text-[#C2362F]">{error}</p>
             )}
 
             {!loading && !error && schedules.length === 0 && !showForm && (
-                <p className="text-sm text-[#6E6A5E]">
-                    No schedule has been set up for this event yet.
+                <p className="text-sm text-[#5B6475]">
+                    No dates yet. Add one so customers can book this event.
                 </p>
             )}
 
@@ -851,7 +837,7 @@ export default function EventScheduleSection({ eventId }) {
                         onDelete={async () => {
                             const startDate = s.schedule_data?.basic_details?.start_datetime;
                             const label = startDate ? fmtDateTime(startDate) : "this schedule";
-                            if (!window.confirm("Delete " + label + "? The event itself will remain.")) return;
+                            if (!window.confirm("Delete " + label + "? The event itself stays.")) return;
                             setError("");
                             try {
                                 await API.delete("/event-schedules/" + s.id, { headers: getAuthHeaders() });

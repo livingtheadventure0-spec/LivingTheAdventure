@@ -21,7 +21,7 @@ export default function TagListInput({ label, values, onChange, placeholder }) {
 
     return (
         <div>
-            <label className="block text-xs font-medium tracking-wide text-[#6E6A5E] uppercase mb-2">
+            <label className="block text-xs font-medium tracking-wide text-[#5B6475] uppercase mb-2">
                 {label}
             </label>
 
@@ -36,12 +36,12 @@ export default function TagListInput({ label, values, onChange, placeholder }) {
                         }
                     }}
                     placeholder={placeholder}
-                    className="flex-1 bg-white border border-[#1B222C]/12 rounded-sm px-3 py-2 text-sm text-[#1B222C] placeholder:text-[#6E6A5E]/50 outline-none focus:border-[#A9782F] transition-colors"
+                    className="flex-1 bg-white border border-[#0F172A]/12 rounded-xl px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#5B6475]/50 outline-none focus:border-[#1E4FB4] transition-colors"
                 />
                 <button
                     type="button"
                     onClick={add}
-                    className="px-4 text-sm font-medium text-[#1B222C] border border-[#1B222C]/15 rounded-sm hover:border-[#A9782F] hover:text-[#A9782F] transition-colors"
+                    className="px-4 text-sm font-medium text-[#0F172A] border border-[#0F172A]/15 rounded-xl hover:border-[#1E4FB4] hover:text-[#1E4FB4] transition-colors"
                 >
                     Add
                 </button>
@@ -52,13 +52,13 @@ export default function TagListInput({ label, values, onChange, placeholder }) {
                     {values.map((v, i) => (
                         <span
                             key={v + i}
-                            className="inline-flex items-center gap-1.5 bg-[#1B222C]/[0.05] text-[#1B222C] text-xs px-3 py-1.5 rounded-full"
+                            className="inline-flex items-center gap-1.5 bg-[#0F3D91]/[0.05] text-[#0F172A] text-xs px-3 py-1.5 rounded-full"
                         >
                             {v}
                             <button
                                 type="button"
                                 onClick={() => removeAt(i)}
-                                className="text-[#6E6A5E] hover:text-[#9C4A3C]"
+                                className="text-[#5B6475] hover:text-[#C2362F]"
                                 aria-label={`Remove ${v}`}
                             >
                                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
