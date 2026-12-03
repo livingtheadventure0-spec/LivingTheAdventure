@@ -1,4 +1,7 @@
+import logging
+
 from fastapi import FastAPI
+from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
 from authentication.api.api import router as auth_router
 from hero.api.api import router as hero_router
@@ -17,6 +20,18 @@ from logs.api.api import router as logs_router
 from logs.model.model import SystemLogs  # noqa: F401 - register audit log table
 
 Base.metadata.create_all(bind=engine)
+
+# create_all() never adds new columns to tables that already exist, so add them
+# here. Each statement is safe to run on every start (IF NOT EXISTS).
+_COLUMN_UPGRADES = (
+    "ALTER TABLE events ADD COLUMN IF NOT EXISTS activity_types VARCHAR[]",
+)
+for _statement in _COLUMN_UPGRADES:
+    try:
+        with engine.begin() as _conn:
+            _conn.execute(text(_statement))
+    except Exception as _exc:  # noqa: BLE001 - never stop the API from starting
+        logging.getLogger(__name__).warning("Column upgrade skipped (%s): %s", _statement, _exc)
 
 app = FastAPI()
 
