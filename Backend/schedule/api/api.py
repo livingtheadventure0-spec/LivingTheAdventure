@@ -22,7 +22,7 @@ from schedule.schema.schema import (
     EventScheduleUpdate,
 )
 
-from admin.service.service import get_current_admin
+from admin.service.access import require_area
 from logs.service.service import create_user_action_log
 
 router = APIRouter(
@@ -112,7 +112,7 @@ def read_event_schedule(
 def create_new_event_schedule(
     payload: EventScheduleCreate,
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("events")),
 ):
     try:
         created = create_event_schedule(db, payload)
@@ -150,7 +150,7 @@ def update_existing_event_schedule(
     schedule_id: int,
     payload: EventScheduleUpdate,
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("events")),
 ):
     db_schedule = get_event_schedule_by_id(db, schedule_id)
 
@@ -200,7 +200,7 @@ def update_existing_event_schedule(
 def remove_event_schedule(
     schedule_id: int,
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("events")),
 ):
     db_schedule = get_event_schedule_by_id(db, schedule_id)
 

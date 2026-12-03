@@ -19,7 +19,7 @@ from hero.service.service import (
 )
 
 from hero.schema.schema import HeroOut, HeroCreate, HeroUpdate
-from admin.service.service import get_current_admin
+from admin.service.access import require_area
 
 router = APIRouter(prefix="/heroes", tags=["heroes"])
 
@@ -85,7 +85,7 @@ def read_heroes_by_type(
 def create_new_hero(
     payload: HeroCreate,
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("heroes")),
 ):
     try:
         created = create_hero(db, payload)
@@ -120,7 +120,7 @@ def update_existing_hero(
     hero_id: int,
     payload: HeroUpdate,
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("heroes")),
 ):
     db_hero = get_hero_by_id(db, hero_id)
 
@@ -165,7 +165,7 @@ def update_existing_hero(
 def remove_hero(
     hero_id: int,
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("heroes")),
 ):
     db_hero = get_hero_by_id(db, hero_id)
 

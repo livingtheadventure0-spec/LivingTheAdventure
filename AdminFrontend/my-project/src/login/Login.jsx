@@ -2,6 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import API from "../api";
+import { firstAllowedPath, loadMe } from "../access";
 import Logo from "../assets/brand-mark.svg";
 
 const EASE = [0.16, 1, 0.3, 1];
@@ -68,7 +69,13 @@ export default function Login() {
             localStorage.setItem("admin_token", res.data.access_token);
             localStorage.setItem("admin_email", email);
 
-            window.location.replace("/admin/home");
+            let landing = "/admin/home";
+            try {
+                landing = firstAllowedPath(await loadMe(true));
+            } catch {
+                // keep the default page; it will show "No access" if needed
+            }
+            window.location.replace(landing);
         } catch (err) {
             setError(
                 err.response?.data?.message ||
@@ -216,6 +223,11 @@ export default function Login() {
                                 >
                                     <EyeIcon open={showPassword} />
                                 </button>
+                            </div>
+                            <div className="mt-2 flex justify-end">
+                                <Link to="/forgot-password" className="text-sm font-medium text-[#1E4FB4] hover:underline">
+                                    Forgot password or email?
+                                </Link>
                             </div>
                         </motion.div>
 

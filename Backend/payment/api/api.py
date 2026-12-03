@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from database.database import get_db
 from authentication.service.service import firebase_auth_dep
-from admin.service.service import get_current_admin
+from admin.service.access import require_area
 
 from payment.schema.schema import (
     CreateOrderRequest,
@@ -176,7 +176,7 @@ def list_all_bookings(
         description="Filter by the event schedule start date (YYYY-MM-DD)",
     ),
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("bookings", "insights")),
 ):
     return get_all_bookings(
         db=db,

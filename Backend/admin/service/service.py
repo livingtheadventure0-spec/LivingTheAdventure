@@ -2,6 +2,7 @@ from passlib.context import CryptContext
 from jose import jwt
 from datetime import datetime, timedelta
 from fastapi import HTTPException, status, Header, Depends
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 import os
 from admin.model.model import Admin
@@ -30,12 +31,17 @@ def create_access_token(data: dict):
 
 # 🔐 Authenticate Admin
 def authenticate_admin(db: Session, email: str, password: str):
-    admin = db.query(Admin).filter(Admin.email == email).first()
+    admin = db.query(Admin).filter(func.lower(Admin.email) == (email or "").strip().lower()).first()
 
     if not admin or not verify_password(password, admin.password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password"
+        )
+    if admin.is_active is False:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This admin account is turned off. Ask the super admin."
         )
 
     return admin
@@ -56,6 +62,8 @@ def get_current_admin(token: str = Header(None), db: Session = Depends(get_db)):
 
         if not admin:
             raise HTTPException(status_code=401, detail="Admin not found")
+        if admin.is_active is False:
+            raise HTTPException(status_code=401, detail="This admin account is turned off")
 
         return admin_id
 

@@ -10,6 +10,8 @@ import DashboardPage from "./Dashboard/Dashboard";
 import ComingSoonPage from "./components/ComingSoonPage";
 import AnalyticsPage from "./Analytics/AnalyticsPage";
 import SettingsPage from "./Settings/SettingsPage";
+import ForgotPassword from "./login/ForgotPassword";
+import AdminsPage from "./Admins/AdminsPage";
 import UsersListPage from "./Users/UsersListPage";
 import HeroManagementPage from "./Heroes/HeroManagementPage";
 import BookingsPage from "./Booking/BookingsPage";
@@ -25,6 +27,8 @@ function App() {
         <Route path="/" element={
           <Login />}
         />
+
+        <Route path="/forgot-password" element={<ForgotPassword />} />
 
         <Route
           path="/loading"
@@ -115,6 +119,13 @@ function App() {
         }
         />
 
+
+        <Route path="/admin/admins" element={
+          <ProtectedRoute>
+            <AdminsPage />
+          </ProtectedRoute>
+        }
+        />
 
         <Route path="*" element={<Navigate to="/admin/home" replace />} />
       </Routes>

@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
-from admin.service.service import get_current_admin
+from admin.service.access import require_area
 from database.database import get_db
 from upload.model import MediaAsset
 from upload.s3 import bucket, client, public_url, read_url
@@ -93,7 +93,7 @@ def create_upload_url(
     content_type: str = Form(...),
     size_bytes: int = Form(...),
     tags: str = Form(""),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("events", "heroes")),
 ):
     """Create a short-lived URL for a browser-to-S3 PUT request."""
     validate_media(folder, content_type, size_bytes)
@@ -143,7 +143,7 @@ def register_uploaded_asset(
     folder: str = Form(...),
     content_type: str = Form(...),
     size_bytes: int = Form(...),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("events", "heroes")),
     db: Session = Depends(get_db),
 ):
     """Verify the uploaded object and persist its metadata in PostgreSQL."""
@@ -244,7 +244,7 @@ async def upload_image(
     folder: str = Form(...),
     name: str = Form(""),
     tags: str = Form(""),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("events", "heroes")),
     db: Session = Depends(get_db),
 ):
     """Compatibility endpoint for integrations that still send multipart files."""

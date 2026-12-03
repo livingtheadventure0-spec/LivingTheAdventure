@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from admin.service.service import get_current_admin
+from admin.service.access import require_area
 from database.database import get_db
 from logs.model.model import SystemLogs
 from logs.schema.scheam import UserActionLogResponse
@@ -22,7 +22,7 @@ def list_admin_logs(
     page: int = Query(1, ge=1),
     limit: int = Query(50, ge=1, le=100),
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("logs")),
 ):
     """Return paginated audit records to authenticated admins only."""
     if start_date and end_date and start_date > end_date:

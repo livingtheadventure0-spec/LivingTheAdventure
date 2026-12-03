@@ -25,6 +25,15 @@ Base.metadata.create_all(bind=engine)
 # here. Each statement is safe to run on every start (IF NOT EXISTS).
 _COLUMN_UPGRADES = (
     "ALTER TABLE events ADD COLUMN IF NOT EXISTS activity_types VARCHAR[]",
+    # Multiple admins with limited access (see admin/service/access.py).
+    "ALTER TABLE admins ADD COLUMN IF NOT EXISTS name VARCHAR",
+    "ALTER TABLE admins ADD COLUMN IF NOT EXISTS role VARCHAR NOT NULL DEFAULT 'admin'",
+    "ALTER TABLE admins ADD COLUMN IF NOT EXISTS permissions JSON",
+    "ALTER TABLE admins ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE",
+    # The first admin ever created becomes the one super admin (only if none exists yet).
+    "UPDATE admins SET role = 'super_admin', is_active = TRUE "
+    "WHERE id = (SELECT MIN(id) FROM admins) "
+    "AND NOT EXISTS (SELECT 1 FROM admins WHERE role = 'super_admin')",
 )
 for _statement in _COLUMN_UPGRADES:
     try:
