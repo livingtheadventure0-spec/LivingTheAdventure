@@ -214,6 +214,9 @@ export default function SettingsPage() {
                         {account && "permissions" in account && (
                             <>
                                 <Row label="Role">{account.is_super_admin ? "Super admin (full access)" : "Admin (limited access)"}</Row>
+                                {!account.is_super_admin && account.super_admin_email && (
+                                    <Row label="Super admin">{account.super_admin_email}</Row>
+                                )}
                                 {!account.is_super_admin && (
                                     <Row label="You can use">
                                         {AREAS.filter((a) => account.permissions.includes(a.key)).map((a) => a.label).join(", ") || "Settings only"}

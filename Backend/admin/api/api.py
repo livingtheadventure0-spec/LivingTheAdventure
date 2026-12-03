@@ -28,6 +28,7 @@ from admin.service.service import (
 from admin.service import recovery
 from admin.service.access import (
     AREAS,
+    SUPER_ADMIN,
     clean_permissions,
     effective_permissions,
     is_super,
@@ -106,7 +107,9 @@ def get_admin_me(
 ):
     """The signed-in admin's account (never includes the password)."""
     admin = load_admin(db, admin_id)
+    super_admin = db.query(Admin).filter(Admin.role == SUPER_ADMIN).order_by(Admin.id).first()
     return {
+        "super_admin_email": super_admin.email if super_admin else None,
         "admin_id": admin_id,
         "email": admin.email,
         "name": admin.name,
