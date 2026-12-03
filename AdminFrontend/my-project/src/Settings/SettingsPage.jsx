@@ -4,6 +4,7 @@ import { jwtDecode } from "jwt-decode";
 import { Check, ExternalLink, Eye, EyeOff, KeyRound, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
+import { AREAS } from "../access";
 
 /**
  * Settings: the signed-in admin's account, change password, and quick links.
@@ -210,6 +211,16 @@ export default function SettingsPage() {
                     <Card icon={UserRound} title="Your account">
                         {accountError && <p className="mb-3 text-sm text-[#C2362F]">{accountError}</p>}
                         <Row label="Email">{email}</Row>
+                        {account && "permissions" in account && (
+                            <>
+                                <Row label="Role">{account.is_super_admin ? "Super admin (full access)" : "Admin (limited access)"}</Row>
+                                {!account.is_super_admin && (
+                                    <Row label="You can use">
+                                        {AREAS.filter((a) => account.permissions.includes(a.key)).map((a) => a.label).join(", ") || "Settings only"}
+                                    </Row>
+                                )}
+                            </>
+                        )}
                         <Row label="Admin since">{account ? fmtDate(account.created_at) : "…"}</Row>
                         <Row label="Signed in until">{expires ? fmtDate(expires, true) : "—"}</Row>
                         <div className="mt-4 flex justify-end">

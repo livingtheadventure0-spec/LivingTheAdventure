@@ -1,11 +1,14 @@
 import axios from "axios";
 import { jwtDecode } from "jwt-decode";
 
-const API = axios.create({
-  // Running on this computer: go through the local server (vite.config.js),
-  // because the backend only accepts browser requests from known sites.
-  baseURL: import.meta.env.DEV ? "/backend" : "https://living-the-adventure.vercel.app",
-});
+// Running on this computer: go through the local server (vite.config.js),
+// because the backend only accepts browser requests from known sites.
+const BASE_URL = import.meta.env.DEV ? "/backend" : "https://living-the-adventure.vercel.app";
+
+const API = axios.create({ baseURL: BASE_URL });
+
+// For pages used while signed out (forgot password): no login token, no redirects.
+export const PublicAPI = axios.create({ baseURL: BASE_URL });
 
 // Request Interceptor
 API.interceptors.request.use(

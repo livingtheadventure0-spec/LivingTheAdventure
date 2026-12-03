@@ -10,7 +10,7 @@ from special.schema.schema import (
 
 from special.service import service
 from database.database import get_db
-from admin.service.service import get_current_admin
+from admin.service.access import require_area
 from logs.service.service import create_user_action_log
 
 router = APIRouter(
@@ -60,7 +60,7 @@ def read_best_of_the_year_by_uuid(
 def create_best_of_the_year(
     payload: CreateBestOFTheYear,
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("events")),
 ):
     try:
         created = service.create_best_of_the_year(
@@ -101,7 +101,7 @@ def create_best_of_the_year(
 def delete_best_of_the_year(
     id: int,
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("events")),
 ):
     try:
         deleted = service.delete_best_of_the_year(db, id)
@@ -182,7 +182,7 @@ def read_upcoming_event_by_uuid(
 def create_upcomming_event(
     payload: CreateUpcommingEvent,
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("events")),
 ):
     try:
         created = service.create_upcomming_event(
@@ -223,7 +223,7 @@ def create_upcomming_event(
 def delete_upcomming_event(
     id: int,
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("events")),
 ):
     try:
         deleted = service.delete_upcomming_event(db, id)

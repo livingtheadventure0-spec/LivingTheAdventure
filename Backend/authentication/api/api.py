@@ -22,7 +22,7 @@ from authentication.service.service import (
 
 from authentication.service.otp_store import otp_store
 
-from admin.service.service import get_current_admin
+from admin.service.access import require_area
 
 from logs.service.service import create_user_action_log
 
@@ -230,7 +230,7 @@ def read_users(
     active: bool | None = None,
     verified: bool | None = None,
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("customers")),
 ):
     return get_admin_users(
         db=db,

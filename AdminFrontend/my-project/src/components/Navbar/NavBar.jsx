@@ -3,10 +3,11 @@ import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
     CalendarCheck, ChartColumn, ChevronDown, Compass, House, Images,
-    LayoutDashboard, LogOut, Menu, ScrollText, Settings, Users, X,
+    LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShieldCheck, Users, X,
 } from "lucide-react";
 import BrandMark from "../../assets/brand-mark.svg";
 import NotificationBell from "./NotificationBell";
+import { areaForPath, clearMe, firstAllowedPath, useAccess } from "../../access";
 
 /**
  * Admin menu: a white left sidebar on wide screens (fixed, 16rem wide; the page
@@ -25,6 +26,7 @@ const NAV_GROUPS = [
             { label: "Bookings", to: "/admin/bookings", icon: CalendarCheck },
             { label: "Users", to: "/admin/users", icon: Users },
             { label: "Guides", to: "/admin/guides", icon: Compass },
+            { label: "Admins", to: "/admin/admins", icon: ShieldCheck },
         ],
     },
     {
@@ -37,9 +39,9 @@ const NAV_GROUPS = [
     },
 ];
 
-function Brand() {
+function Brand({ home = "/admin/home" }) {
     return (
-        <Link to="/admin/home" className="flex items-center gap-2.5">
+        <Link to={home} className="flex items-center gap-2.5">
             <img src={BrandMark} alt="" width={36} height={36} className="h-9 w-9" />
             <span className="leading-tight">
                 <span className="block text-[15px] font-semibold text-[#0F172A]">Living The Adventure</span>
@@ -74,10 +76,14 @@ function NavItem({ link, active, onClick }) {
     );
 }
 
-function NavLinks({ isActive, onNavigate }) {
+function NavLinks({ isActive, onNavigate, can }) {
+    // Only show pages this admin may open.
+    const groups = NAV_GROUPS
+        .map((group) => ({ ...group, links: group.links.filter((link) => can(areaForPath(link.to))) }))
+        .filter((group) => group.links.length > 0);
     return (
         <nav className="flex flex-col gap-6" aria-label="Admin">
-            {NAV_GROUPS.map((group) => (
+            {groups.map((group) => (
                 <div key={group.title}>
                     <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
                         {group.title}
@@ -98,6 +104,7 @@ export default function Navbar() {
     const [mobileOpen, setMobileOpen] = useState(false);
     const menuRef = useRef(null);
     const location = useLocation();
+    const { me, can } = useAccess();
 
     const adminEmail = (() => {
         try {
@@ -119,6 +126,7 @@ export default function Navbar() {
     }, []);
 
     const handleLogout = () => {
+        clearMe();
         localStorage.clear();
         sessionStorage.clear();
 
@@ -153,10 +161,10 @@ export default function Navbar() {
             {/* Wide screens: fixed left sidebar */}
             <aside className="admin-sidebar fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-[#E3E8F0] bg-white px-4 py-6 lg:flex">
                 <div className="px-2">
-                    <Brand />
+                    <Brand home={me ? firstAllowedPath(me) : undefined} />
                 </div>
                 <div className="mt-8 flex-1 overflow-y-auto pr-1">
-                    <NavLinks isActive={isActive} />
+                    <NavLinks isActive={isActive} can={can} />
                 </div>
                 {footer}
             </aside>
@@ -174,12 +182,12 @@ export default function Navbar() {
                             <Menu size={22} />
                         </button>
                         <div className="lg:hidden">
-                            <Brand />
+                            <Brand home={me ? firstAllowedPath(me) : undefined} />
                         </div>
                     </div>
 
                     <div className="flex items-center gap-2 sm:gap-3">
-                        <NotificationBell />
+                        {(can("bookings") || can("insights")) && <NotificationBell />}
 
                         {/* Account pill */}
                         <div className="relative" ref={menuRef}>
@@ -205,7 +213,12 @@ export default function Navbar() {
                                         transition={{ duration: 0.18, ease: EASE }}
                                         className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white p-1.5 shadow-xl"
                                     >
-                                        <p className="truncate px-3 py-2 text-xs text-[#6B7586]">{adminEmail}</p>
+                                        <div className="px-3 py-2">
+                                            <p className="truncate text-xs text-[#6B7586]">{adminEmail}</p>
+                                            {me && "permissions" in me && (
+                                                <p className="mt-0.5 text-xs font-medium text-[#0F3D91]">{me.is_super_admin ? "Super admin" : "Admin (limited access)"}</p>
+                                            )}
+                                        </div>
                                         <Link
                                             to="/admin/settings"
                                             onClick={() => setMenuOpen(false)}
@@ -247,7 +260,7 @@ export default function Navbar() {
                             className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-white px-4 py-5 shadow-2xl lg:hidden"
                         >
                             <div className="flex items-center justify-between px-2">
-                                <Brand />
+                                <Brand home={me ? firstAllowedPath(me) : undefined} />
                                 <button
                                     type="button"
                                     onClick={() => setMobileOpen(false)}
@@ -258,7 +271,7 @@ export default function Navbar() {
                                 </button>
                             </div>
                             <div className="mt-7 flex-1 overflow-y-auto">
-                                <NavLinks isActive={isActive} onNavigate={() => setMobileOpen(false)} />
+                                <NavLinks isActive={isActive} can={can} onNavigate={() => setMobileOpen(false)} />
                             </div>
                             {footer}
                         </motion.aside>

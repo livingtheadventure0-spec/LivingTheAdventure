@@ -27,7 +27,7 @@ from event.service.service import (
 )
 
 from event.schema.schema import EventOut, EventCreate, EventUpdate
-from admin.service.service import get_current_admin
+from admin.service.access import require_area
 from logs.service.service import create_user_action_log
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -257,7 +257,7 @@ def read_event_by_uuid(
 def create_new_event(
     payload: EventCreate,
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("events")),
 ):
     try:
         created = create_event(db, payload)
@@ -292,7 +292,7 @@ def update_existing_event(
     event_id: int,
     payload: EventUpdate,
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("events")),
 ):
     db_event = get_event_by_id(db, event_id)
 
@@ -340,7 +340,7 @@ def update_existing_event(
 def remove_event(
     event_id: int,
     db: Session = Depends(get_db),
-    admin_id: str = Depends(get_current_admin),
+    admin_id: str = Depends(require_area("events")),
 ):
     db_event = get_event_by_id(db, event_id)
 
