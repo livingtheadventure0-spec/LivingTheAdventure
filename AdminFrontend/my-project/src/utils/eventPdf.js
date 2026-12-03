@@ -13,7 +13,7 @@ export function downloadEventPdf(event) {
     const eventLink = event.id ? `https://livingtheadventure.in/eventDetails/${encodeURIComponent(event.id)}` : (event.event_id ? `https://livingtheadventure.in/eventDetails/${encodeURIComponent(event.event_id)}` : "https://livingtheadventure.in");
     const whatsappNumber = "919307785807";
     const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hi Living the Adventure, I'm interested in ${event.title || "this event"}: ${eventLink}`)}`;
-    const contactEmail = "livingtheadventure369@gmail.com";
+    const contactEmail = "info@livingtheadventure.in";
     const businessAddress = "Benkar Nagar, Dhayari, Pune, Khadewadi, Maharashtra 411041, India";
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=8&data=${encodeURIComponent(eventLink)}`;
     const itinerary = parseItinerary(event.itinerary);

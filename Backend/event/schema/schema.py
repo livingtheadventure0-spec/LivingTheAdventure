@@ -2,13 +2,33 @@ from datetime import datetime
 from typing import List, Optional
 from uuid import UUID
 
-from pydantic import AnyUrl, BaseModel, ConfigDict
+from pydantic import AnyUrl, BaseModel, ConfigDict, field_validator
+
+
+ACTIVITY_TYPES = ("water", "land", "air")
+
+
+def _clean_activity_types(value):
+    """Keep only known activity groups, lower-cased, without duplicates."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        value = [value]
+    cleaned = []
+    for item in value:
+        key = str(item or "").strip().lower()
+        if key not in ACTIVITY_TYPES:
+            raise ValueError(f"activity_types must be any of: {', '.join(ACTIVITY_TYPES)}")
+        if key not in cleaned:
+            cleaned.append(key)
+    return cleaned
 
 
 class EventBase(BaseModel):
     title: str
     event_type: str
     adventure_activity_category: Optional[str] = None
+    activity_types: Optional[List[str]] = None
     adventure_difficulty_level: Optional[str] = None
     trek_difficulty_level: Optional[str] = None
     peak_difficulty_level: Optional[str] = None
@@ -47,6 +67,11 @@ class EventBase(BaseModel):
     status: Optional[str] = None
     state: Optional[str] = None
     label: Optional[str] = None
+
+    @field_validator("activity_types", mode="before")
+    @classmethod
+    def validate_activity_types(cls, value):
+        return _clean_activity_types(value)
 
 
 class EventCreate(EventBase):
@@ -57,6 +82,7 @@ class EventUpdate(BaseModel):
     title: Optional[str] = None
     event_type: Optional[str] = None
     adventure_activity_category: Optional[str] = None
+    activity_types: Optional[List[str]] = None
     adventure_difficulty_level: Optional[str] = None
     trek_difficulty_level: Optional[str] = None
     peak_difficulty_level: Optional[str] = None
@@ -87,6 +113,11 @@ class EventUpdate(BaseModel):
     status: Optional[str] = None
     state: Optional[str] = None
     label: Optional[str] = None
+
+    @field_validator("activity_types", mode="before")
+    @classmethod
+    def validate_activity_types(cls, value):
+        return _clean_activity_types(value)
 
 
 class EventOut(EventBase):

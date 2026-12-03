@@ -37,7 +37,7 @@ const FAQ_CATEGORIES = [
             },
             {
                 q: "My payment failed but money was deducted. What do I do?",
-                a: "If your bank was debited but the booking wasn't confirmed, the amount is automatically refunded within 5–7 business days. If you don't receive it, contact us at living.the.adventure0@gmail.com.",
+                a: "If your bank was debited but the booking wasn't confirmed, the amount is automatically refunded within 5–7 business days. If you don't receive it, contact us at info@livingtheadventure.in.",
             },
             {
                 q: "Will I get an invoice / receipt?",
@@ -50,7 +50,7 @@ const FAQ_CATEGORIES = [
         faqs: [
             {
                 q: "How do I cancel my booking?",
-                a: "Contact us at living.the.adventure0@gmail.com with your booking reference number. Our team will process the cancellation as per our Refund Policy.",
+                a: "Contact us at info@livingtheadventure.in with your booking reference number. Our team will process the cancellation as per our Refund Policy.",
             },
             {
                 q: "How long does a refund take?",

@@ -360,6 +360,13 @@ export default function EventDetailPage() {
                     <Field label="Activity category">
                         <Value>{event.adventure_activity_category}</Value>
                     </Field>
+                    <Field label="Activity type (website filter)">
+                        <Value>
+                            {(event.activity_types || [])
+                                .map((type) => ({ water: "Water sports", land: "Land activities", air: "Air sports" }[type] || type))
+                                .join(", ")}
+                        </Value>
+                    </Field>
                     <Field label="Peak group type">
                         <Value>{event.peak_group_type}</Value>
                     </Field>

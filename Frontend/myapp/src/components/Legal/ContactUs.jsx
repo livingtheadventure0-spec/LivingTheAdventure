@@ -83,26 +83,26 @@ export default function ContactUs() {
                                 <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center shrink-0 mt-0.5">
                                     <FaEnvelope className="text-gray-400 text-sm" />
                                 </div>
-                                <div>
+                                <div className="min-w-0 flex-1">
                                     <p className="text-xs text-gray-500 uppercase tracking-wider mb-0.5">Email</p>
-                                    <a href="mailto:living.the.adventure0@gmail.com" className="text-sm text-gray-300 hover:text-white transition-colors">
-                                        living.the.adventure0@gmail.com
+                                    <a href="mailto:info@livingtheadventure.in" className="block text-sm text-gray-300 [overflow-wrap:anywhere] hover:text-white transition-colors">
+                                        info@livingtheadventure.in
                                     </a>
                                 </div>
                             </div>
 
-                            {/* <div className="flex items-start gap-3">
-                                 <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center shrink-0 mt-0.5">
-                                    <FaPhone className="text-gray-400 text-sm" />
+                            <div className="flex items-start gap-3">
+                                <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center shrink-0 mt-0.5">
+                                    <FaPhone className="text-gray-400 text-sm -scale-x-100 rotate-45" />
                                 </div>
-                                 <div>
+                                <div>
                                     <p className="text-xs text-gray-500 uppercase tracking-wider mb-0.5">Phone</p>
-                                    <a href="tel:+911234567890" className="text-sm text-gray-300 hover:text-white transition-colors">
-                                        +91 12345 67890
+                                    <a href="tel:+919307785807" className="text-sm text-gray-300 hover:text-white transition-colors">
+                                        +91 93077 85807
                                     </a>
                                     <p className="text-xs text-gray-600 mt-0.5">Mon–Sat, 9 AM – 6 PM IST</p>
                                 </div>
-                            </div> */}
+                            </div>
 
                             <div className="flex items-start gap-3">
                                 <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center shrink-0 mt-0.5">
@@ -111,7 +111,7 @@ export default function ContactUs() {
                                 <div>
                                     <p className="text-xs text-gray-500 uppercase tracking-wider mb-0.5">Address</p>
                                     <p className="text-sm text-gray-300 leading-relaxed">
-                                        Samrudhi Angan ,Umbrya Ganpati Chouk dhayari  - 411041
+                                        Benkar Nagar, Dhayari, Pune, Khadewadi, Maharashtra 411041, India
                                     </p>
                                 </div>
                             </div>

@@ -83,7 +83,7 @@ const sections = [
                 </p>
                 <p>
                     For duplicate charges (same booking charged more than once), please contact us immediately
-                    at <a href="mailto:living.the.adventure0@gmail.com" className="text-gray-300 underline hover:text-white">living.the.adventure0@gmail.com</a>.
+                    at <a href="mailto:info@livingtheadventure.in" className="text-gray-300 underline hover:text-white">info@livingtheadventure.in</a>.
                     Duplicate charges are refunded within 5–7 business days after verification.
                 </p>
             </>
@@ -96,7 +96,7 @@ const sections = [
             <>
                 <p>
                     To request a cancellation and refund, please contact us at{" "}
-                    <a href="mailto:living.the.adventure0@gmail.com" className="text-gray-300 underline hover:text-white">living.the.adventure0@gmail.com</a>{" "}
+                    <a href="mailto:info@livingtheadventure.in" className="text-gray-300 underline hover:text-white">info@livingtheadventure.in</a>{" "}
                     with your booking reference number.
                 </p>
                 <ul className="list-disc pl-5 space-y-2 mt-2">
@@ -126,7 +126,7 @@ const sections = [
             <>
                 <p>
                     If you believe a refund has been incorrectly processed or denied, please write to us at{" "}
-                    <a href="mailto:living.the.adventure0@gmail.com" className="text-gray-300 underline hover:text-white">living.the.adventure0@gmail.com</a>{" "}
+                    <a href="mailto:info@livingtheadventure.in" className="text-gray-300 underline hover:text-white">info@livingtheadventure.in</a>{" "}
                     with full details. We aim to resolve all disputes within 7 business days.
                 </p>
                 <p>
@@ -143,7 +143,7 @@ const sections = [
             <>
                 <p>For any refund or cancellation queries:</p>
                 <ul className="list-none space-y-1 mt-2">
-                    <li>📧 <a href="mailto:living.the.adventure0@gmail.com" className="text-gray-300 hover:text-white underline">living.the.adventure0@gmail.com</a></li>
+                    <li>📧 <a href="mailto:info@livingtheadventure.in" className="text-gray-300 hover:text-white underline">info@livingtheadventure.in</a></li>
                     <li>⏰ Mon–Sat, 9 AM – 6 PM IST</li>
                 </ul>
             </>
