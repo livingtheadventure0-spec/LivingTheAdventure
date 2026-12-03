@@ -2,6 +2,21 @@ import { useState, useEffect, useMemo } from "react";
 import { GoPlus, GoCheck } from "react-icons/go";
 import { useNavigate } from "react-router-dom";
 
+// After this long with no mouse, touch, key or scroll, the text fades so the video can be watched.
+const IDLE_AFTER_MS = 4000;
+const ACTIVITY_EVENTS = ["mousemove", "pointerdown", "keydown", "wheel", "scroll", "touchstart"];
+const PHONE_QUERY = "(max-width: 639px)";
+
+const isPhoneScreen = () => typeof window !== "undefined" && Boolean(window.matchMedia?.(PHONE_QUERY).matches);
+
+/** Phones only get video on a decent connection and without Data Saver. */
+function phoneVideoAllowed() {
+    const connection = typeof navigator !== "undefined" ? navigator.connection : null;
+    if (!connection) return true;
+    if (connection.saveData) return false;
+    return !["slow-2g", "2g", "3g"].includes(connection.effectiveType);
+}
+
 function Slider({ heroContent = [], favourites, onToggleFavourite }) {
     const navigate = useNavigate();
     const initialHero = useMemo(() => heroContent[0] || null, [heroContent]);
@@ -9,10 +24,42 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
     const [audioOn, setAudioOn] = useState(false);
     const [fade, setFade] = useState(false);
     const [videoRequested, setVideoRequested] = useState(false);
+    const [videoPlaying, setVideoPlaying] = useState(false);
+    const [idle, setIdle] = useState(false);
+    const [isPhone, setIsPhone] = useState(isPhoneScreen);
 
-    // Let the poster and page content paint before requesting the original hero video.
+    useEffect(() => {
+        const query = window.matchMedia?.(PHONE_QUERY);
+        if (!query) return undefined;
+        const update = () => setIsPhone(query.matches);
+        query.addEventListener?.("change", update);
+        return () => query.removeEventListener?.("change", update);
+    }, []);
+
+    // Cinema mode: fade the text while the visitor is idle and the video is playing.
+    useEffect(() => {
+        // On phones the text stays (the screen is small); cinema mode is for bigger screens.
+        if (!videoPlaying || isPhone) {
+            setIdle(false);
+            return undefined;
+        }
+        let timer = window.setTimeout(() => setIdle(true), IDLE_AFTER_MS);
+        const wake = () => {
+            setIdle(false);
+            window.clearTimeout(timer);
+            timer = window.setTimeout(() => setIdle(true), IDLE_AFTER_MS);
+        };
+        ACTIVITY_EVENTS.forEach((name) => window.addEventListener(name, wake, { passive: true }));
+        return () => {
+            window.clearTimeout(timer);
+            ACTIVITY_EVENTS.forEach((name) => window.removeEventListener(name, wake));
+        };
+    }, [videoPlaying, isPhone]);
+
+    // Let the poster and page content paint before requesting the hero video.
     useEffect(() => {
         setVideoRequested(false);
+        setVideoPlaying(false);
         const timer = setTimeout(() => setVideoRequested(true), 1200);
         return () => clearTimeout(timer);
     }, [activeHero?.id]);
@@ -41,6 +88,11 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
         changeHero(next);
     };
 
+    // Phones never download the big original video.
+    const heroVideo = isPhone
+        ? (activeHero.videoMobile && phoneVideoAllowed() ? activeHero.videoMobile : null)
+        : activeHero.video;
+
     const isFavourite =
         favourites instanceof Set && activeHero?.eventId
             ? favourites.has(activeHero.eventId)
@@ -50,38 +102,48 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
         <div className="bg-black text-white">
             <section className="relative h-[70vh] sm:h-[80vh] lg:h-screen w-full sm:pl-10 md:pl-0 overflow-hidden">
 
-                {/* Use the poster image on mobile to prevent iOS from showing a video play overlay. */}
+                {/* Small photo first: it shows almost instantly on every screen. */}
                 <img
-                    src={activeHero.thumbnail}
+                    src={activeHero.thumbnailSmall || activeHero.thumbnail}
                     alt=""
-                    width="1920"
-                    height="1080"
+                    width="1600"
+                    height="900"
                     fetchPriority="high"
                     decoding="async"
                     aria-hidden="true"
-                    className={`absolute inset-0 h-full w-full object-cover sm:hidden transition-opacity duration-300 ${fade ? "opacity-0" : "opacity-100"}`}
+                    className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${fade ? "opacity-0" : "opacity-100"}`}
                 />
 
-                {/* Keep the autoplaying hero video on tablet and desktop. */}
-                <div className={`absolute inset-0 hidden sm:block transition-opacity duration-300 ${fade ? "opacity-0" : "opacity-100"}`}>
+                {/* The video fades in over the photo only once it is really playing
+                    (so iPhones never show a play button). Phones get the small 720p copy,
+                    and only on a good connection; other screens get the original. */}
+                {heroVideo && (
                     <video
-                        key={activeHero.id}
-                        className="w-full h-full object-cover"
-                        src={videoRequested ? activeHero.video : undefined}
-                        poster={activeHero.thumbnail}
+                        key={`${activeHero.id}-${isPhone ? "phone" : "full"}`}
+                        className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${videoPlaying && !fade ? "opacity-100" : "opacity-0"}`}
+                        src={videoRequested ? heroVideo : undefined}
                         autoPlay
                         muted={!audioOn}
                         playsInline
-                        preload="metadata"
+                        preload={isPhone ? "auto" : "metadata"}
+                        aria-hidden="true"
                         onEnded={handleVideoEnd}
+                        onPlaying={() => setVideoPlaying(true)}
+                        onPause={() => setVideoPlaying(false)}
                     />
-                </div>
+                )}
 
-                {/* Gradient */}
-                <div className="absolute inset-0 z-10 bg-gradient-to-b from-black/40 via-black/50 to-black" />
+                {/* Gradient: the dark layer lifts in cinema mode; the bottom fade into the page stays. */}
+                <div className={`absolute inset-0 z-10 bg-gradient-to-b from-black/40 via-black/50 to-black transition-opacity ${idle ? "opacity-0 duration-[1500ms]" : "opacity-100 duration-300"}`} />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-40 bg-gradient-to-b from-transparent to-black" />
 
                 {/* Content */}
-                <div className="relative z-20 h-full flex items-center px-4 sm:px-6 lg:px-10">
+                <div
+                    className={`relative z-20 h-full flex items-center px-4 sm:px-6 lg:px-10 origin-left transition-all ease-out ${idle
+                        ? "translate-y-[27vh] scale-[0.88] opacity-40 duration-[1200ms]"
+                        : "translate-y-0 scale-100 opacity-100 duration-300"
+                        }`}
+                >
                     <div className="container mx-auto px-0 sm:px-4 md:px-20 lg:px-24 lg:ml-16">
 
                         {/* TITLE */}
