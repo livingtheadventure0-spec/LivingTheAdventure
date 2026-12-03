@@ -18,6 +18,8 @@ from metadata.api.api import router as metadata_router
 from payment.api.api import router as payment_router
 from logs.api.api import router as logs_router
 from logs.model.model import SystemLogs  # noqa: F401 - register audit log table
+from trips.model import TripSheet  # noqa: F401 - register trip sheet table
+from trips.api import router as trips_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -80,6 +82,7 @@ app.include_router(upload_router)
 app.include_router(metadata_router)
 app.include_router(payment_router)
 app.include_router(logs_router)
+app.include_router(trips_router)
 
 
 @app.get("/")
