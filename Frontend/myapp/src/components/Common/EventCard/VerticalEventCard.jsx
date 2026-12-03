@@ -1,163 +1,133 @@
-import Spinner from "../../Spinner/Spinner";
-import useHoverDetails from "./useHoverDetails";
-import { useRef } from "react";
+import { Link } from "react-router-dom";
 import { GoPlus, GoCheck } from "react-icons/go";
+import { FaArrowRight, FaMapMarkerAlt, FaMountain, FaRegCalendarAlt, FaRegClock } from "react-icons/fa";
+import { STATUS, displayTitle, formatDate, formatPrice } from "./eventCardData.js";
 
-function VerticalEventCard({ item, isFavourite, onToggleFavourite }) {
-    const cardRef = useRef(null);
-
-    const {
-        isHovered,
-        details,
-        isLoading,
-        handleMouseEnter,
-        handleMouseLeave,
-    } = useHoverDetails(item);
+/**
+ * Home page poster card. On desktop, hovering lifts the card, slowly zooms the
+ * poster and slides up the key facts (status, place, price, next date) with a
+ * "View details" button. No loading spinner: everything is already on the page.
+ */
+function VerticalEventCard({ item, card, isFavourite, onToggleFavourite }) {
+    const title = card?.title || displayTitle(item.name);
+    const status = card ? STATUS[card.status] : null;
+    const facts = [card?.duration, card?.difficulty].filter(Boolean);
+    // One quiet line under the poster title on phones, e.g. "1 Day · ₹1,999".
+    const posterMeta = [card?.duration, card?.price ? formatPrice(card.price) : null].filter(Boolean).join(" · ");
 
     const handleFavouriteClick = (e) => {
-        // Prevent navigation to event details when clicking the favourite icon
+        // Keep the click on the button, not on the card link.
         e.preventDefault();
         e.stopPropagation();
-        if (onToggleFavourite) {
-            onToggleFavourite(item.event_uuid || item.id);
-        }
+        onToggleFavourite?.(item.event_uuid || item.id);
     };
 
     return (
-        <div
-            ref={cardRef}
-            className="
-        shrink-0
-        w-36 sm:w-40 md:w-44 lg:w-52
-        group
-      "
-            onMouseEnter={handleMouseEnter}
-            onMouseLeave={handleMouseLeave}
-        >
+        <div className="group/card w-40 shrink-0 sm:w-44 lg:w-52">
             <div className="relative">
-                <a
-                    href={`/eventDetails/${item.id}`}
-                    className="block cursor-pointer transition-all duration-500"
+                <Link
+                    to={`/eventDetails/${item.id}`}
+                    aria-label={title}
+                    className="block rounded-2xl transition-transform duration-500 ease-out active:scale-[0.97] lg:rounded-xl lg:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:group-hover/card:-translate-y-1.5"
                 >
-                    <div
-                        className={`
-              aspect-[2/3]
-              rounded-xl
-              overflow-hidden
-              bg-gray-800
-              relative
-              transition-all duration-500
-              ${isHovered
-                                ? "shadow-2xl ring-2 ring-white/20"
-                                : "group-hover:shadow-xl"}
-            `}
-                    >
-                        {/* Image */}
+                    <div className="relative aspect-[2/3] overflow-hidden rounded-2xl bg-neutral-900 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.95)] ring-1 ring-white/10 lg:rounded-xl lg:shadow-none lg:ring-white/0 transition-[box-shadow,ring-color] duration-500 lg:group-hover/card:shadow-[0_24px_50px_-12px_rgba(0,0,0,0.9)] lg:group-hover/card:ring-white/25">
                         <img
                             src={item.imageUrl}
-                            alt={item.name}
+                            alt=""
                             width="208"
                             height="312"
-                            sizes="(min-width: 1024px) 208px, (min-width: 768px) 176px, (min-width: 640px) 160px, 144px"
+                            sizes="(min-width: 1024px) 208px, (min-width: 640px) 176px, 160px"
                             loading="lazy"
                             decoding="async"
-                            className="
-                w-full h-full object-cover
-                transition-transform duration-500
-                transform-gpu will-change-transform backface-hidden
-                group-hover:scale-105
-                lg:group-hover:scale-105
-                lg:group-hover:brightness-100
-                lg:hover:scale-110
-              "
-                            onError={(e) => {
-                                e.target.src =
-                                    "https://placehold.co/200x300/1a202c/ffffff?text=Error";
-                            }}
+                            className="h-full w-full transform-gpu object-cover transition-[transform,filter] duration-[900ms] ease-out lg:group-hover/card:scale-110 lg:group-hover/card:brightness-[0.85]"
+                            onError={(e) => { e.currentTarget.style.visibility = "hidden"; }}
                         />
 
-                        {/* Gradient Overlay (desktop hover only) */}
-                        <div
-                            className={`
-                absolute inset-0
-                bg-gradient-to-t from-black/90 via-black/50 to-transparent
-                transition-opacity
-                hidden lg:block
-                ${isHovered ? "opacity-100" : "opacity-0"}
-              `}
-                        />
+                        {/* Phones and tablets: clean poster title (desktop uses the hover layer). */}
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end bg-gradient-to-t from-black via-black/70 via-40% to-transparent px-3 pb-3 pt-16 lg:hidden">
+                            <h3 className="font-bebas line-clamp-3 text-[20px] leading-[1.02] tracking-[0.03em] text-white sm:text-[22px]">{title}</h3>
+                            {posterMeta && <p className="mt-1 truncate text-[10px] font-medium text-white/70">{posterMeta}</p>}
+                        </div>
 
-                        {/* Loader */}
-                        {isHovered && isLoading && (
-                            <div className="absolute inset-0 flex items-center justify-center z-30">
-                                <Spinner />
-                            </div>
+                        {/* Desktop hover layer */}
+                        <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black via-black/70 via-45% to-transparent opacity-0 transition-opacity duration-500 lg:block lg:group-hover/card:opacity-100" />
+
+                        {status && (
+                            <span className="absolute left-2.5 top-2.5 hidden translate-y-[-6px] items-center gap-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 backdrop-blur-sm transition-all duration-500 lg:inline-flex lg:group-hover/card:translate-y-0 lg:group-hover/card:opacity-100">
+                                <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} aria-hidden="true" />
+                                {status.label}
+                            </span>
                         )}
 
-                        {/* Hover Content (desktop only) */}
-                        {isHovered && !isLoading && (
-                            <div className="absolute inset-0 hidden lg:flex flex-col justify-end p-3 z-20">
-                                {details?.cover_image_url && (
-                                    <div className="mb-2 rounded-lg overflow-hidden border border-white/20">
-                                        <img
-                                            src={details.cover_image_url}
-                                            alt={details.title}
-                                            width="320"
-                                            height="128"
-                                            sizes="208px"
-                                            loading="lazy"
-                                            decoding="async"
-                                            className="w-full h-20 object-cover"
-                                        />
+                        <div className="absolute inset-x-0 bottom-0 hidden flex-col p-3 lg:flex">
+                            <div className="translate-y-4 opacity-0 transition-all duration-500 ease-out lg:group-hover/card:translate-y-0 lg:group-hover/card:opacity-100">
+                                <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug text-white">{title}</h3>
+                                {card?.location && (
+                                    <p className="mt-1 flex items-center gap-1.5 text-[11px] text-gray-300">
+                                        <FaMapMarkerAlt className="shrink-0 text-[9px]" aria-hidden="true" />
+                                        <span className="truncate">{card.location}</span>
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="mt-2.5 translate-y-4 border-t border-white/15 pt-2.5 opacity-0 transition-all delay-75 duration-500 ease-out lg:group-hover/card:translate-y-0 lg:group-hover/card:opacity-100">
+                                {(card?.price || card?.next) && (
+                                    <div className="flex items-baseline justify-between gap-2">
+                                        {card?.price ? (
+                                            <span className="text-sm font-semibold text-white">
+                                                {formatPrice(card.price)}
+                                                <span className="ml-0.5 text-[10px] font-normal text-gray-400">/person</span>
+                                            </span>
+                                        ) : <span />}
+                                        {card?.next && (
+                                            <span className="inline-flex items-center gap-1 text-[10px] text-gray-300">
+                                                <FaRegCalendarAlt className="text-[9px]" aria-hidden="true" />
+                                                {formatDate(card.next)}
+                                            </span>
+                                        )}
                                     </div>
                                 )}
-
-                                <div className="bg-[#131720]/95 rounded-lg p-2.5 border border-white/10 backdrop-blur-md">
-                                    <h3 className="text-sm font-bold text-white mb-1 truncate">
-                                        {item.name}
-                                    </h3>
-
-                                    <p className="text-xs text-gray-300 mb-2 line-clamp-2">
-                                        {details?.short_description || item.description}
+                                {facts.length > 0 && (
+                                    <p className="mt-1.5 flex items-center gap-2 text-[10px] capitalize text-gray-400">
+                                        {card?.duration && (
+                                            <span className="inline-flex items-center gap-1">
+                                                <FaRegClock className="text-[9px]" aria-hidden="true" /> {card.duration}
+                                            </span>
+                                        )}
+                                        {card?.difficulty && (
+                                            <span className="inline-flex items-center gap-1">
+                                                <FaMountain className="text-[9px]" aria-hidden="true" /> {card.difficulty}
+                                            </span>
+                                        )}
                                     </p>
-
-                                    <div className="flex gap-2">
-                                        <button className="flex-1 bg-white text-black text-xs font-semibold py-1.5 rounded-md">
-                                            Book Now
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            onClick={handleFavouriteClick}
-                                            className={`
-                                                border rounded-md w-7 h-7 flex items-center justify-center
-                                                ${isFavourite ? "bg-green-600 border-green-400" : "border-gray-500"}
-                                            `}
-                                        >
-                                            {isFavourite ? (
-                                                <GoCheck className="text-white text-sm" />
-                                            ) : (
-                                                <GoPlus className="text-white text-sm" />
-                                            )}
-                                        </button>
-                                    </div>
-                                </div>
+                                )}
                             </div>
-                        )}
-                    </div>
-                </a>
 
-                {/* Text below card (always visible on mobile) */}
-                <div
-                    className="
-            mt-2 px-1
-            transition-opacity
-            lg:group-hover:opacity-0
-          "
+                            <span className="mt-3 inline-flex translate-y-4 items-center justify-center gap-1.5 rounded-full bg-white py-2 text-xs font-semibold text-black opacity-0 transition-all delay-150 duration-500 ease-out lg:group-hover/card:translate-y-0 lg:group-hover/card:opacity-100">
+                                View details
+                                <FaArrowRight className="text-[10px] transition-transform duration-300 group-hover/card:translate-x-0.5" aria-hidden="true" />
+                            </span>
+                        </div>
+                    </div>
+                </Link>
+
+                <button
+                    type="button"
+                    onClick={handleFavouriteClick}
+                    aria-pressed={isFavourite}
+                    aria-label={isFavourite ? `Remove ${title} from favourites` : `Save ${title} to favourites`}
+                    title={isFavourite ? "Saved" : "Save"}
+                    className={`absolute right-2.5 top-2.5 z-10 hidden h-8 w-8 items-center justify-center rounded-full backdrop-blur-sm transition-all duration-500 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:flex lg:group-hover/card:-translate-y-1.5 ${isFavourite
+                        ? "bg-white text-black opacity-100"
+                        : "bg-black/60 text-white opacity-0 hover:bg-black/80 lg:group-hover/card:opacity-100"
+                        }`}
                 >
-                    <h3 className="text-xs sm:text-sm font-semibold text-white capitalize truncate">
-                        {item.name}
-                    </h3>
+                    {isFavourite ? <GoCheck className="text-base" /> : <GoPlus className="text-base" />}
+                </button>
+
+                {/* Desktop: title under the poster (hidden while the hover shows it) */}
+                <div className="mt-2 hidden px-1 transition-opacity duration-300 lg:block lg:group-hover/card:opacity-0">
+                    <h3 className="truncate text-xs font-semibold text-white sm:text-sm">{title}</h3>
                 </div>
             </div>
         </div>

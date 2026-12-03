@@ -1,9 +1,10 @@
 import React, { useRef } from "react";
 import EventCard from "../../Common/EventCard/EventCard";
+import EventGridCard from "../EventCard/EventGridCard.jsx";
 import scroll from "./Scroll";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
-const CategoryRoller = ({ title, items = [], favourites, onToggleFavourite }) => {
+const CategoryRoller = ({ title, items = [], cards = null, cardById, favourites, onToggleFavourite }) => {
 
     const ROUTE_MAP = {
         "adventure activity": "/adventure",
@@ -17,7 +18,6 @@ const CategoryRoller = ({ title, items = [], favourites, onToggleFavourite }) =>
 
     // Dynamic route for state-based categories (e.g., /trip/upcoming)
     let route = ROUTE_MAP[title?.toLowerCase()] || "/events";
-    console.log(title)
     if (items.length > 0 && items[0].event_type && title) {
         const eventType = items[0].event_type?.toLowerCase();
         const stateSlug = encodeURIComponent(title.toLowerCase());
@@ -80,16 +80,27 @@ const CategoryRoller = ({ title, items = [], favourites, onToggleFavourite }) =>
             py-4
           "
                 >
-                    {items.map((item) => (
-                        <div key={item.id} className="flex-shrink-0">
-                            <EventCard
-                                title={title}
-                                item={item}
-                                favourites={favourites}
-                                onToggleFavourite={onToggleFavourite}
-                            />
-                        </div>
-                    ))}
+                    {cards
+                        ? cards.map((card) => (
+                            <div key={card.id} className="w-[62vw] max-w-[260px] flex-shrink-0 sm:w-56 lg:w-60">
+                                <EventGridCard
+                                    event={card}
+                                    isFavourite={Boolean(favourites?.has?.(card.uuid))}
+                                    onToggleFavourite={onToggleFavourite}
+                                />
+                            </div>
+                        ))
+                        : items.map((item) => (
+                            <div key={item.id} className="flex-shrink-0">
+                                <EventCard
+                                    title={title}
+                                    item={item}
+                                    card={cardById?.get(item.id)}
+                                    favourites={favourites}
+                                    onToggleFavourite={onToggleFavourite}
+                                />
+                            </div>
+                        ))}
                 </div>
 
                 {/* Right Button (hidden on mobile) */}

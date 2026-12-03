@@ -1,7 +1,37 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import CategoryRoller from "../../Common/Roller/CategoryRoller";
+import { fetchScheduleSummary, toCardEvent } from "../EventCard/eventCardData.js";
 
 const EventCollection = ({ heroType, data = [], favourites, onToggleFavourite }) => {
+    // Category pages (Adventure, Trek, ...) use the same cards as View All,
+    // with price and next date from the schedules. The home page keeps its posters.
+    const useGridCards = heroType !== "home";
+    const [scheduleSummary, setScheduleSummary] = useState(null);
+
+    useEffect(() => {
+        let mounted = true;
+        fetchScheduleSummary()
+            .then((summary) => { if (mounted) setScheduleSummary(summary); })
+            .catch(() => { if (mounted) setScheduleSummary(new Map()); });
+        return () => { mounted = false; };
+    }, []);
+
+    // Card details (status, place, price, next date) for the home page hover.
+    const cardById = useMemo(
+        () => new Map(data.map((item) => [item.id, toCardEvent(item, scheduleSummary)])),
+        [data, scheduleSummary],
+    );
+
+    const groupedCards = useMemo(() => {
+        if (!useGridCards) return {};
+        return data.reduce((acc, item) => {
+            const type = item.state;
+            if (!acc[type]) acc[type] = [];
+            acc[type].push(toCardEvent(item, scheduleSummary));
+            return acc;
+        }, {});
+    }, [data, scheduleSummary, useGridCards]);
+
     const groupedData = useMemo(() => {
         return data.reduce((acc, item) => {
             let type;
@@ -37,6 +67,10 @@ const EventCollection = ({ heroType, data = [], favourites, onToggleFavourite })
                         key={category}
                         title={category}
                         items={items}
+                        cards={useGridCards ? (groupedCards[category] || [])
+                            .slice()
+                            .sort((a, b) => (a.next?.getTime() ?? Infinity) - (b.next?.getTime() ?? Infinity)) : null}
+                        cardById={cardById}
                         favourites={favourites}
                         onToggleFavourite={onToggleFavourite}
                     />
