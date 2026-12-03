@@ -14,6 +14,8 @@ from payment.razorpay_client import get_razorpay_client, get_razorpay_key_id
 
 from upload.s3 import private_media_url
 
+from payment.service.booking_email import send_booking_confirmation
+
 from payment.utils.utils import (
     find_pickup,
     validate_capacity,
@@ -428,11 +430,53 @@ def verify_payment(
             detail="Payment verified but booking update failed.",
         ) from exc
 
+    # ---------------------------------------------------------
+    # 8. Confirmation email (never blocks or breaks the booking)
+    # ---------------------------------------------------------
+
+    try:
+        send_booking_confirmation(_confirmation_details(booking, user, db))
+    except Exception:  # noqa: BLE001
+        pass
+
     return {
         "success": True,
         "booking_id": booking.booking_id,
         "payment_status": payment.payment_status,
         "booking_status": booking.booking_status,
+    }
+
+
+def _confirmation_details(booking, user, db: Session) -> dict:
+    """Everything the confirmation email needs for one booking."""
+    event = db.query(Event).filter(Event.event_id == booking.event_id).first()
+    schedule = db.query(EventSchedule).filter(EventSchedule.schedule_id == booking.schedule_id).first()
+    schedule_data = (schedule.schedule_data if schedule else {}) or {}
+    basic = schedule_data.get("basic_details", {}) or {}
+    pickup = next(
+        (item for item in (schedule_data.get("pickups", []) or []) if str(item.get("pickup_uuid")) == str(booking.pickup_uuid)),
+        {},
+    )
+    return {
+        "booking_id": str(booking.booking_id),
+        "event_id": str(booking.event_id),
+        "event_page_id": getattr(event, "id", None),
+        "event_title": event.title if event else "your adventure",
+        "event_location": event.location if event else None,
+        "start_datetime": basic.get("start_datetime"),
+        "end_datetime": basic.get("end_datetime"),
+        "pickup_point": pickup.get("pickup_point"),
+        "pickup_city": pickup.get("city_name"),
+        "pickup_datetime": pickup.get("pickup_datetime"),
+        "number_of_people": booking.number_of_people,
+        "price_per_person": booking.price_per_person,
+        "subtotal": booking.subtotal,
+        "discount_label": booking.discount_label,
+        "discount_amount": booking.discount_amount,
+        "final_amount": booking.final_amount,
+        "currency": booking.currency,
+        "first_name": user.first_name,
+        "email": user.email,
     }
 
 

@@ -5,12 +5,15 @@ import {
     FaWhatsapp,
     FaPhone,
     FaLocationDot,
+    FaEnvelope,
     FaArrowUpRightFromSquare,
+    FaArrowUp,
 } from "react-icons/fa6";
 
 const PHONE_NUMBER = "+919307785807";
 const DISPLAY_PHONE = "+91 93077 85807";
 const WHATSAPP_URL = "https://wa.me/919307785807";
+const EMAIL = "info@livingtheadventure.in";
 
 const ADDRESS =
     "Benkar Nagar, Dhayari, Pune, Khadewadi, Maharashtra 411041, India";
@@ -45,7 +48,7 @@ const footerSections = [
 ];
 
 const socialLinkClass =
-    "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 text-gray-300 transition-colors hover:border-white hover:bg-white hover:text-black";
+    "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 text-gray-300 transition-colors hover:border-white hover:bg-white hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
 
 const Footer = () => {
     return (
@@ -116,7 +119,7 @@ const Footer = () => {
                                     <li key={item.label}>
                                         <Link
                                             to={item.to}
-                                            className="inline-block max-w-full break-words text-xs leading-5 text-gray-400 transition-colors hover:text-white sm:text-sm"
+                                            className="inline-block max-w-full break-words text-xs leading-5 text-gray-400 underline-offset-4 transition-colors hover:text-white hover:underline sm:text-sm"
                                         >
                                             {item.label}
                                         </Link>
@@ -140,22 +143,22 @@ const Footer = () => {
                         </p>
                     </div>
 
-                    {/* Three evenly sized contact cards on desktop */}
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
+                    {/* Contact cards: 2 x 2 on tablet and desktop */}
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:gap-4">
                         {/* Phone */}
                         <a
                             href={`tel:${PHONE_NUMBER}`}
-                            className="group flex min-w-0 items-center gap-3 rounded-lg border border-white/10 p-3 transition-colors hover:border-white/30 hover:bg-white/[0.03]"
+                            className="group flex min-w-0 items-center gap-3.5 rounded-xl border border-white/10 bg-white/[0.02] p-4 transition-colors hover:border-white/30 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                         >
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white/10 text-white">
-                                <FaPhone aria-hidden="true" className="text-xs" />
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white transition-colors group-hover:bg-white group-hover:text-black">
+                                <FaPhone aria-hidden="true" className="text-sm rotate-45" />
                             </span>
 
                             <span className="min-w-0">
-                                <span className="block text-[11px] text-gray-500">
+                                <span className="block text-[11px] uppercase tracking-wider text-gray-500">
                                     Call us directly
                                 </span>
-                                <span className="mt-1 block break-words text-sm font-medium text-white">
+                                <span className="mt-0.5 block break-words text-base font-semibold text-white">
                                     {DISPLAY_PHONE}
                                 </span>
                             </span>
@@ -167,18 +170,37 @@ const Footer = () => {
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label="Message Living The Adventure on WhatsApp"
-                            className="group flex min-w-0 items-center gap-3 rounded-lg border border-white/10 p-3 transition-colors hover:border-white/30 hover:bg-white/[0.03]"
+                            className="group flex min-w-0 items-center gap-3.5 rounded-xl border border-white/10 bg-white/[0.02] p-4 transition-colors hover:border-white/30 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                         >
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white/10 text-white">
-                                <FaWhatsapp aria-hidden="true" className="text-base" />
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white transition-colors group-hover:bg-white group-hover:text-black">
+                                <FaWhatsapp aria-hidden="true" className="text-lg" />
                             </span>
 
                             <span className="min-w-0">
-                                <span className="block text-[11px] text-gray-500">
+                                <span className="block text-[11px] uppercase tracking-wider text-gray-500">
                                     WhatsApp us
                                 </span>
-                                <span className="mt-1 block text-sm font-medium text-white">
+                                <span className="mt-0.5 block text-base font-semibold text-white">
                                     Chat for bookings
+                                </span>
+                            </span>
+                        </a>
+
+                        {/* Email */}
+                        <a
+                            href={`mailto:${EMAIL}`}
+                            className="group flex min-w-0 items-center gap-3.5 rounded-xl border border-white/10 bg-white/[0.02] p-4 transition-colors hover:border-white/30 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                        >
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white transition-colors group-hover:bg-white group-hover:text-black">
+                                <FaEnvelope aria-hidden="true" className="text-sm" />
+                            </span>
+
+                            <span className="min-w-0">
+                                <span className="block text-[11px] uppercase tracking-wider text-gray-500">
+                                    Email us
+                                </span>
+                                <span className="mt-0.5 block break-words text-base font-semibold text-white">
+                                    {EMAIL}
                                 </span>
                             </span>
                         </a>
@@ -188,22 +210,22 @@ const Footer = () => {
                             href={MAPS_URL}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="group flex min-w-0 items-start gap-3 rounded-lg border border-white/10 p-3 transition-colors hover:border-white/30 hover:bg-white/[0.03] sm:col-span-2 lg:col-span-1"
+                            className="group flex min-w-0 items-center gap-3.5 rounded-xl border border-white/10 bg-white/[0.02] p-4 transition-colors hover:border-white/30 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                         >
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white/10 text-white">
-                                <FaLocationDot aria-hidden="true" className="text-xs" />
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white transition-colors group-hover:bg-white group-hover:text-black">
+                                <FaLocationDot aria-hidden="true" className="text-sm" />
                             </span>
 
                             <span className="min-w-0">
-                                <span className="block text-[11px] text-gray-500">
+                                <span className="block text-[11px] uppercase tracking-wider text-gray-500">
                                     Our location
                                 </span>
 
-                                <span className="mt-1 block break-words text-xs leading-5 text-gray-300 sm:text-sm">
+                                <span className="mt-0.5 block break-words text-sm leading-6 text-gray-200">
                                     {ADDRESS}
                                 </span>
 
-                                <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-white">
+                                <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-white underline-offset-2 group-hover:underline">
                                     Get directions
                                     <FaArrowUpRightFromSquare aria-hidden="true" className="text-[9px]" />
                                 </span>
@@ -213,7 +235,7 @@ const Footer = () => {
                 </section>
 
                 {/* Copyright */}
-                <div className="mt-7 flex flex-col gap-2 border-t border-white/10 pt-4 text-center sm:mt-8 sm:flex-row sm:items-center sm:justify-between sm:text-left">
+                <div className="mt-7 flex flex-col items-center gap-3 border-t border-white/10 pt-4 text-center sm:mt-8 sm:flex-row sm:justify-between sm:text-left">
                     <p className="text-[10px] leading-5 text-gray-500 sm:text-xs">
                         © {new Date().getFullYear()} Living The Adventure.
                         All Rights Reserved.
@@ -221,10 +243,19 @@ const Footer = () => {
 
                     <Link
                         to="/contact-us"
-                        className="text-[10px] font-medium text-gray-400 transition-colors hover:text-white sm:text-xs"
+                        className="text-[10px] font-medium text-gray-400 transition-colors hover:text-white sm:ml-auto sm:mr-4 sm:text-xs"
                     >
                         We're here to help.
                     </Link>
+
+                    <button
+                        type="button"
+                        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                        className="group inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-medium text-gray-300 transition-colors hover:border-white hover:bg-white hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 sm:order-last"
+                    >
+                        Back to top
+                        <FaArrowUp aria-hidden="true" className="text-[10px] transition-transform group-hover:-translate-y-0.5" />
+                    </button>
                 </div>
             </div>
         </footer>

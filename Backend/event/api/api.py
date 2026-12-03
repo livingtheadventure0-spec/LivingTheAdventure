@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from sqlalchemy.orm import Session
 from typing import List
 from uuid import UUID
@@ -10,7 +10,9 @@ from urllib.parse import unquote, urlparse
 from app.cache import public_cache
 from database.database import get_db
 from event.model.model import Event
-from upload.s3 import bucket, client, private_media_url
+from event.share_preview import build_share_text, make_preview_jpeg
+from schedule.model.model import EventSchedule
+from upload.s3 import bucket, client
 
 from event.service.service import (
     get_events,
@@ -53,20 +55,25 @@ def search_published_events(
     ]
 
 
-@router.get("/{event_id}/poster-image", include_in_schema=False)
-def event_poster_image(event_id: int, db: Session = Depends(get_db)):
-    """Stream a published event's S3 poster for temporary browser sharing.
+PUBLIC_SITE_URL = "https://www.livingtheadventure.in"
 
-    The object key comes only from the event record (never from a caller-supplied
-    URL), and only image objects in the expected media folders are served.
-    """
+
+def _published_event_or_404(db: Session, event_id: int) -> Event:
     event = db.query(Event).filter(
         Event.id == event_id,
         Event.status == "published",
     ).first()
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
+    return event
 
+
+def _get_poster_object(event: Event):
+    """Open the event's poster in S3.
+
+    The object key comes only from the event record (never from a caller-supplied
+    URL), and only image objects in the expected media folders are served.
+    """
     source_url = event.poster_horizontal_1_url or event.cover_image_url
     if not source_url:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event poster not found")
@@ -103,7 +110,14 @@ def event_poster_image(event_id: int, db: Session = Depends(get_db)):
     if not content_type.startswith("image/"):
         obj["Body"].close()
         raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Event poster is not an image")
+    return obj
 
+
+@router.get("/{event_id}/poster-image", include_in_schema=False)
+def event_poster_image(event_id: int, db: Session = Depends(get_db)):
+    """Stream a published event's S3 poster for temporary browser sharing."""
+    obj = _get_poster_object(_published_event_or_404(db, event_id))
+    content_type = obj.get("ContentType", "")
     headers = {
         "Cache-Control": "private, max-age=60",
         "X-Content-Type-Options": "nosniff",
@@ -113,36 +127,55 @@ def event_poster_image(event_id: int, db: Session = Depends(get_db)):
     return StreamingResponse(obj["Body"].iter_chunks(chunk_size=64 * 1024), media_type=content_type, headers=headers)
 
 
+@router.get("/{event_id}/share-image.jpg", include_in_schema=False)
+def event_share_image(event_id: int, db: Session = Depends(get_db)):
+    """A small 1200x630 JPEG of the event poster for WhatsApp/Facebook link previews.
+
+    Unlike a signed S3 link this URL never expires, and the image is compressed
+    below WhatsApp's size limit so the large preview card is shown.
+    """
+    obj = _get_poster_object(_published_event_or_404(db, event_id))
+    try:
+        original = obj["Body"].read()
+    finally:
+        obj["Body"].close()
+
+    try:
+        body = make_preview_jpeg(original)
+        media_type = "image/jpeg"
+    except Exception:
+        # Pillow missing or an unusual image format: fall back to the original file.
+        body = original
+        media_type = obj.get("ContentType", "image/jpeg")
+
+    return Response(
+        content=body,
+        media_type=media_type,
+        headers={
+            "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @router.get("/share/{event_id}", response_class=HTMLResponse, include_in_schema=False)
 def share_event_preview(event_id: int, db: Session = Depends(get_db)):
     """
     Server-render share metadata for social crawlers, then send human visitors
     to the normal React event page. Social crawlers do not execute the SPA.
     """
-    event = db.query(Event).filter(
-        Event.id == event_id,
-        Event.status == "published",
-    ).first()
-    if not event:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
+    event = _published_event_or_404(db, event_id)
 
-    title = (event.seo_title or event.title or "Living The Adventure").strip()
-    # Prefer the readable event summary over SEO keyword lists for social previews.
-    description = (event.short_description or event.seo_description or f"Discover {title} with Living The Adventure.")
-    description = " ".join(description.replace(",", " ").replace("|", " ").split()).strip()
-    if len(description) > 240:
-        description = description[:237].rsplit(" ", 1)[0] + "..."
-    # Give WhatsApp a directly fetchable image URL. A nested same-domain poster
-    # endpoint can be routed to the frontend deployment instead of this API service.
-    # Sign private S3 objects for a week so crawlers can fetch the image.
-    source_url = event.poster_horizontal_1_url or event.cover_image_url or ""
-    try:
-        poster = private_media_url(source_url, expires_in=604800) if source_url else ""
-    except Exception:
-        # Keep sharing functional for public image URLs even if signing is unavailable.
-        poster = source_url
+    # Real event name + key facts (duration, place, lowest price, next batch),
+    # instead of the SEO keyword list.
+    schedules = db.query(EventSchedule).filter(EventSchedule.event_id == event.event_id).all()
+    title, description = build_share_text(event, schedules)
 
-    canonical_url = f"https://livingtheadventure.in/eventDetails/{event.id}"
+    # A stable, small preview image served by this API (never expires, < 300 KB).
+    has_poster = bool(event.poster_horizontal_1_url or event.cover_image_url)
+    poster = f"{PUBLIC_SITE_URL}/api/events/{event.id}/share-image.jpg" if has_poster else ""
+
+    canonical_url = f"{PUBLIC_SITE_URL}/eventDetails/{event.id}"
     safe_title = escape(title, quote=True)
     safe_description = escape(description, quote=True)
     safe_url = escape(canonical_url, quote=True)
@@ -152,6 +185,7 @@ def share_event_preview(event_id: int, db: Session = Depends(get_db)):
         image_tags = f"""
     <meta property="og:image" content="{safe_poster}" />
     <meta property="og:image:secure_url" content="{safe_poster}" />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="{safe_title}" />

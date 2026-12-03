@@ -240,7 +240,7 @@ export default function Auth() {
                         <>
                             <label htmlFor="phone-input" className="mb-2 block text-xs font-medium text-white/75">Mobile number</label>
                             <div className="relative">
-                                <FaPhone className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-white/40" />
+                                <FaPhone className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-white/40 -scale-x-100 rotate-45" />
                                 <span className="absolute left-10 top-1/2 -translate-y-1/2 border-r border-white/15 pr-3 text-sm text-white/55">+91</span>
                                 <input
                                     id="phone-input"

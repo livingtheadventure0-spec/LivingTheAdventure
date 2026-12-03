@@ -149,7 +149,7 @@ const sections = [
             <>
                 <p>Questions about these Terms? Reach us at:</p>
                 <ul className="list-none space-y-1 mt-2">
-                    <li>📧 <a href="mailto:living.the.adventure0@gmail.com" className="text-gray-300 hover:text-white underline">living.the.adventure0@gmail.com</a></li>
+                    <li>📧 <a href="mailto:info@livingtheadventure.in" className="text-gray-300 hover:text-white underline">info@livingtheadventure.in</a></li>
                 </ul>
             </>
         ),

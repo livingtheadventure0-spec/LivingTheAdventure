@@ -268,7 +268,7 @@ export default function Signup() {
                                         Phone Number
                                     </label>
                                     <div className="relative">
-                                        <FaPhone className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400" />
+                                        <FaPhone className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400 -scale-x-100 rotate-45" />
                                         <input
                                             type="tel"
                                             placeholder="Enter your phone number"

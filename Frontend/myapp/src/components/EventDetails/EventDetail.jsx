@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import Spinner from "../Spinner/Spinner.jsx";
@@ -11,6 +11,7 @@ import { downloadEventPdf } from "../../utils/eventPdf.js";
 import Policy from "./components/Widgets/Policy.jsx";
 
 import fetchEventByID from "./components/FetchEventByID.jsx";
+import ShareSheet from "./components/ShareSheet.jsx";
 import fetchScheduleByID from "./components/FetchScheduleByID.jsx";
 
 import ScheduleHeader from "./components/EventSchedule/ScheduleHeader.jsx";
@@ -26,7 +27,6 @@ import {
 } from "../../api/errors.js";
 
 import { useAuth } from "../../context/AuthContext.jsx";
-import { apiUrl } from "../../api/config.js";
 
 
 function EventDetail() {
@@ -38,6 +38,19 @@ function EventDetail() {
     const { user } = useAuth();
 
     const [shareOpen, setShareOpen] = useState(false);
+    const closeShare = useCallback(() => setShareOpen(false), []);
+    const [pdfState, setPdfState] = useState("idle");
+    const handleDownloadPdf = async () => {
+        if (pdfState === "loading") return;
+        setPdfState("loading");
+        try {
+            await downloadEventPdf(event, eventSchedules.length ? eventSchedules : eventSchedule);
+            setPdfState("idle");
+        } catch (error) {
+            console.error("PDF download failed:", error);
+            setPdfState("error");
+        }
+    };
 
 
     // =========================================================
@@ -909,12 +922,24 @@ function EventDetail() {
                             </button>
                             <button
                                 type="button"
-                                onClick={() => downloadEventPdf(event, eventSchedule)}
-                                className="inline-flex items-center gap-2 rounded-full border border-white/35 bg-transparent px-3 py-3 text-xs font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:px-5 sm:text-sm"
-                                aria-label="Download event details as PDF"
+                                onClick={handleDownloadPdf}
+                                disabled={pdfState === "loading"}
+                                aria-busy={pdfState === "loading"}
+                                className="inline-flex items-center gap-2 rounded-full border border-white/35 bg-transparent px-3 py-3 text-xs font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-wait disabled:opacity-70 sm:px-5 sm:text-sm"
+                                aria-label={pdfState === "loading" ? "Preparing PDF" : "Download event guide as PDF"}
+                                title={pdfState === "error" ? "Could not create the PDF. Please try again." : "Download event guide (PDF)"}
                             >
-                                <span className="hidden sm:inline">Download PDF</span>
-                                <span className="sm:hidden">PDF</span>
+                                {pdfState === "loading" ? (
+                                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
+                                ) : (
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="hidden h-4 w-4 sm:block">
+                                        <path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" />
+                                    </svg>
+                                )}
+                                <span className="hidden sm:inline" aria-live="polite">
+                                    {pdfState === "loading" ? "Preparing PDF…" : pdfState === "error" ? "Try again" : "Download PDF"}
+                                </span>
+                                <span className="sm:hidden">{pdfState === "loading" ? "…" : "PDF"}</span>
                             </button>
                             <button
                                 type="button"
@@ -929,166 +954,9 @@ function EventDetail() {
             )}
 
 
-            {shareOpen && (() => {
-                const shareUrl = event?.id ? `https://livingtheadventure.in/api/events/share/${encodeURIComponent(event.id)}` : window.location.href.split("#")[0];
-                const posterUrl = event.poster_horizontal_1_url || event.cover_image_url || "";
-                const title = event.title || "Living The Adventure";
-                const rawDescription = event.short_description || event.seo_description || `Discover ${title} with Living The Adventure.`;
-                const description = String(rawDescription)
-                    .replace(/<[^>]*>/g, " ")
-                    .replace(/[,;|]+/g, " ")
-                    .replace(/\s+/g, " ")
-                    .trim()
-                    .slice(0, 240);
-                const marketingMessage = `LIVING THE ADVENTURE
-
-${title}
-
-${description}
-
-Explore upcoming dates, itinerary and booking details:
-${shareUrl}
-
-Plan your next adventure with Living The Adventure.`;
-                const copyMessage = async () => {
-                    try {
-                        await navigator.clipboard.writeText(marketingMessage);
-                        window.alert("Message copied. Use “Share image + message” to share the poster with its caption where supported.");
-                    } catch {
-                        window.prompt("Copy your event message:", marketingMessage);
-                    }
-                };
-                const openWhatsAppMessage = () => {
-                    const url = "https://wa.me/?text=" + encodeURIComponent(marketingMessage);
-                    const popup = window.open(url, "_blank");
-                    if (!popup) window.location.assign(url);
-                };
-                const sharePoster = async () => {
-                    if (!posterUrl) {
-                        openWhatsAppMessage();
-                        return;
-                    }
-
-                    // Start the WhatsApp tab while this click is still trusted by the browser.
-                    const whatsappUrl = "https://wa.me/?text=" + encodeURIComponent(marketingMessage);
-                    const whatsappWindow = window.open("about:blank", "_blank");
-
-                    const openWhatsApp = () => {
-                        if (whatsappWindow && !whatsappWindow.closed) {
-                            whatsappWindow.location.replace(whatsappUrl);
-                        } else {
-                            window.location.assign(whatsappUrl);
-                        }
-                    };
-
-                    const createPosterFile = (blob, mimeType) => {
-                        const extension = mimeType.includes("png")
-                            ? "png"
-                            : mimeType.includes("webp")
-                                ? "webp"
-                                : mimeType.includes("gif")
-                                    ? "gif"
-                                    : "jpg";
-                        const safeTitle = title.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "event";
-                        return new File([blob], `${safeTitle}-poster.${extension}`, { type: mimeType });
-                    };
-
-                    const downloadPoster = (file) => {
-                        const objectUrl = URL.createObjectURL(file);
-                        const anchor = document.createElement("a");
-                        anchor.href = objectUrl;
-                        anchor.download = file.name;
-                        document.body.appendChild(anchor);
-                        anchor.click();
-                        anchor.remove();
-                        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
-                    };
-
-                    try {
-                        const response = await fetch(
-                            apiUrl(`/events/${encodeURIComponent(event.id)}/poster-image`),
-                            { cache: "no-store" }
-                        );
-                        if (!response.ok) {
-                            throw new Error(`Poster endpoint returned HTTP ${response.status}`);
-                        }
-
-                        const blob = await response.blob();
-                        // Some S3 uploads have a generic Content-Type even when their
-                        // bytes are a valid image. Do not reject the image on MIME alone.
-                        if (!blob.size) throw new Error("Poster response was empty");
-
-                        let mimeType = blob.type;
-                        if (!mimeType.startsWith("image/")) {
-                            const bytes = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
-                            if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
-                                mimeType = "image/png";
-                            } else if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-                                mimeType = "image/jpeg";
-                            } else if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
-                                bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
-                                mimeType = "image/webp";
-                            } else if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) {
-                                mimeType = "image/gif";
-                            } else {
-                                throw new Error(`Poster response is not a recognized image (Content-Type: ${blob.type || "missing"})`);
-                            }
-                        }
-
-                        const file = createPosterFile(blob, mimeType);
-                        if (navigator.share && navigator.canShare?.({ files: [file] })) {
-                            if (whatsappWindow && !whatsappWindow.closed) whatsappWindow.close();
-                            try {
-                                await navigator.share({ files: [file], title, text: marketingMessage });
-                                return;
-                            } catch (shareError) {
-                                if (shareError?.name === "AbortError") return;
-                                console.warn("Native image share failed; falling back to WhatsApp:", shareError);
-                            }
-                        }
-
-                        // Desktop WhatsApp Web does not expose an API for attaching a
-                        // local file from a click-to-chat URL. Download the poster and
-                        // open the message so the image can be attached manually.
-                        downloadPoster(file);
-                        openWhatsApp();
-                    } catch (error) {
-                        console.error("Poster preparation failed:", error);
-                        // Never strand the user behind an alert. Open WhatsApp and
-                        // provide a direct poster tab as a fallback.
-                        const posterWindow = window.open(posterUrl, "_blank");
-                        if (!posterWindow) {
-                            const link = document.createElement("a");
-                            link.href = posterUrl;
-                            link.target = "_blank";
-                            link.rel = "noopener noreferrer";
-                            document.body.appendChild(link);
-                            link.click();
-                            link.remove();
-                        }
-                        openWhatsApp();
-                    }
-                };
-                return (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="event-share-title" onClick={(e) => { if (e.target === e.currentTarget) setShareOpen(false); }}>
-                        <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/15 bg-neutral-950 p-5 text-white shadow-2xl sm:p-7">
-                            <div className="flex items-start justify-between gap-4">
-                                <div><p className="text-xs font-semibold uppercase tracking-[0.22em] text-neutral-400">Living The Adventure</p><h2 id="event-share-title" className="mt-2 text-2xl font-bold sm:text-3xl">Share this adventure</h2><p className="mt-2 text-sm text-neutral-400">A ready-to-send promotional message with your event poster.</p></div>
-                                <button type="button" onClick={() => setShareOpen(false)} className="rounded-full border border-white/20 px-3 py-2 text-sm hover:bg-white/10" aria-label="Close share dialog">✕</button>
-                            </div>
-                            {posterUrl ? <div className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-black"><img src={posterUrl} alt={`${title} event poster`} className="aspect-[1200/630] max-h-64 w-full object-cover" /></div> : <div className="mt-5 rounded-2xl border border-white/10 p-5 text-sm text-neutral-400">No horizontal poster is configured for this event.</div>}
-                            <label htmlFor="event-marketing-message" className="mt-5 block text-sm font-semibold">Promotional message</label>
-                            <textarea id="event-marketing-message" readOnly value={marketingMessage} className="mt-2 min-h-52 w-full resize-y rounded-2xl border border-white/15 bg-white/[0.04] p-4 text-sm leading-6 text-neutral-200 outline-none focus:border-white/40" />
-                            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <button type="button" onClick={copyMessage} className="rounded-full border border-white/25 px-5 py-3 text-sm font-semibold hover:bg-white/10">Copy message</button>
-                                {posterUrl ? <a href={posterUrl} target="_blank" rel="noreferrer" className="rounded-full border border-white/25 px-5 py-3 text-center text-sm font-semibold hover:bg-white/10">Open / download poster</a> : <button type="button" disabled className="rounded-full border border-white/10 px-5 py-3 text-sm text-neutral-500">Poster unavailable</button>}
-                                <button type="button" onClick={sharePoster} className="sm:col-span-2 rounded-full bg-white px-5 py-3.5 text-sm font-bold text-black hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">Share image + message</button>
-                            </div>
-                            <p className="mt-4 text-xs leading-5 text-neutral-500">On supported phones, the share sheet can send the poster and message together. On desktop, the poster downloads and WhatsApp opens with the message; attach the downloaded image in WhatsApp before sending because browsers cannot attach files to WhatsApp automatically.</p>
-                        </div>
-                    </div>
-                );
-            })()}
+            {shareOpen && (
+                <ShareSheet event={event} schedules={eventSchedules} onClose={closeShare} />
+            )}
 
         </div>
     );

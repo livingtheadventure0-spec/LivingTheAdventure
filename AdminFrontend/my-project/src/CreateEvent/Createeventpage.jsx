@@ -7,6 +7,13 @@ import GalleryUploadField from "./Galleryuploadfield";
 import TagListInput from "./Taglistinput";
 
 const EVENT_TYPE_OPTIONS = ["trek", "adventure", "trip", "peak", "special_event"];
+
+// Groups used by the website's "Water sports / Land activities / Air sports" filter.
+const ACTIVITY_TYPE_OPTIONS = [
+    { value: "water", label: "Water sports", hint: "Rafting, kayaking, waterfall…" },
+    { value: "land", label: "Land activities", hint: "Climbing, rappelling, trekking…" },
+    { value: "air", label: "Air sports", hint: "Paragliding, zipline, bungee…" },
+];
 const DIFFICULTY_OPTIONS = ["Easy", "Moderate", "Difficult", "Strenuous", "Extreme"];
 const STATE_SUGGESTIONS = ["Upcoming", "Launched Now!", "In Progress", "Completed", "Sold Out"];
 const LABEL_SUGGESTIONS = [
@@ -36,6 +43,7 @@ const EMPTY_FORM = {
     title: "",
     event_type: "",
     adventure_activity_category: "",
+    activity_types: [],
     adventure_difficulty_level: "",
     trek_difficulty_level: "",
     peak_difficulty_level: "",
@@ -160,6 +168,7 @@ export default function CreateEventPage() {
                     included_services: event.included_services || [],
                     excluded_services: event.excluded_services || [],
                     seo_tags: event.seo_tags || [],
+                    activity_types: event.activity_types || [],
                     cover_image_url: event.cover_image_url || "",
                     poster_horizontal_1_url: event.poster_horizontal_1_url || "",
                     poster_horizontal_2_url: event.poster_horizontal_2_url || "",
@@ -189,6 +198,13 @@ export default function CreateEventPage() {
     const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
     const setList = (key) => (values) => setForm((f) => ({ ...f, [key]: values }));
     const setUrl = (key) => (url) => setForm((f) => ({ ...f, [key]: url }));
+    const toggleActivityType = (value) => setForm((f) => {
+        const current = f.activity_types || [];
+        return {
+            ...f,
+            activity_types: current.includes(value) ? current.filter((item) => item !== value) : [...current, value],
+        };
+    });
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -290,6 +306,34 @@ export default function CreateEventPage() {
                                 placeholder="Nature Trek"
                                 className={inputClass}
                             />
+                        </Field>
+
+                        <Field label="Activity type (website filter)" full>
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="Activity type">
+                                {ACTIVITY_TYPE_OPTIONS.map((option) => {
+                                    const checked = (form.activity_types || []).includes(option.value);
+                                    return (
+                                        <label
+                                            key={option.value}
+                                            className={`flex cursor-pointer items-start gap-3 rounded-sm border px-3 py-2.5 transition-colors ${checked ? "border-[#A9782F] bg-[#A9782F]/[0.06]" : "border-[#1B222C]/12 bg-white hover:border-[#1B222C]/30"}`}
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={checked}
+                                                onChange={() => toggleActivityType(option.value)}
+                                                className="mt-0.5 h-4 w-4 accent-[#A9782F]"
+                                            />
+                                            <span>
+                                                <span className="block text-sm font-medium text-[#1B222C]">{option.label}</span>
+                                                <span className="block text-xs text-[#6E6A5E]">{option.hint}</span>
+                                            </span>
+                                        </label>
+                                    );
+                                })}
+                            </div>
+                            <p className="mt-2 text-xs text-[#6E6A5E]">
+                                Pick one or more. Shown as filters on the website's Adventure page. If none is picked, the website guesses from the category and title.
+                            </p>
                         </Field>
 
                         <Field label="Location" full>

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { FaChevronLeft, FaChevronRight, FaTimes, FaImages, FaExpand } from "react-icons/fa";
 
 function formatActivity(activity) {
     if (typeof activity === "string" || typeof activity === "number") return String(activity);
@@ -26,6 +27,230 @@ function normalizeItinerary(value) {
         .map((title, index) => ({ day: index + 1, title, description: "" }));
 }
 
+/** Locks page scroll while a full-screen dialog is open. */
+function useScrollLock() {
+    useEffect(() => {
+        const previous = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        return () => { document.body.style.overflow = previous; };
+    }, []);
+}
+
+/** One big feature photo plus smaller tiles; the last tile shows how many more there are. */
+function PhotoMosaic({ images, tall, onOpen, onShowAll }) {
+    const shown = images.slice(0, 5);
+    const extra = images.length - shown.length;
+    // Grid is 2 cols x 4 rows on phones (and in the narrow column next to the itinerary),
+    // 4 cols x 2 rows on tablets / wide layouts. The first photo is always the big one.
+    const tileClass = (index) => {
+        const n = shown.length;
+        if (n === 1) return "col-span-2 row-span-4 sm:col-span-4 sm:row-span-2";
+        if (index === 0 || n === 2) return "col-span-2 row-span-2";
+        if (n === 3) return "row-span-2";
+        if (n === 4 && index === 3) return "col-span-2";
+        return "";
+    };
+    const grid = tall
+        ? "grid-cols-2 grid-rows-4 sm:grid-cols-4 sm:grid-rows-2 lg:grid-cols-2 lg:grid-rows-4 h-[30rem] sm:h-[26rem] lg:h-[38.5rem]"
+        : "grid-cols-2 grid-rows-4 sm:grid-cols-4 sm:grid-rows-2 h-[30rem] sm:h-[28rem]";
+    const narrowFix = tall ? (index) => (shown.length === 3 && index > 0 ? "lg:row-span-2" : "") : () => "";
+
+    return (
+        <div className="min-w-0">
+            <div className="mb-4 flex items-end justify-between gap-3">
+                <div>
+                    <h3 className="text-base font-semibold text-white sm:text-lg">Moments from past batches</h3>
+                    <p className="mt-0.5 text-xs text-neutral-400 sm:text-sm">Real photos from our trips</p>
+                </div>
+                <button
+                    type="button"
+                    onClick={onShowAll}
+                    className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/15 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:border-white hover:bg-white hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:text-sm"
+                >
+                    <FaImages aria-hidden="true" />
+                    All {images.length} photos
+                </button>
+            </div>
+
+            <div className={`grid gap-2 sm:gap-3 ${grid}`}>
+                {shown.map((url, index) => {
+                    const isLast = index === shown.length - 1 && extra > 0;
+                    return (
+                        <button
+                            key={url}
+                            type="button"
+                            onClick={() => (isLast ? onShowAll() : onOpen(index))}
+                            aria-label={isLast ? `See all ${images.length} photos` : `Open photo ${index + 1} of ${images.length}`}
+                            className={`group relative min-h-0 min-w-0 overflow-hidden rounded-2xl bg-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${tileClass(index)} ${narrowFix(index)}`}
+                        >
+                            <img
+                                src={url}
+                                alt={`Event photo ${index + 1}`}
+                                loading="lazy"
+                                decoding="async"
+                                className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                            />
+                            <span className="pointer-events-none absolute inset-0 bg-black/0 transition-colors duration-300 group-hover:bg-black/15" />
+                            {!isLast && (
+                                <span className="pointer-events-none absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-xs text-white opacity-0 backdrop-blur-sm transition-opacity duration-300 group-hover:opacity-100">
+                                    <FaExpand aria-hidden="true" />
+                                </span>
+                            )}
+                            {isLast && (
+                                <span className="absolute inset-0 flex flex-col items-center justify-center bg-black/55 text-white backdrop-blur-[2px] transition-colors group-hover:bg-black/45">
+                                    <span className="text-2xl font-semibold leading-none">+{extra}</span>
+                                    <span className="mt-1 text-xs font-medium">more photos</span>
+                                </span>
+                            )}
+                        </button>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
+/** "All photos" sheet: every photo in its natural shape, in columns. */
+function AllPhotos({ images, onClose, onOpen }) {
+    useScrollLock();
+    useEffect(() => {
+        const onKey = (event) => { if (event.key === "Escape") onClose(); };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [onClose]);
+
+    return (
+        <div className="fixed inset-0 z-[100] overflow-y-auto bg-neutral-950" role="dialog" aria-modal="true" aria-labelledby="event-gallery-title">
+            <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-white/10 bg-neutral-950/90 px-4 py-3 backdrop-blur sm:px-8">
+                <div>
+                    <h3 id="event-gallery-title" className="text-base font-semibold text-white sm:text-lg">Photo gallery</h3>
+                    <p className="text-xs text-neutral-400 sm:text-sm">{images.length} photos · tap any photo to view it full screen</p>
+                </div>
+                <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close gallery"
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                    <FaTimes aria-hidden="true" />
+                </button>
+            </header>
+            <div className="mx-auto max-w-6xl columns-2 gap-3 px-4 py-6 sm:columns-3 sm:gap-4 sm:px-8">
+                {images.map((url, index) => (
+                    <button
+                        key={url}
+                        type="button"
+                        onClick={() => onOpen(index)}
+                        aria-label={`Open photo ${index + 1}`}
+                        className="group relative mb-3 block w-full overflow-hidden rounded-xl bg-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:mb-4"
+                    >
+                        <img
+                            src={url}
+                            alt={`Event photo ${index + 1}`}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full transition-transform duration-500 group-hover:scale-[1.03]"
+                        />
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+/** Full-screen photo viewer: arrows, keyboard, swipe and a thumbnail strip. */
+function PhotoViewer({ images, index, onChange, onClose }) {
+    useScrollLock();
+    const touchStart = useRef(null);
+    const thumbsRef = useRef(null);
+    const count = images.length;
+    const go = (step) => onChange((index + step + count) % count);
+
+    useEffect(() => {
+        const onKey = (event) => {
+            if (event.key === "Escape") onClose();
+            if (event.key === "ArrowRight") onChange((index + 1) % count);
+            if (event.key === "ArrowLeft") onChange((index - 1 + count) % count);
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [index, count, onChange, onClose]);
+
+    useEffect(() => {
+        thumbsRef.current?.children[index]?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+    }, [index]);
+
+    const arrowClass = "absolute top-1/2 z-10 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition-colors hover:bg-white hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:flex";
+
+    return (
+        <div
+            className="fixed inset-0 z-[110] flex flex-col bg-black/95 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Photo ${index + 1} of ${count}`}
+        >
+            <div className="flex items-center justify-between px-4 py-3 sm:px-6">
+                <span className="rounded-full bg-white/10 px-3 py-1 text-sm font-medium text-white tabular-nums">{index + 1} / {count}</span>
+                <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close photo"
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                    <FaTimes aria-hidden="true" />
+                </button>
+            </div>
+
+            <div
+                className="relative flex min-h-0 flex-1 items-center justify-center px-2 sm:px-20"
+                onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+                onTouchStart={(event) => { touchStart.current = event.touches[0].clientX; }}
+                onTouchEnd={(event) => {
+                    if (touchStart.current === null) return;
+                    const distance = event.changedTouches[0].clientX - touchStart.current;
+                    touchStart.current = null;
+                    if (Math.abs(distance) > 50) go(distance < 0 ? 1 : -1);
+                }}
+            >
+                {count > 1 && (
+                    <button type="button" onClick={() => go(-1)} aria-label="Previous photo" className={`${arrowClass} left-4 sm:left-6`}>
+                        <FaChevronLeft aria-hidden="true" />
+                    </button>
+                )}
+                <img
+                    key={images[index]}
+                    src={images[index]}
+                    alt={`Event photo ${index + 1} of ${count}`}
+                    className="max-h-full max-w-full select-none rounded-lg object-contain"
+                    draggable={false}
+                />
+                {count > 1 && (
+                    <button type="button" onClick={() => go(1)} aria-label="Next photo" className={`${arrowClass} right-4 sm:right-6`}>
+                        <FaChevronRight aria-hidden="true" />
+                    </button>
+                )}
+            </div>
+
+            {count > 1 && (
+                <div ref={thumbsRef} className="flex gap-2 overflow-x-auto px-4 py-4 [scrollbar-width:none] sm:justify-center">
+                    {images.map((url, thumbIndex) => (
+                        <button
+                            key={url}
+                            type="button"
+                            onClick={() => onChange(thumbIndex)}
+                            aria-label={`Show photo ${thumbIndex + 1}`}
+                            aria-current={thumbIndex === index}
+                            className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${thumbIndex === index ? "opacity-100 ring-2 ring-white" : "opacity-45 hover:opacity-80"}`}
+                        >
+                            <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
 const Itinerary = ({ itinerary, gallery_image_urls }) => {
     const days = normalizeItinerary(itinerary);
     const galleryImages = [...new Set(
@@ -36,17 +261,6 @@ const Itinerary = ({ itinerary, gallery_image_urls }) => {
     const [galleryOpen, setGalleryOpen] = useState(false);
     const [selectedImage, setSelectedImage] = useState(null);
 
-    useEffect(() => {
-        if (!galleryOpen && !selectedImage) return undefined;
-        const handleKeyDown = (event) => {
-            if (event.key === "Escape") {
-                if (selectedImage) setSelectedImage(null);
-                else setGalleryOpen(false);
-            }
-        };
-        window.addEventListener("keydown", handleKeyDown);
-        return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [galleryOpen, selectedImage]);
     const hasItineraryAndGallery = days.length > 0 && galleryImages.length > 0;
 
     if (days.length === 0 && galleryImages.length === 0) return null;
@@ -102,33 +316,30 @@ const Itinerary = ({ itinerary, gallery_image_urls }) => {
                     )}
 
                     {galleryImages.length > 0 && (
-                        <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${hasItineraryAndGallery ? "lg:h-[42rem] lg:grid-rows-2" : ""}`}>
-                            {galleryImages.slice(0, 4).map((url, index) => (
-                                <button key={url} type="button" onClick={() => setSelectedImage({ url, index })} aria-label={`View photo ${index + 1} of ${galleryImages.length}`} className="group relative aspect-[4/4.5] min-w-0 overflow-hidden rounded-xl bg-neutral-900 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-white lg:aspect-auto lg:min-h-0">
-                                    <img src={url} alt={`Trip gallery photo ${index + 1}`} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                                    <img src={url} alt={`Tour gallery photo ${index + 1}`} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
-                                    {index === 3 && galleryImages.length > 4 && <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/65 text-center text-white"><span className="text-2xl font-semibold">+{galleryImages.length - 4}</span><span className="text-sm font-medium">See all photos</span></span>}
-                                </button>
-                            ))}
-                            {galleryImages.length > 4 && <button type="button" onClick={() => setGalleryOpen(true)} className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-lg border border-white/15 bg-white/[0.06] px-4 py-3 text-sm font-medium text-white hover:bg-white/10">See all {galleryImages.length} photos</button>}
-                        </div>
+                        <PhotoMosaic
+                            images={galleryImages}
+                            tall={hasItineraryAndGallery}
+                            onOpen={(index) => setSelectedImage({ url: galleryImages[index], index })}
+                            onShowAll={() => setGalleryOpen(true)}
+                        />
                     )}
                 </div>
             </div>
-            {galleryOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="event-gallery-title" onMouseDown={(event) => { if (event.target === event.currentTarget) setGalleryOpen(false); }}>
-                <div className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-neutral-950 shadow-2xl">
-                    <header className="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-4 sm:px-6"><div><h3 id="event-gallery-title" className="text-lg font-semibold text-white sm:text-xl">Photo gallery</h3><p className="mt-1 text-sm text-neutral-400">{galleryImages.length} photos</p></div><button type="button" onClick={() => setGalleryOpen(false)} className="rounded-full border border-white/15 px-4 py-2 text-sm text-white hover:bg-white/10">Close</button></header>
-                    <div className="grid grid-cols-2 gap-3 overflow-y-auto p-4 sm:grid-cols-3 sm:gap-4 sm:p-6 lg:grid-cols-4">{galleryImages.map((url,index)=><button key={url} type="button" onClick={() => setSelectedImage({url,index})} className="group relative aspect-square overflow-hidden rounded-lg bg-neutral-900" aria-label={`Open photo ${index+1}`}><img src={url} alt={`Event gallery photo ${index+1}`} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" /></button>)}</div>
-                </div>
-            </div>}
-            {selectedImage && <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/95 p-4" role="dialog" aria-modal="true" aria-label={`Photo ${selectedImage.index+1} of ${galleryImages.length}`} onMouseDown={(event) => {if(event.target===event.currentTarget)setSelectedImage(null);}}>
-                <button type="button" onClick={() => setSelectedImage(null)} className="absolute right-4 top-4 z-10 rounded-full border border-white/20 bg-black/60 px-4 py-2 text-sm text-white">Close</button>
-                <button type="button" onClick={() => {const index=(selectedImage.index-1+galleryImages.length)%galleryImages.length;setSelectedImage({url:galleryImages[index],index});}} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/60 px-4 py-3 text-white sm:left-6" aria-label="Previous photo">‹</button>
-                <img src={selectedImage.url} alt={`Event gallery photo ${selectedImage.index+1}`} className="max-h-[85vh] max-w-[85vw] object-contain" />
-                <button type="button" onClick={() => {const index=(selectedImage.index+1)%galleryImages.length;setSelectedImage({url:galleryImages[index],index});}} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-black/60 px-4 py-3 text-white sm:right-6" aria-label="Next photo">›</button>
-                <span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-sm text-white">{selectedImage.index+1} / {galleryImages.length}</span>
-            </div>}
+            {galleryOpen && (
+                <AllPhotos
+                    images={galleryImages}
+                    onClose={() => setGalleryOpen(false)}
+                    onOpen={(index) => setSelectedImage({ url: galleryImages[index], index })}
+                />
+            )}
+            {selectedImage && (
+                <PhotoViewer
+                    images={galleryImages}
+                    index={selectedImage.index}
+                    onChange={(index) => setSelectedImage({ url: galleryImages[index], index })}
+                    onClose={() => setSelectedImage(null)}
+                />
+            )}
         </section>
     );
 }

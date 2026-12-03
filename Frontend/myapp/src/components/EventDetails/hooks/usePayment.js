@@ -13,6 +13,7 @@ function usePayment({
     selectedPickup,
     numberOfPeople,
     navigate,
+    contactEmail,
 }) {
 
     const [loading, setLoading] =
@@ -248,7 +249,7 @@ function usePayment({
                         user.displayName || "",
 
                     email:
-                        user.email || "",
+                        contactEmail || user.email || "",
 
                     contact:
                         user.phoneNumber || "",
@@ -299,7 +300,9 @@ function usePayment({
                             ) {
 
                                 alert(
-                                    "Payment successful! Your booking is confirmed."
+                                    contactEmail
+                                        ? `Payment successful! Your booking is confirmed. A confirmation email is on its way to ${contactEmail}.`
+                                        : "Payment successful! Your booking is confirmed."
                                 );
 
                                 /*
