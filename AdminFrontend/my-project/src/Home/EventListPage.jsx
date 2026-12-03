@@ -61,11 +61,11 @@ function stateBucket(state) {
 }
 
 const STATE_STYLES = {
-    live: "bg-[#4B5842]/10 text-[#4B5842] border border-[#4B5842]/25",
-    active: "bg-[#A9782F]/10 text-[#A9782F] border border-[#A9782F]/30",
-    upcoming: "bg-[#1B222C]/[0.06] text-[#1B222C]/70 border border-[#1B222C]/15",
-    done: "bg-[#6E6A5E]/10 text-[#6E6A5E] border border-[#6E6A5E]/20",
-    other: "bg-[#9C4A3C]/[0.08] text-[#9C4A3C] border border-[#9C4A3C]/20",
+    live: "bg-[#15803D]/10 text-[#15803D] border border-[#15803D]/25",
+    active: "bg-[#1E4FB4]/10 text-[#1E4FB4] border border-[#1E4FB4]/30",
+    upcoming: "bg-[#0F3D91]/[0.06] text-[#0F172A]/70 border border-[#0F172A]/15",
+    done: "bg-[#5B6475]/10 text-[#5B6475] border border-[#5B6475]/20",
+    other: "bg-[#C2362F]/[0.08] text-[#C2362F] border border-[#C2362F]/20",
 };
 
 const TYPE_LABELS = {
@@ -198,21 +198,21 @@ export default function EventsListPage() {
     };
 
     return (
-        <div className="min-h-screen bg-[#F5F2E9]">
+        <div className="min-h-screen bg-[#F3F6FB]">
             <Navbar />
 
             <main className="max-w-7xl mx-auto px-6 py-10">
                 {/* Header */}
                 <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
                     <div>
-                        <p className="text-[11px] font-medium tracking-[0.3em] text-[#4B5842] uppercase mb-1">
+                        <p className="text-[11px] font-medium tracking-[0.3em] text-[#1E4FB4] uppercase mb-1">
                             Basecamp
                         </p>
-                        <h1 className="text-3xl font-serif text-[#1B222C]">Events</h1>
+                        <h1 className="text-3xl font-serif text-[#0F172A]">Events</h1>
                     </div>
                     <button
                         onClick={() => navigate("/admin/events/new")}
-                        className="bg-[#1B222C] hover:bg-[#A9782F] text-[#F5F2E9] text-sm font-medium px-5 py-2.5 rounded-sm transition-colors"
+                        className="bg-[#0F3D91] hover:bg-[#1E4FB4] text-white text-sm font-medium px-5 py-2.5 rounded-xl transition-colors"
                     >
                         + New event
                     </button>
@@ -222,7 +222,7 @@ export default function EventsListPage() {
                 <div className="flex flex-wrap items-center gap-3 mb-5">
                     <div className="relative flex-1 min-w-[220px]">
                         <svg
-                            className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6E6A5E]/60"
+                            className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6475]/60"
                             width="16"
                             height="16"
                             viewBox="0 0 24 24"
@@ -237,14 +237,14 @@ export default function EventsListPage() {
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Search by title or location"
-                            className="w-full bg-white border border-[#1B222C]/12 rounded-sm pl-9 pr-3 py-2.5 text-sm text-[#1B222C] placeholder:text-[#6E6A5E]/50 outline-none focus:border-[#A9782F] transition-colors"
+                            className="w-full bg-white border border-[#0F172A]/12 rounded-xl pl-9 pr-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#5B6475]/50 outline-none focus:border-[#1E4FB4] transition-colors"
                         />
                     </div>
 
                     <select
                         value={typeFilter}
                         onChange={(e) => setTypeFilter(e.target.value)}
-                        className="bg-white border border-[#1B222C]/12 rounded-sm px-3 py-2.5 text-sm text-[#1B222C] outline-none focus:border-[#A9782F] transition-colors"
+                        className="bg-white border border-[#0F172A]/12 rounded-xl px-3 py-2.5 text-sm text-[#0F172A] outline-none focus:border-[#1E4FB4] transition-colors"
                     >
                         <option value="all">All types</option>
                         {typeOptions.map((t) => (
@@ -257,7 +257,7 @@ export default function EventsListPage() {
                     <select
                         value={stateFilter}
                         onChange={(e) => setStateFilter(e.target.value)}
-                        className="bg-white border border-[#1B222C]/12 rounded-sm px-3 py-2.5 text-sm text-[#1B222C] outline-none focus:border-[#A9782F] transition-colors"
+                        className="bg-white border border-[#0F172A]/12 rounded-xl px-3 py-2.5 text-sm text-[#0F172A] outline-none focus:border-[#1E4FB4] transition-colors"
                     >
                         <option value="all">All states</option>
                         {stateOptions.map((s) => (
@@ -270,7 +270,7 @@ export default function EventsListPage() {
                     <select
                         value={sortKey}
                         onChange={(e) => setSortKey(e.target.value)}
-                        className="bg-white border border-[#1B222C]/12 rounded-sm px-3 py-2.5 text-sm text-[#1B222C] outline-none focus:border-[#A9782F] transition-colors"
+                        className="bg-white border border-[#0F172A]/12 rounded-xl px-3 py-2.5 text-sm text-[#0F172A] outline-none focus:border-[#1E4FB4] transition-colors"
                     >
                         <option value="created_desc">Newest first</option>
                         <option value="created_asc">Oldest first</option>
@@ -286,7 +286,7 @@ export default function EventsListPage() {
                     {(search || typeFilter !== "all" || stateFilter !== "all" || sortKey !== "created_desc") && (
                         <button
                             onClick={resetFilters}
-                            className="text-sm text-[#9C4A3C] hover:underline"
+                            className="text-sm text-[#C2362F] hover:underline"
                         >
                             Clear
                         </button>
@@ -294,32 +294,32 @@ export default function EventsListPage() {
                 </div>
 
                 {/* Table */}
-                <div className="bg-white rounded-sm border border-[#1B222C]/8 overflow-hidden">
+                <div className="bg-white rounded-xl border border-[#0F172A]/8 overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm">
                             <thead>
-                                <tr className="border-b border-[#1B222C]/8 text-left">
-                                    <th className="px-5 py-3 font-medium text-[#6E6A5E] w-[34%]">Event</th>
-                                    <th className="px-5 py-3 font-medium text-[#6E6A5E]">Type</th>
-                                    <th className="px-5 py-3 font-medium text-[#6E6A5E]">Difficulty</th>
-                                    <th className="px-5 py-3 font-medium text-[#6E6A5E]">Duration</th>
-                                    <th className="px-5 py-3 font-medium text-[#6E6A5E]">Capacity</th>
-                                    <th className="px-5 py-3 font-medium text-[#6E6A5E]">State</th>
+                                <tr className="border-b border-[#0F172A]/8 text-left">
+                                    <th className="px-5 py-3 font-medium text-[#5B6475] w-[34%]">Event</th>
+                                    <th className="px-5 py-3 font-medium text-[#5B6475]">Type</th>
+                                    <th className="px-5 py-3 font-medium text-[#5B6475]">Difficulty</th>
+                                    <th className="px-5 py-3 font-medium text-[#5B6475]">Duration</th>
+                                    <th className="px-5 py-3 font-medium text-[#5B6475]">Capacity</th>
+                                    <th className="px-5 py-3 font-medium text-[#5B6475]">State</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {loading &&
                                     Array.from({ length: 6 }).map((_, i) => (
-                                        <tr key={i} className="border-b border-[#1B222C]/6 last:border-0">
+                                        <tr key={i} className="border-b border-[#0F172A]/6 last:border-0">
                                             <td className="px-5 py-4" colSpan={6}>
-                                                <div className="h-10 bg-[#1B222C]/5 rounded-sm animate-pulse" />
+                                                <div className="h-10 bg-[#0F3D91]/5 rounded-xl animate-pulse" />
                                             </td>
                                         </tr>
                                     ))}
 
                                 {!loading && error && (
                                     <tr>
-                                        <td colSpan={6} className="px-5 py-10 text-center text-[#9C4A3C]">
+                                        <td colSpan={6} className="px-5 py-10 text-center text-[#C2362F]">
                                             {error}
                                         </td>
                                     </tr>
@@ -327,7 +327,7 @@ export default function EventsListPage() {
 
                                 {!loading && !error && pageItems.length === 0 && (
                                     <tr>
-                                        <td colSpan={6} className="px-5 py-10 text-center text-[#6E6A5E]">
+                                        <td colSpan={6} className="px-5 py-10 text-center text-[#5B6475]">
                                             No events match these filters.
                                         </td>
                                     </tr>
@@ -344,38 +344,38 @@ export default function EventsListPage() {
                                                 animate={{ opacity: 1 }}
                                                 transition={{ duration: 0.25, ease: EASE, delay: i * 0.02 }}
                                                 onClick={() => navigate(`/admin/events/${event.event_id}`)}
-                                                className="border-b border-[#1B222C]/6 last:border-0 cursor-pointer hover:bg-[#A9782F]/[0.04] transition-colors"
+                                                className="border-b border-[#0F172A]/6 last:border-0 cursor-pointer hover:bg-[#1E4FB4]/[0.04] transition-colors"
                                             >
                                                 <td className="px-5 py-3.5">
                                                     <div className="flex items-center gap-3">
                                                         <img
                                                             src={event.cover_image_url}
                                                             alt=""
-                                                            className="h-11 w-11 rounded-sm object-cover shrink-0 bg-[#1B222C]/5"
+                                                            className="h-11 w-11 rounded-xl object-cover shrink-0 bg-[#0F3D91]/5"
                                                         />
                                                         <div className="min-w-0">
-                                                            <p className="text-[#1B222C] font-medium truncate">
+                                                            <p className="text-[#0F172A] font-medium truncate">
                                                                 {event.title}
                                                             </p>
-                                                            <p className="text-[#6E6A5E] text-xs truncate">
+                                                            <p className="text-[#5B6475] text-xs truncate">
                                                                 {event.location}
                                                             </p>
                                                         </div>
                                                     </div>
                                                 </td>
                                                 <td className="px-5 py-3.5">
-                                                    <span className="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-[#1B222C]/[0.06] text-[#1B222C]/75">
+                                                    <span className="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-[#0F3D91]/[0.06] text-[#0F172A]/75">
                                                         {TYPE_LABELS[normalizeType(event.event_type)] ||
                                                             event.event_type}
                                                     </span>
                                                 </td>
-                                                <td className="px-5 py-3.5 text-[#1B222C]/80">
+                                                <td className="px-5 py-3.5 text-[#0F172A]/80">
                                                     {difficultyOf(event) || "—"}
                                                 </td>
-                                                <td className="px-5 py-3.5 text-[#1B222C]/80">
+                                                <td className="px-5 py-3.5 text-[#0F172A]/80">
                                                     {event.duration_days}D / {event.duration_nights}N
                                                 </td>
-                                                <td className="px-5 py-3.5 text-[#1B222C]/80">
+                                                <td className="px-5 py-3.5 text-[#0F172A]/80">
                                                     {event.max_participants_allowed ?? "—"}
                                                 </td>
                                                 <td className="px-5 py-3.5">
@@ -396,7 +396,7 @@ export default function EventsListPage() {
                 {/* Pagination */}
                 {!loading && !error && sorted.length > 0 && (
                     <div className="flex flex-wrap items-center justify-between gap-4 mt-5">
-                        <p className="text-sm text-[#6E6A5E]">
+                        <p className="text-sm text-[#5B6475]">
                             Showing {(clampedPage - 1) * pageSize + 1}–
                             {Math.min(clampedPage * pageSize, sorted.length)} of {sorted.length}
                         </p>
@@ -405,7 +405,7 @@ export default function EventsListPage() {
                             <select
                                 value={pageSize}
                                 onChange={(e) => setPageSize(Number(e.target.value))}
-                                className="bg-white border border-[#1B222C]/12 rounded-sm px-2.5 py-1.5 text-sm text-[#1B222C] outline-none focus:border-[#A9782F]"
+                                className="bg-white border border-[#0F172A]/12 rounded-xl px-2.5 py-1.5 text-sm text-[#0F172A] outline-none focus:border-[#1E4FB4]"
                             >
                                 {PAGE_SIZE_OPTIONS.map((n) => (
                                     <option key={n} value={n}>
@@ -418,20 +418,20 @@ export default function EventsListPage() {
                                 <button
                                     disabled={clampedPage === 1}
                                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                                    className="h-8 w-8 flex items-center justify-center rounded-sm border border-[#1B222C]/12 text-[#1B222C] disabled:opacity-30 disabled:cursor-not-allowed hover:border-[#A9782F] transition-colors"
+                                    className="h-8 w-8 flex items-center justify-center rounded-xl border border-[#0F172A]/12 text-[#0F172A] disabled:opacity-30 disabled:cursor-not-allowed hover:border-[#1E4FB4] transition-colors"
                                     aria-label="Previous page"
                                 >
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                         <path d="m15 18-6-6 6-6" />
                                     </svg>
                                 </button>
-                                <span className="px-3 text-sm text-[#1B222C]">
+                                <span className="px-3 text-sm text-[#0F172A]">
                                     {clampedPage} / {totalPages}
                                 </span>
                                 <button
                                     disabled={clampedPage === totalPages}
                                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                                    className="h-8 w-8 flex items-center justify-center rounded-sm border border-[#1B222C]/12 text-[#1B222C] disabled:opacity-30 disabled:cursor-not-allowed hover:border-[#A9782F] transition-colors"
+                                    className="h-8 w-8 flex items-center justify-center rounded-xl border border-[#0F172A]/12 text-[#0F172A] disabled:opacity-30 disabled:cursor-not-allowed hover:border-[#1E4FB4] transition-colors"
                                     aria-label="Next page"
                                 >
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

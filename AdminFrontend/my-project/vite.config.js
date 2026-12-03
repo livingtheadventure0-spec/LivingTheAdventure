@@ -4,4 +4,15 @@ import react from '@vitejs/plugin-react'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  server: {
+    // Local only: pass /backend/* to the live backend from the dev server.
+    proxy: {
+      // Set ADMIN_API_TARGET=http://127.0.0.1:8000 to use a backend running on this computer.
+      '/backend': {
+        target: process.env.ADMIN_API_TARGET || 'https://living-the-adventure.vercel.app',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/backend/, ''),
+      },
+    },
+  },
 })

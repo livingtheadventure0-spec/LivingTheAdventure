@@ -20,7 +20,7 @@ const words = [
     {
         text: "Adventure",
         className:
-            "text-yellow-400 font-serif tracking-[0.04em] drop-shadow-[0_0_45px_rgba(250,204,21,0.5)]",
+            "text-white font-serif tracking-[0.04em] drop-shadow-[0_0_45px_rgba(255,255,255,0.35)]",
         hold: 2400,
         letters: true, // this word gets the letter-by-letter reveal
     },
@@ -70,7 +70,7 @@ export default function HomeAnimation() {
     const current = words[index];
 
     return (
-        <div className="relative flex h-screen items-center justify-center overflow-hidden bg-black">
+        <div className="relative flex h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-[#1E4FB4] via-[#0F3D91] to-[#0B2A66]">
             {/* Film grain — subtle, static texture that reads as "premium" instead of flat black */}
             <div
                 className="pointer-events-none absolute inset-0 z-20 opacity-[0.05] mix-blend-overlay"
@@ -81,7 +81,7 @@ export default function HomeAnimation() {
             />
 
             {/* Vignette for depth */}
-            <div className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(ellipse_at_center,transparent_35%,rgba(0,0,0,0.75)_100%)]" />
+            <div className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(ellipse_at_center,transparent_35%,rgba(11,42,102,0.8)_100%)]" />
 
             {/* Ambient glow — two orbs drifting independently instead of one pulsing blob */}
             <motion.div
@@ -96,7 +96,7 @@ export default function HomeAnimation() {
                         }
                 }
                 transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute h-[700px] w-[700px] rounded-full bg-yellow-500/10 blur-[180px]"
+                className="absolute h-[700px] w-[700px] rounded-full bg-[#2C5AA8]/40 blur-[180px]"
             />
             <motion.div
                 animate={
@@ -109,7 +109,7 @@ export default function HomeAnimation() {
                         }
                 }
                 transition={{ duration: 18, repeat: Infinity, ease: "easeInOut", delay: 2 }}
-                className="absolute h-[500px] w-[500px] rounded-full bg-amber-300/10 blur-[160px]"
+                className="absolute h-[500px] w-[500px] rounded-full bg-white/10 blur-[160px]"
             />
 
             {/* Text */}
@@ -173,7 +173,7 @@ export default function HomeAnimation() {
                         className="h-[3px] w-10 overflow-hidden rounded-full bg-white/15"
                     >
                         <motion.div
-                            className="h-full bg-yellow-400"
+                            className="h-full bg-white"
                             initial={{ width: "0%" }}
                             animate={{
                                 width: i <= index ? "100%" : "0%",

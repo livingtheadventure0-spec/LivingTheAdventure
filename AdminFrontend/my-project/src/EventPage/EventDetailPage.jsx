@@ -27,17 +27,17 @@ function stateBucket(state) {
 }
 
 const STATE_STYLES = {
-    live: "bg-[#4B5842]/10 text-[#4B5842] border border-[#4B5842]/25",
-    active: "bg-[#A9782F]/10 text-[#A9782F] border border-[#A9782F]/30",
-    upcoming: "bg-[#1B222C]/[0.06] text-[#1B222C]/70 border border-[#1B222C]/15",
-    done: "bg-[#6E6A5E]/10 text-[#6E6A5E] border border-[#6E6A5E]/20",
-    other: "bg-[#9C4A3C]/[0.08] text-[#9C4A3C] border border-[#9C4A3C]/20",
+    live: "bg-[#15803D]/10 text-[#15803D] border border-[#15803D]/25",
+    active: "bg-[#1E4FB4]/10 text-[#1E4FB4] border border-[#1E4FB4]/30",
+    upcoming: "bg-[#0F3D91]/[0.06] text-[#0F172A]/70 border border-[#0F172A]/15",
+    done: "bg-[#5B6475]/10 text-[#5B6475] border border-[#5B6475]/20",
+    other: "bg-[#C2362F]/[0.08] text-[#C2362F] border border-[#C2362F]/20",
 };
 
 const STATUS_STYLES = {
-    published: "bg-[#4B5842]/10 text-[#4B5842] border border-[#4B5842]/25",
-    draft: "bg-[#1B222C]/[0.06] text-[#1B222C]/70 border border-[#1B222C]/15",
-    archived: "bg-[#6E6A5E]/10 text-[#6E6A5E] border border-[#6E6A5E]/20",
+    published: "bg-[#15803D]/10 text-[#15803D] border border-[#15803D]/25",
+    draft: "bg-[#0F3D91]/[0.06] text-[#0F172A]/70 border border-[#0F172A]/15",
+    archived: "bg-[#5B6475]/10 text-[#5B6475] border border-[#5B6475]/20",
 };
 
 function fmtDate(iso) {
@@ -54,11 +54,11 @@ function fmtDate(iso) {
 
 function Section({ title, description, children }) {
     return (
-        <div className="bg-white rounded-sm border border-[#1B222C]/8 p-6 md:p-7 mb-5">
+        <div className="bg-white rounded-xl border border-[#0F172A]/8 p-6 md:p-7 mb-5">
             <div className="mb-5">
-                <h3 className="text-lg font-serif text-[#1B222C]">{title}</h3>
+                <h3 className="text-lg font-serif text-[#0F172A]">{title}</h3>
                 {description && (
-                    <p className="text-sm text-[#6E6A5E] mt-0.5">{description}</p>
+                    <p className="text-sm text-[#5B6475] mt-0.5">{description}</p>
                 )}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-4">{children}</div>
@@ -70,11 +70,11 @@ function Field({ label, full, children }) {
     return (
         <div className={full ? "md:col-span-2" : ""}>
             {label && (
-                <p className="text-xs font-medium tracking-wide text-[#6E6A5E] uppercase mb-1">
+                <p className="text-xs font-medium tracking-wide text-[#5B6475] uppercase mb-1">
                     {label}
                 </p>
             )}
-            <div className="text-sm text-[#1B222C]">{children}</div>
+            <div className="text-sm text-[#0F172A]">{children}</div>
         </div>
     );
 }
@@ -85,24 +85,64 @@ function Value({ children }) {
         children === undefined ||
         children === "" ||
         (Array.isArray(children) && children.length === 0);
-    if (isEmpty) return <span className="text-[#6E6A5E]/50">—</span>;
+    if (isEmpty) return <span className="text-[#5B6475]/50">—</span>;
     return children;
 }
 
 function Prose({ children }) {
     const isEmpty = !children;
-    if (isEmpty) return <span className="text-[#6E6A5E]/50">—</span>;
-    return <p className="whitespace-pre-wrap leading-relaxed text-[#1B222C]/85">{children}</p>;
+    if (isEmpty) return <span className="text-[#5B6475]/50">—</span>;
+    return <p className="whitespace-pre-wrap leading-relaxed text-[#0F172A]/85">{children}</p>;
+}
+
+/** The itinerary is saved as a list of days (JSON text). Show it as day cards, like the website. */
+function parseItinerary(value) {
+    let days = value;
+    if (typeof value === "string") {
+        try {
+            days = JSON.parse(value);
+        } catch {
+            return null; // Older events: plain text.
+        }
+    }
+    if (!Array.isArray(days)) return null;
+    return days
+        .map((day) => (typeof day === "string" ? { title: day, description: "" } : day || {}))
+        .filter((day) => String(day.title || "").trim() || String(day.description || "").trim());
+}
+
+function ItineraryView({ value }) {
+    const days = parseItinerary(value);
+    if (!days) return <Prose>{value}</Prose>;
+    if (days.length === 0) return <span className="text-[#5B6475]/50">—</span>;
+    return (
+        <ol className="space-y-3">
+            {days.map((day, i) => (
+                <li key={i} className="flex gap-3 rounded-xl border border-[#E3E8F0] bg-[#F8FAFD] p-4">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EAF0FB] text-xs font-semibold text-[#0F3D91]">
+                        {i + 1}
+                    </span>
+                    <div className="min-w-0">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-[#1E4FB4]">Day {i + 1}</p>
+                        {day.title && <p className="mt-0.5 font-semibold text-[#0F172A]">{day.title}</p>}
+                        {day.description && (
+                            <p className="mt-1.5 whitespace-pre-wrap leading-relaxed text-[#0F172A]/80">{day.description}</p>
+                        )}
+                    </div>
+                </li>
+            ))}
+        </ol>
+    );
 }
 
 function TagList({ items }) {
-    if (!items || items.length === 0) return <span className="text-[#6E6A5E]/50">—</span>;
+    if (!items || items.length === 0) return <span className="text-[#5B6475]/50">—</span>;
     return (
         <div className="flex flex-wrap gap-2">
             {items.map((v, i) => (
                 <span
                     key={v + i}
-                    className="inline-flex items-center gap-1.5 bg-[#1B222C]/[0.05] text-[#1B222C] text-xs px-3 py-1.5 rounded-full"
+                    className="inline-flex items-center gap-1.5 bg-[#0F3D91]/[0.05] text-[#0F172A] text-xs px-3 py-1.5 rounded-full"
                 >
                     {v}
                 </span>
@@ -114,10 +154,10 @@ function TagList({ items }) {
 function MediaTile({ label, url, kind = "image" }) {
     return (
         <div>
-            <p className="text-xs font-medium tracking-wide text-[#6E6A5E] uppercase mb-2">
+            <p className="text-xs font-medium tracking-wide text-[#5B6475] uppercase mb-2">
                 {label}
             </p>
-            <div className="h-40 rounded-sm border border-[#1B222C]/10 bg-[#1B222C]/[0.03] overflow-hidden flex items-center justify-center">
+            <div className="h-40 rounded-xl border border-[#0F172A]/10 bg-[#0F3D91]/[0.03] overflow-hidden flex items-center justify-center">
                 {url ? (
                     kind === "video" ? (
                         <video src={url} className="h-full w-full object-cover" muted controls />
@@ -127,7 +167,7 @@ function MediaTile({ label, url, kind = "image" }) {
                         </a>
                     )
                 ) : (
-                    <span className="text-xs text-[#6E6A5E]/50">Not uploaded</span>
+                    <span className="text-xs text-[#5B6475]/50">Not uploaded</span>
                 )}
             </div>
         </div>
@@ -188,13 +228,13 @@ export default function EventDetailPage() {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-[#F5F2E9]">
+            <div className="min-h-screen bg-[#F3F6FB]">
                 <Navbar />
                 <main className="max-w-5xl mx-auto px-6 py-10">
-                    <div className="h-8 w-40 bg-[#1B222C]/5 rounded-sm animate-pulse mb-6" />
-                    <div className="h-56 bg-[#1B222C]/5 rounded-sm animate-pulse mb-5" />
-                    <div className="h-40 bg-[#1B222C]/5 rounded-sm animate-pulse mb-5" />
-                    <div className="h-40 bg-[#1B222C]/5 rounded-sm animate-pulse" />
+                    <div className="h-8 w-40 bg-[#0F3D91]/5 rounded-xl animate-pulse mb-6" />
+                    <div className="h-56 bg-[#0F3D91]/5 rounded-xl animate-pulse mb-5" />
+                    <div className="h-40 bg-[#0F3D91]/5 rounded-xl animate-pulse mb-5" />
+                    <div className="h-40 bg-[#0F3D91]/5 rounded-xl animate-pulse" />
                 </main>
             </div>
         );
@@ -202,13 +242,13 @@ export default function EventDetailPage() {
 
     if (error || !event) {
         return (
-            <div className="min-h-screen bg-[#F5F2E9]">
+            <div className="min-h-screen bg-[#F3F6FB]">
                 <Navbar />
                 <main className="max-w-5xl mx-auto px-6 py-10">
-                    <div className="pl-4 py-3 border-l-2 border-[#9C4A3C] bg-[#9C4A3C]/[0.06] mb-6">
-                        <p className="text-sm text-[#9C4A3C]">{error || "Event not found."}</p>
+                    <div className="pl-4 py-3 border-l-2 border-[#C2362F] bg-[#C2362F]/[0.06] mb-6">
+                        <p className="text-sm text-[#C2362F]">{error || "Event not found."}</p>
                     </div>
-                    <Link to="/admin/home" className="text-sm text-[#1B222C] hover:text-[#A9782F]">
+                    <Link to="/admin/home" className="text-sm text-[#0F172A] hover:text-[#1E4FB4]">
                         ← Back to events
                     </Link>
                 </main>
@@ -222,7 +262,7 @@ export default function EventDetailPage() {
         event.peak_difficulty_level;
 
     return (
-        <div className="min-h-screen bg-[#F5F2E9]">
+        <div className="min-h-screen bg-[#F3F6FB]">
             <Navbar />
 
             <main className="max-w-5xl mx-auto px-6 py-10">
@@ -230,7 +270,7 @@ export default function EventDetailPage() {
                 <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
                     <Link
                         to="/admin/events"
-                        className="text-sm text-[#6E6A5E] hover:text-[#A9782F] flex items-center gap-1.5"
+                        className="text-sm text-[#5B6475] hover:text-[#1E4FB4] flex items-center gap-1.5"
                     >
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <path d="m15 18-6-6 6-6" />
@@ -241,14 +281,14 @@ export default function EventDetailPage() {
                         <button
                             type="button"
                             onClick={() => downloadEventPdf(event)}
-                            className="inline-flex items-center gap-2 border border-[#1B222C]/25 bg-white px-4 py-2.5 text-sm font-medium text-[#1B222C] transition-colors hover:bg-[#1B222C]/[0.04] rounded-sm"
+                            className="inline-flex items-center gap-2 border border-[#0F172A]/25 bg-white px-4 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#0F3D91]/[0.04] rounded-xl"
                         >
                             Download PDF
                         </button>
                         <button
                             type="button"
                             onClick={() => navigate(`/admin/events/${event.event_id}/edit`)}
-                            className="bg-[#1B222C] hover:bg-[#A9782F] text-[#F5F2E9] text-sm font-medium px-5 py-2.5 rounded-sm transition-colors"
+                            className="bg-[#0F3D91] hover:bg-[#1E4FB4] text-white text-sm font-medium px-5 py-2.5 rounded-xl transition-colors"
                         >
                             Edit event
                         </button>
@@ -256,7 +296,7 @@ export default function EventDetailPage() {
                             type="button"
                             onClick={handleDeleteEvent}
                             disabled={deletingEvent}
-                            className="border border-[#9C4A3C]/35 bg-white px-4 py-2.5 text-sm font-medium text-[#9C4A3C] rounded-sm transition-colors hover:bg-[#9C4A3C]/[0.06] disabled:opacity-50"
+                            className="border border-[#C2362F]/35 bg-white px-4 py-2.5 text-sm font-medium text-[#C2362F] rounded-xl transition-colors hover:bg-[#C2362F]/[0.06] disabled:opacity-50"
                         >
                             {deletingEvent ? "Deleting…" : "Delete event"}
                         </button>
@@ -268,9 +308,9 @@ export default function EventDetailPage() {
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.35, ease: EASE }}
-                    className="bg-white rounded-sm border border-[#1B222C]/8 overflow-hidden mb-5"
+                    className="bg-white rounded-xl border border-[#0F172A]/8 overflow-hidden mb-5"
                 >
-                    <div className="h-64 md:h-80 bg-[#1B222C]/[0.04] overflow-hidden">
+                    <div className="h-64 md:h-80 bg-[#0F3D91]/[0.04] overflow-hidden">
                         {event.cover_image_url ? (
                             <img
                                 src={event.cover_image_url}
@@ -278,7 +318,7 @@ export default function EventDetailPage() {
                                 className="h-full w-full object-cover"
                             />
                         ) : (
-                            <div className="h-full w-full flex items-center justify-center text-[#6E6A5E]/50 text-sm">
+                            <div className="h-full w-full flex items-center justify-center text-[#5B6475]/50 text-sm">
                                 No cover image
                             </div>
                         )}
@@ -286,11 +326,11 @@ export default function EventDetailPage() {
 
                     <div className="p-6 md:p-7">
                         <div className="flex flex-wrap items-center gap-2 mb-3">
-                            <span className="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-[#1B222C]/[0.06] text-[#1B222C]/75">
+                            <span className="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-[#0F3D91]/[0.06] text-[#0F172A]/75">
                                 {TYPE_LABELS[event.event_type] || event.event_type}
                             </span>
                             {event.label && (
-                                <span className="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-[#A9782F]/10 text-[#A9782F] border border-[#A9782F]/25">
+                                <span className="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-[#1E4FB4]/10 text-[#1E4FB4] border border-[#1E4FB4]/25">
                                     {event.label}
                                 </span>
                             )}
@@ -308,8 +348,8 @@ export default function EventDetailPage() {
                             </span>
                         </div>
 
-                        <h1 className="text-3xl font-serif text-[#1B222C] mb-2">{event.title}</h1>
-                        <p className="text-sm text-[#6E6A5E] flex items-center gap-1.5">
+                        <h1 className="text-3xl font-serif text-[#0F172A] mb-2">{event.title}</h1>
+                        <p className="text-sm text-[#5B6475] flex items-center gap-1.5">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                                 <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
                                 <circle cx="12" cy="10" r="3" />
@@ -318,33 +358,33 @@ export default function EventDetailPage() {
                         </p>
 
                         {event.short_description && (
-                            <p className="mt-4 text-[#1B222C]/80 leading-relaxed">
+                            <p className="mt-4 text-[#0F172A]/80 leading-relaxed">
                                 {event.short_description}
                             </p>
                         )}
 
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-[#1B222C]/8">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-[#0F172A]/8">
                             <div>
-                                <p className="text-xs text-[#6E6A5E] uppercase tracking-wide mb-1">Duration</p>
-                                <p className="text-sm font-medium text-[#1B222C]">
+                                <p className="text-xs text-[#5B6475] uppercase tracking-wide mb-1">Duration</p>
+                                <p className="text-sm font-medium text-[#0F172A]">
                                     {event.duration_days}D / {event.duration_nights}N
                                 </p>
                             </div>
                             <div>
-                                <p className="text-xs text-[#6E6A5E] uppercase tracking-wide mb-1">Difficulty</p>
-                                <p className="text-sm font-medium text-[#1B222C]">
+                                <p className="text-xs text-[#5B6475] uppercase tracking-wide mb-1">Difficulty</p>
+                                <p className="text-sm font-medium text-[#0F172A]">
                                     <Value>{difficulty}</Value>
                                 </p>
                             </div>
                             <div>
-                                <p className="text-xs text-[#6E6A5E] uppercase tracking-wide mb-1">Min. age</p>
-                                <p className="text-sm font-medium text-[#1B222C]">
+                                <p className="text-xs text-[#5B6475] uppercase tracking-wide mb-1">Min. age</p>
+                                <p className="text-sm font-medium text-[#0F172A]">
                                     <Value>{event.age_requirement}</Value>
                                 </p>
                             </div>
                             <div>
-                                <p className="text-xs text-[#6E6A5E] uppercase tracking-wide mb-1">Max participants</p>
-                                <p className="text-sm font-medium text-[#1B222C]">
+                                <p className="text-xs text-[#5B6475] uppercase tracking-wide mb-1">Max participants</p>
+                                <p className="text-sm font-medium text-[#0F172A]">
                                     <Value>{event.max_participants_allowed}</Value>
                                 </p>
                             </div>
@@ -387,7 +427,7 @@ export default function EventDetailPage() {
                 {/* Content */}
                 <Section title="Content">
                     <Field label="Itinerary" full>
-                        <Prose>{event.itinerary}</Prose>
+                        <ItineraryView value={event.itinerary} />
                     </Field>
                     <Field label="Highlights" full>
                         <TagList items={event.highlights} />
@@ -414,7 +454,7 @@ export default function EventDetailPage() {
                                         href={url}
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="h-24 w-24 rounded-sm overflow-hidden border border-[#1B222C]/10 block"
+                                        className="h-24 w-24 rounded-xl overflow-hidden border border-[#0F172A]/10 block"
                                     >
                                         <img src={url} alt="" className="h-full w-full object-cover" />
                                     </a>
@@ -469,7 +509,7 @@ export default function EventDetailPage() {
                 {/* Meta */}
                 <Section title="Record info">
                     <Field label="Event ID">
-                        <code className="text-xs bg-[#1B222C]/[0.05] px-2 py-1 rounded-sm text-[#1B222C]/70">
+                        <code className="text-xs bg-[#0F3D91]/[0.05] px-2 py-1 rounded-xl text-[#0F172A]/70">
                             {event.event_id}
                         </code>
                     </Field>

@@ -6,8 +6,6 @@ import ImageUploadField from "./Imageuploadfield";
 import GalleryUploadField from "./Galleryuploadfield";
 import TagListInput from "./Taglistinput";
 
-const EVENT_TYPE_OPTIONS = ["trek", "adventure", "trip", "peak", "special_event"];
-
 // Groups used by the website's "Water sports / Land activities / Air sports" filter.
 const ACTIVITY_TYPE_OPTIONS = [
     { value: "water", label: "Water sports", hint: "Rafting, kayaking, waterfall…" },
@@ -98,36 +96,110 @@ const NULLABLE_IF_BLANK_FIELDS = [
     "promo_video_url",
 ];
 
-function Section({ title, description, children }) {
+// ---- Plain-language guide: what each choice does on the website ----------
+
+// Event type decides which website page lists the event (stored values unchanged).
+const EVENT_TYPE_CHOICES = [
+    { value: "trek", label: "Trek", where: "Treks page", defaultLabel: "Trek" },
+    { value: "trip", label: "Tour", where: "Tours page", defaultLabel: "Tour" },
+    { value: "adventure", label: "Adventure activity", where: "Adventure page", defaultLabel: "Adventure Activity" },
+    { value: "peak", label: "Peak expedition", where: "Peak Expedition page", defaultLabel: "Peak Expedition" },
+    { value: "special_event", label: "Special event", where: "Special events page", defaultLabel: "Special Event" },
+];
+
+// Which difficulty field the website shows for each event type.
+const DIFFICULTY_FIELD_BY_TYPE = {
+    trek: "trek_difficulty_level",
+    adventure: "adventure_difficulty_level",
+    peak: "peak_difficulty_level",
+};
+
+const STATUS_CHOICES = [
+    { value: "draft", label: "Draft", hint: "Hidden. Only admins can see it." },
+    { value: "published", label: "Published", hint: "Live on the website." },
+    { value: "archived", label: "Archived", hint: "Hidden. Kept for records." },
+];
+
+function Section({ step, title, description, children, optional }) {
     return (
-        <div className="bg-white rounded-sm border border-[#1B222C]/8 p-6 md:p-7 mb-5">
-            <div className="mb-5">
-                <h3 className="text-lg font-serif text-[#1B222C]">{title}</h3>
-                {description && (
-                    <p className="text-sm text-[#6E6A5E] mt-0.5">{description}</p>
+        <section className="mb-5 rounded-3xl border border-[#E3E8F0] bg-white p-6 shadow-sm md:p-7">
+            <div className="mb-5 flex items-start gap-3">
+                {step && (
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EAF0FB] text-sm font-semibold text-[#0F3D91]">
+                        {step}
+                    </span>
                 )}
+                <div>
+                    <h3 className="flex flex-wrap items-center gap-2 text-lg font-serif text-[#0F172A]">
+                        {title}
+                        {optional && (
+                            <span className="rounded-full bg-[#F3F6FB] px-2 py-0.5 text-[11px] font-medium text-[#5B6475]">Optional</span>
+                        )}
+                    </h3>
+                    {description && <p className="mt-0.5 text-sm text-[#5B6475]">{description}</p>}
+                </div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">{children}</div>
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">{children}</div>
+        </section>
+    );
+}
+
+function Field({ label, hint, required, full, children }) {
+    return (
+        <div className={full ? "md:col-span-2" : ""}>
+            {label && (
+                <label className="mb-2 block text-sm font-medium text-[#0F172A]">
+                    {label}
+                    {required && <span className="ml-0.5 text-[#C2362F]">*</span>}
+                </label>
+            )}
+            {children}
+            {hint && <p className="mt-1.5 text-xs leading-5 text-[#5B6475]">{hint}</p>}
         </div>
     );
 }
 
-function Field({ label, full, children }) {
+// Quick-pick buttons under a text box: one tap fills the box, typing still works.
+function QuickPicks({ options, value, onPick }) {
+    // Keep a saved value visible even when it isn't one of the usual options.
+    const current = (value || "").trim();
+    const all = current && !options.some((option) => option.toLowerCase() === current.toLowerCase())
+        ? [...options, current]
+        : options;
     return (
-        <div className={full ? "md:col-span-2" : ""}>
-            {label && (
-                <label className="block text-xs font-medium tracking-wide text-[#6E6A5E] uppercase mb-2">
-                    {label}
-                </label>
-            )}
-            {children}
+        <div className="mt-2 flex flex-wrap gap-1.5">
+            {all.map((option) => {
+                const active = (value || "").trim().toLowerCase() === option.toLowerCase();
+                return (
+                    <button
+                        key={option}
+                        type="button"
+                        onClick={() => onPick(option)}
+                        className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${active
+                            ? "border-[#0F3D91] bg-[#0F3D91] text-white"
+                            : "border-[#E3E8F0] bg-white text-[#334155] hover:border-[#1E4FB4] hover:text-[#0F3D91]"}`}
+                    >
+                        {option}
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
+// Upload box with a line saying where the picture is used on the website.
+function MediaField({ hint, ...props }) {
+    return (
+        <div className="min-w-0">
+            <ImageUploadField {...props} />
+            {hint && <p className="mt-1.5 text-xs leading-5 text-[#5B6475]">{hint}</p>}
         </div>
     );
 }
 
 const inputClass =
-    "w-full bg-white border border-[#1B222C]/12 rounded-sm px-3 py-2.5 text-sm text-[#1B222C] placeholder:text-[#6E6A5E]/50 outline-none focus:border-[#A9782F] transition-colors";
-const textareaClass = inputClass + " resize-y min-h-[90px]";
+    "w-full rounded-xl border border-[#E3E8F0] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#5B6475]/60 outline-none transition focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10";
+const textareaClass = inputClass + " resize-y min-h-[96px]";
 
 export default function CreateEventPage() {
     const { eventId } = useParams();
@@ -209,6 +281,11 @@ export default function CreateEventPage() {
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError("");
+        if (!form.event_type) {
+            setError("Choose an event type in step 1, so the website knows which page to list it on.");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+        }
         setSubmitting(true);
 
         const payload = {
@@ -250,30 +327,86 @@ export default function CreateEventPage() {
         }
     };
 
+    const typeChoice = EVENT_TYPE_CHOICES.find((choice) => choice.value === form.event_type);
+    const difficultyField = DIFFICULTY_FIELD_BY_TYPE[form.event_type];
+    const homeRowSuggestions = LABEL_SUGGESTIONS.includes(typeChoice?.defaultLabel) || !typeChoice
+        ? LABEL_SUGGESTIONS
+        : [typeChoice.defaultLabel, ...LABEL_SUGGESTIONS];
+
+    // Choosing a type also fills the home page row name if it is still empty.
+    const chooseType = (value) => setForm((current) => {
+        const choice = EVENT_TYPE_CHOICES.find((item) => item.value === value);
+        return {
+            ...current,
+            event_type: value,
+            label: current.label?.trim() ? current.label : (choice?.defaultLabel || current.label),
+        };
+    });
+    const pick = (key) => (value) => setForm((current) => ({ ...current, [key]: value }));
+
+    const updateDay = (index, key, value) => setForm((current) => ({
+        ...current,
+        itinerary: current.itinerary.map((item, i) => (i === index ? { ...item, [key]: value } : item)),
+    }));
+
     return (
-        <div className="min-h-screen bg-[#F5F2E9]">
+        <div className="min-h-screen bg-[#F3F6FB]">
             <Navbar />
 
-            <main className="max-w-4xl mx-auto px-6 py-10">
-                <div className="mb-8">
-                    <p className="text-[11px] font-medium tracking-[0.3em] text-[#4B5842] uppercase mb-1">
+            <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:py-10">
+                <div className="mb-6">
+                    <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.3em] text-[#1E4FB4]">
                         Basecamp
                     </p>
-                    <h1 className="text-3xl font-serif text-[#1B222C]">{isEditing ? "Edit event" : "New event"}</h1>
+                    <h1 className="text-3xl font-serif text-[#0F172A]">{isEditing ? "Edit event" : "New event"}</h1>
+                    <p className="mt-2 max-w-2xl text-sm leading-6 text-[#5B6475]">
+                        Fill the steps from top to bottom. Fields marked <span className="text-[#C2362F]">*</span> are
+                        required. Each box says where it shows on the website. Dates and prices are added after
+                        saving, on the event page under <strong className="font-semibold text-[#0F172A]">Schedule</strong>.
+                    </p>
                 </div>
 
                 {error && (
-                    <div className="mb-6 pl-4 py-3 border-l-2 border-[#9C4A3C] bg-[#9C4A3C]/[0.06]">
-                        <p className="text-sm text-[#9C4A3C]">{error}</p>
+                    <div className="mb-6 rounded-2xl border border-[#F5C2BD] bg-[#FDE7E5] px-4 py-3">
+                        <p className="text-sm text-[#B42318]">{error}</p>
                     </div>
                 )}
 
                 {loadingEvent ? (
-                    <div className="bg-white border border-[#1B222C]/8 p-6 text-sm text-[#6E6A5E]">Loading event details…</div>
+                    <div className="rounded-3xl border border-[#E3E8F0] bg-white p-6 text-sm text-[#5B6475]">Loading event details…</div>
                 ) : (
                 <form onSubmit={handleSubmit}>
-                    <Section title="Basics" description="What the event is and how it's categorized.">
-                        <Field label="Title" full>
+                    {/* 1. Basics */}
+                    <Section step="1" title="Basics" description="What the event is. This decides which website page lists it.">
+                        <Field label="Event type" required full hint={typeChoice ? `Will be listed on the ${typeChoice.where}.` : "Choose one. The event is listed on that page of the website."}>
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" role="radiogroup" aria-label="Event type">
+                                {EVENT_TYPE_CHOICES.map((choice) => {
+                                    const active = form.event_type === choice.value;
+                                    return (
+                                        <button
+                                            key={choice.value}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={active}
+                                            onClick={() => chooseType(choice.value)}
+                                            className={`rounded-2xl border px-3 py-3 text-left transition-colors ${active
+                                                ? "border-[#0F3D91] bg-[#0F3D91] text-white shadow-sm"
+                                                : "border-[#E3E8F0] bg-white text-[#0F172A] hover:border-[#1E4FB4]"}`}
+                                        >
+                                            <span className="block text-sm font-semibold">{choice.label}</span>
+                                            <span className={`block text-[11px] ${active ? "text-white/75" : "text-[#5B6475]"}`}>{choice.where}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            {form.event_type && !typeChoice && (
+                                <p className="mt-2 text-xs text-[#B42318]">
+                                    Saved type "{form.event_type}" isn't one of these, so the website may not list it. Pick one above.
+                                </p>
+                            )}
+                        </Field>
+
+                        <Field label="Event name" required full hint="Shown as the big title on the event page and on cards.">
                             <input
                                 required
                                 value={form.title}
@@ -283,228 +416,239 @@ export default function CreateEventPage() {
                             />
                         </Field>
 
-                        <Field label="Event type">
-                            {/* UI copy change: show "tour" to admins while storing the legacy "trip" value for API compatibility. */}
-                            <input
-                                list="event-type-options"
-                                value={form.event_type === "trip" ? "tour" : form.event_type}
-                                onChange={(event) => setForm((current) => ({ ...current, event_type: event.target.value.trim().toLowerCase() === "tour" ? "trip" : event.target.value }))}
-                                placeholder="trek"
-                                className={inputClass}
-                            />
-                            <datalist id="event-type-options">
-                                {EVENT_TYPE_OPTIONS.map((t) => (
-                                    <option key={t} value={t === "trip" ? "tour" : t} />
-                                ))}
-                            </datalist>
-                        </Field>
-
-                        <Field label="Activity category">
-                            <input
-                                value={form.adventure_activity_category}
-                                onChange={set("adventure_activity_category")}
-                                placeholder="Nature Trek"
-                                className={inputClass}
-                            />
-                        </Field>
-
-                        <Field label="Activity type (website filter)" full>
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="Activity type">
-                                {ACTIVITY_TYPE_OPTIONS.map((option) => {
-                                    const checked = (form.activity_types || []).includes(option.value);
-                                    return (
-                                        <label
-                                            key={option.value}
-                                            className={`flex cursor-pointer items-start gap-3 rounded-sm border px-3 py-2.5 transition-colors ${checked ? "border-[#A9782F] bg-[#A9782F]/[0.06]" : "border-[#1B222C]/12 bg-white hover:border-[#1B222C]/30"}`}
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                checked={checked}
-                                                onChange={() => toggleActivityType(option.value)}
-                                                className="mt-0.5 h-4 w-4 accent-[#A9782F]"
-                                            />
-                                            <span>
-                                                <span className="block text-sm font-medium text-[#1B222C]">{option.label}</span>
-                                                <span className="block text-xs text-[#6E6A5E]">{option.hint}</span>
-                                            </span>
-                                        </label>
-                                    );
-                                })}
-                            </div>
-                            <p className="mt-2 text-xs text-[#6E6A5E]">
-                                Pick one or more. Shown as filters on the website's Adventure page. If none is picked, the website guesses from the category and title.
-                            </p>
-                        </Field>
-
-                        <Field label="Location" full>
+                        <Field label="Location" required full hint="Village or base, district, state. Shown on cards, the event page and tickets.">
                             <input
                                 required
                                 value={form.location}
                                 onChange={set("location")}
-                                placeholder="Kudremukh National Park, Chikmagalur, Karnataka, India"
+                                placeholder="Kudremukh National Park, Chikmagalur, Karnataka"
                                 className={inputClass}
                             />
                         </Field>
 
-                        <Field label="Display label">
+                        <Field label="Short description" full hint="2–3 lines under the title on the event page and in link previews (WhatsApp, Google).">
+                            <textarea
+                                value={form.short_description}
+                                onChange={set("short_description")}
+                                placeholder="A one-day monsoon trek through green meadows to the 3rd highest peak in Karnataka."
+                                className={textareaClass}
+                            />
+                        </Field>
+                    </Section>
+
+                    {/* 2. Where it appears */}
+                    <Section step="2" title="Where it appears" description="Whether people can see it, and which row it sits in.">
+                        <Field label="Visibility" full>
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Visibility">
+                                {STATUS_CHOICES.map((choice) => {
+                                    const active = form.status === choice.value;
+                                    return (
+                                        <button
+                                            key={choice.value}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={active}
+                                            onClick={() => pick("status")(choice.value)}
+                                            className={`rounded-2xl border px-3.5 py-3 text-left transition-colors ${active
+                                                ? "border-[#0F3D91] bg-[#EAF0FB]"
+                                                : "border-[#E3E8F0] bg-white hover:border-[#1E4FB4]"}`}
+                                        >
+                                            <span className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
+                                                <span className={`h-2.5 w-2.5 rounded-full ${choice.value === "published" ? "bg-[#15803D]" : "bg-[#94A3B8]"}`} />
+                                                {choice.label}
+                                            </span>
+                                            <span className="mt-0.5 block text-xs text-[#5B6475]">{choice.hint}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </Field>
+
+                        <Field label="Home page row" hint="The row title on the home page. Events with the same name are shown together.">
                             <input
-                                list="label-options"
                                 value={form.label}
                                 onChange={set("label")}
                                 placeholder="Trek"
                                 className={inputClass}
                             />
-                            <datalist id="label-options">
-                                {LABEL_SUGGESTIONS.map((l) => (
-                                    <option key={l} value={l} />
-                                ))}
-                            </datalist>
+                            <QuickPicks options={homeRowSuggestions} value={form.label} onPick={pick("label")} />
                         </Field>
 
-                        <Field label="State">
+                        <Field label="Status badge & page row" hint="Shown as the badge on cards, and the row title on the event's category page.">
                             <input
-                                list="state-options"
                                 value={form.state}
                                 onChange={set("state")}
                                 placeholder="Upcoming"
                                 className={inputClass}
                             />
-                            <datalist id="state-options">
-                                {STATE_SUGGESTIONS.map((s) => (
-                                    <option key={s} value={s} />
-                                ))}
-                            </datalist>
-                        </Field>
-
-                        <Field label="Status">
-                            <select value={form.status} onChange={set("status")} className={inputClass}>
-                                <option value="draft">Draft</option>
-                                <option value="published">Published</option>
-                                <option value="archived">Archived</option>
-                            </select>
+                            <QuickPicks options={STATE_SUGGESTIONS} value={form.state} onPick={pick("state")} />
                         </Field>
                     </Section>
 
-                    <Section
-                        title="Classification & difficulty"
-                        description="Fill in whichever difficulty fields apply to this event type."
-                    >
-                        <Field label="Adventure difficulty">
-                            <input
-                                list="difficulty-options"
-                                value={form.adventure_difficulty_level}
-                                onChange={set("adventure_difficulty_level")}
-                                className={inputClass}
-                            />
+                    {/* 3. Trip details */}
+                    <Section step="3" title="Trip details" description="The quick facts shown at the top of the event page.">
+                        <Field label="Days">
+                            <input type="number" min="0" value={form.duration_days} onChange={set("duration_days")} placeholder="1" className={inputClass} />
                         </Field>
-                        <Field label="Trek difficulty">
-                            <input
-                                list="difficulty-options"
-                                value={form.trek_difficulty_level}
-                                onChange={set("trek_difficulty_level")}
-                                className={inputClass}
-                            />
+                        <Field label="Nights">
+                            <input type="number" min="0" value={form.duration_nights} onChange={set("duration_nights")} placeholder="0" className={inputClass} />
                         </Field>
-                        <Field label="Peak difficulty">
-                            <input
-                                list="difficulty-options"
-                                value={form.peak_difficulty_level}
-                                onChange={set("peak_difficulty_level")}
-                                className={inputClass}
-                            />
+                        <Field label="Maximum people" hint="Total seats for one batch.">
+                            <input type="number" min="0" value={form.max_participants_allowed} onChange={set("max_participants_allowed")} placeholder="25" className={inputClass} />
                         </Field>
-                        <datalist id="difficulty-options">
-                            {DIFFICULTY_OPTIONS.map((d) => (
-                                <option key={d} value={d} />
-                            ))}
-                        </datalist>
-
-                        <Field label="Peak group type">
-                            <input
-                                value={form.peak_group_type}
-                                onChange={set("peak_group_type")}
-                                placeholder="Single Peak"
-                                className={inputClass}
-                            />
-                        </Field>
-                        <Field label="Minimum age">
-                            <input
-                                type="number"
-                                min="0"
-                                value={form.age_requirement}
-                                onChange={set("age_requirement")}
-                                className={inputClass}
-                            />
+                        <Field label="Minimum age" hint="Shown as “12+” on the event page.">
+                            <input type="number" min="0" value={form.age_requirement} onChange={set("age_requirement")} placeholder="12" className={inputClass} />
                         </Field>
 
-                        <Field label="Fitness requirement" full>
+                        {difficultyField && (
+                            <Field label="Difficulty" full hint="Shown on cards and the event page.">
+                                <QuickPicks
+                                    options={DIFFICULTY_OPTIONS}
+                                    value={form[difficultyField]}
+                                    onPick={pick(difficultyField)}
+                                />
+                            </Field>
+                        )}
+
+                        {form.event_type === "adventure" && (
+                            <>
+                                <Field label="Activity category" full hint="Shown as “Category” on the event page.">
+                                    <input
+                                        value={form.adventure_activity_category}
+                                        onChange={set("adventure_activity_category")}
+                                        placeholder="Waterfall Rappelling"
+                                        className={inputClass}
+                                    />
+                                </Field>
+                                <Field label="Activity group (Adventure page filter)" full hint="Pick one or more. If none is picked, the website guesses from the category and name.">
+                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="Activity type">
+                                        {ACTIVITY_TYPE_OPTIONS.map((option) => {
+                                            const checked = (form.activity_types || []).includes(option.value);
+                                            return (
+                                                <label
+                                                    key={option.value}
+                                                    className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors ${checked ? "border-[#1E4FB4] bg-[#EAF0FB]" : "border-[#E3E8F0] bg-white hover:border-[#1E4FB4]"}`}
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={checked}
+                                                        onChange={() => toggleActivityType(option.value)}
+                                                        className="mt-0.5 h-4 w-4 accent-[#1E4FB4]"
+                                                    />
+                                                    <span>
+                                                        <span className="block text-sm font-medium text-[#0F172A]">{option.label}</span>
+                                                        <span className="block text-xs text-[#5B6475]">{option.hint}</span>
+                                                    </span>
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
+                                </Field>
+                            </>
+                        )}
+
+                        {form.event_type === "peak" && (
+                            <Field label="Peak group type" full hint="Shown as “Group Type” on the event page.">
+                                <input value={form.peak_group_type} onChange={set("peak_group_type")} placeholder="Single Peak" className={inputClass} />
+                                <QuickPicks options={["Single Peak", "Multi Peak"]} value={form.peak_group_type} onPick={pick("peak_group_type")} />
+                            </Field>
+                        )}
+
+                        <Field label="Fitness needed" full hint="Shown as “Fitness” on the event page.">
                             <textarea
                                 value={form.fitness_requirement}
                                 onChange={set("fitness_requirement")}
-                                placeholder="Good cardio endurance required. Able to walk 6-8 hours."
+                                placeholder="Good cardio endurance required. Able to walk 6–8 hours."
                                 className={textareaClass}
                             />
                         </Field>
                     </Section>
 
-                    <Section title="Duration & capacity">
-                        <Field label="Duration (days)">
-                            <input
-                                type="number"
-                                min="0"
-                                value={form.duration_days}
-                                onChange={set("duration_days")}
-                                className={inputClass}
+                    {/* 4. Photos & video */}
+                    <Section step="4" title="Photos & video" description="Pictures upload as soon as you pick them. Each box says where it is used.">
+                        <MediaField
+                            label="Card photo"
+                            folder="cover"
+                            value={form.cover_image_url}
+                            onChange={setUrl("cover_image_url")}
+                            hint="Main photo on home page and list cards. Tall or square photos look best."
+                        />
+                        <MediaField
+                            label="Event page banner"
+                            folder="poster"
+                            value={form.poster_horizontal_1_url}
+                            onChange={setUrl("poster_horizontal_1_url")}
+                            hint="Wide photo at the top of the event page. Use a landscape photo."
+                        />
+                        <MediaField
+                            label="Promo video"
+                            folder="promo_video"
+                            accept="video/*"
+                            kind="video"
+                            value={form.promo_video_url}
+                            onChange={setUrl("promo_video_url")}
+                            hint="Plays behind the title on the event page and in the home page hero."
+                        />
+                        <MediaField
+                            label="Tall poster (backup)"
+                            folder="poster"
+                            value={form.poster_vertical_3_url}
+                            onChange={setUrl("poster_vertical_3_url")}
+                            hint="Used on cards only when there is no card photo."
+                        />
+                        <Field full>
+                            <GalleryUploadField
+                                label="Gallery"
+                                folder="gallery_image"
+                                values={form.gallery_image_urls}
+                                onChange={setList("gallery_image_urls")}
                             />
+                            <p className="mt-1.5 text-xs text-[#5B6475]">Photo gallery on the event page.</p>
                         </Field>
-                        <Field label="Duration (nights)">
-                            <input
-                                type="number"
-                                min="0"
-                                value={form.duration_nights}
-                                onChange={set("duration_nights")}
-                                className={inputClass}
-                            />
-                        </Field>
-                        <Field label="Max participants" full>
-                            <input
-                                type="number"
-                                min="0"
-                                value={form.max_participants_allowed}
-                                onChange={set("max_participants_allowed")}
-                                className={inputClass}
-                            />
-                        </Field>
+                        <MediaField
+                            label="Extra wide poster (rarely used)"
+                            folder="poster"
+                            value={form.poster_horizontal_2_url}
+                            onChange={setUrl("poster_horizontal_2_url")}
+                            hint="Only a last backup picture in website search. Safe to leave empty."
+                        />
                     </Section>
 
-                    <Section title="Content">
-                        <Field label="Short description" full>
-                            <textarea
-                                value={form.short_description}
-                                onChange={set("short_description")}
-                                className={textareaClass}
-                            />
-                        </Field>
-                        {/* UI copy change: use "Tour itinerary" in the admin editor; data field remains unchanged. */}
-                        <Field label="Tour itinerary" full>
-                            <div className="space-y-4">
-                                <p className="text-sm leading-6 text-[#6E6A5E]">Add one card for each day. Add a title and describe the plan for that day. The website will display each day separately.</p>
+                    {/* 5. Plan */}
+                    <Section step="5" title="Day-by-day plan" description="The itinerary and highlights on the event page.">
+                        <Field full>
+                            <div className="space-y-3">
                                 {form.itinerary.map((day, index) => (
-                                    <div key={index} className="rounded-md border border-[#1B222C]/15 bg-[#F9F7F1] p-4 md:p-5">
-                                        <div className="mb-4 flex items-center justify-between">
-                                            <h4 className="font-medium text-[#1B222C]">Day {index + 1}</h4>
-                                            <button type="button" disabled={form.itinerary.length === 1} onClick={() => setForm((current) => ({ ...current, itinerary: current.itinerary.filter((_, i) => i !== index).map((item, i) => ({ ...item, day: i + 1 })) }))} className="text-xs font-medium text-[#9C4A3C] disabled:opacity-40">Remove day</button>
+                                    <div key={index} className="rounded-2xl border border-[#E3E8F0] bg-[#F8FAFD] p-4 md:p-5">
+                                        <div className="mb-3 flex items-center justify-between">
+                                            <h4 className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
+                                                <span className="rounded-full bg-[#0F3D91] px-2.5 py-0.5 text-xs text-white">Day {index + 1}</span>
+                                            </h4>
+                                            <button
+                                                type="button"
+                                                disabled={form.itinerary.length === 1}
+                                                onClick={() => setForm((current) => ({ ...current, itinerary: current.itinerary.filter((_, i) => i !== index).map((item, i) => ({ ...item, day: i + 1 })) }))}
+                                                className="text-xs font-medium text-[#C2362F] disabled:opacity-40"
+                                            >
+                                                Remove day
+                                            </button>
                                         </div>
                                         <div className="space-y-3">
-                                            <input value={day.title} onChange={(event) => setForm((current) => ({ ...current, itinerary: current.itinerary.map((item, i) => i === index ? { ...item, title: event.target.value } : item) }))} placeholder="e.g. Arrival and hotel check-in" className={inputClass} />
-                                            <textarea value={day.description} onChange={(event) => setForm((current) => ({ ...current, itinerary: current.itinerary.map((item, i) => i === index ? { ...item, description: event.target.value } : item) }))} placeholder="Describe activities, meals, travel, and important details for this day..." className={textareaClass} />
+                                            <input value={day.title} onChange={(event) => updateDay(index, "title", event.target.value)} placeholder="Day title, e.g. Base village to summit" className={inputClass} />
+                                            <textarea value={day.description} onChange={(event) => updateDay(index, "description", event.target.value)} placeholder="Times, activities, meals and travel for this day…" className={textareaClass} />
                                         </div>
                                     </div>
                                 ))}
-                                <button type="button" onClick={() => setForm((current) => ({ ...current, itinerary: [...current.itinerary, createEmptyItineraryDay(current.itinerary.length + 1)] }))} className="w-full rounded-sm border border-dashed border-[#4B5842]/50 px-4 py-3 text-sm font-medium text-[#4B5842] hover:bg-[#4B5842]/5">+ Add another day</button>
+                                <button
+                                    type="button"
+                                    onClick={() => setForm((current) => ({ ...current, itinerary: [...current.itinerary, createEmptyItineraryDay(current.itinerary.length + 1)] }))}
+                                    className="w-full rounded-2xl border border-dashed border-[#1E4FB4]/50 px-4 py-3 text-sm font-medium text-[#0F3D91] hover:bg-[#EAF0FB]"
+                                >
+                                    + Add another day
+                                </button>
                             </div>
                         </Field>
-                        <Field full>
+                        <Field full hint="Short selling points. Type one and press Enter.">
                             <TagListInput
                                 label="Highlights"
                                 values={form.highlights}
@@ -514,73 +658,25 @@ export default function CreateEventPage() {
                         </Field>
                     </Section>
 
-                    <Section
-                        title="Media"
-                        description="Files upload immediately and attach their storage URL to the event."
-                    >
-                        <ImageUploadField
-                            label="Cover image"
-                            folder="cover"
-                            value={form.cover_image_url}
-                            onChange={setUrl("cover_image_url")}
-                        />
-                        <ImageUploadField
-                            label="Promo video"
-                            folder="promo_video"
-                            accept="video/*"
-                            kind="video"
-                            value={form.promo_video_url}
-                            onChange={setUrl("promo_video_url")}
-                        />
-                        <ImageUploadField
-                            label="Horizontal poster 1"
-                            folder="poster"
-                            value={form.poster_horizontal_1_url}
-                            onChange={setUrl("poster_horizontal_1_url")}
-                        />
-                        <ImageUploadField
-                            label="Horizontal poster 2"
-                            folder="poster"
-                            value={form.poster_horizontal_2_url}
-                            onChange={setUrl("poster_horizontal_2_url")}
-                        />
-                        <ImageUploadField
-                            label="Vertical poster"
-                            folder="poster"
-                            value={form.poster_vertical_3_url}
-                            onChange={setUrl("poster_vertical_3_url")}
-                        />
-                        <Field full>
-                            <GalleryUploadField
-                                label="Gallery images"
-                                folder="gallery_image"
-                                values={form.gallery_image_urls}
-                                onChange={setList("gallery_image_urls")}
-                            />
-                        </Field>
-                    </Section>
-
-                    <Section title="Inclusions & exclusions">
-                        <Field full>
+                    {/* 6. What's included */}
+                    <Section step="6" title="What's included" description="Shown in the Inclusions and Exclusions boxes on the event page.">
+                        <Field full hint="Type one item and press Enter.">
                             <TagListInput
-                                label="Included services"
+                                label="Included"
                                 values={form.included_services}
                                 onChange={setList("included_services")}
-                                placeholder="Transportation Non-AC Seater"
+                                placeholder="Transport from Pune (non-AC)"
                             />
                         </Field>
-                        <Field full>
+                        <Field full hint="Type one item and press Enter.">
                             <TagListInput
-                                label="Excluded services"
+                                label="Not included"
                                 values={form.excluded_services}
                                 onChange={setList("excluded_services")}
                                 placeholder="Personal expenses"
                             />
                         </Field>
-                    </Section>
-
-                    <Section title="Things to Carry" description="Tell participants what they should bring for this event. Use one item per line.">
-                        <Field label="Things to carry" full>
+                        <Field label="Things to carry" full hint="One item per line.">
                             <textarea
                                 value={form.things_to_carry_text}
                                 onChange={set("things_to_carry_text")}
@@ -590,66 +686,74 @@ export default function CreateEventPage() {
                         </Field>
                     </Section>
 
-                    <Section title="Policies">
+                    {/* 7. Rules */}
+                    <Section step="7" title="Safety & cancellation" description="Shown in the policy section of the event page and in the event PDF.">
                         <Field label="Safety guidelines" full>
-                            <textarea
-                                value={form.safety_guidelines_text}
-                                onChange={set("safety_guidelines_text")}
-                                className={textareaClass}
-                            />
+                            <textarea value={form.safety_guidelines_text} onChange={set("safety_guidelines_text")} className={textareaClass} />
                         </Field>
                         <Field label="Cancellation policy" full>
-                            <textarea
-                                value={form.cancellation_policy_text}
-                                onChange={set("cancellation_policy_text")}
-                                className={textareaClass}
-                            />
+                            <textarea value={form.cancellation_policy_text} onChange={set("cancellation_policy_text")} className={textareaClass} />
                         </Field>
                     </Section>
 
-                    <Section title="SEO">
-                        <Field label="SEO title" full>
-                            <input
-                                value={form.seo_title}
-                                onChange={set("seo_title")}
-                                className={inputClass}
-                            />
-                        </Field>
-                        <Field label="SEO description" full>
-                            <textarea
-                                value={form.seo_description}
-                                onChange={set("seo_description")}
-                                className={textareaClass}
-                            />
-                        </Field>
-                        <Field full>
-                            <TagListInput
-                                label="SEO tags"
-                                values={form.seo_tags}
-                                onChange={setList("seo_tags")}
-                                placeholder="Trekking in Karnataka"
-                            />
-                        </Field>
-                    </Section>
+                    {/* 8. Search (optional) */}
+                    <details className="group mb-5 rounded-3xl border border-[#E3E8F0] bg-white shadow-sm">
+                        <summary className="flex cursor-pointer list-none items-center gap-3 p-6 md:p-7 [&::-webkit-details-marker]:hidden">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EAF0FB] text-sm font-semibold text-[#0F3D91]">8</span>
+                            <span className="flex-1">
+                                <span className="flex flex-wrap items-center gap-2 text-lg font-serif text-[#0F172A]">
+                                    Search words
+                                    <span className="rounded-full bg-[#F3F6FB] px-2 py-0.5 text-[11px] font-medium text-[#5B6475]">Optional</span>
+                                </span>
+                                <span className="mt-0.5 block text-sm text-[#5B6475]">Extra words that help people find this event in the website search.</span>
+                            </span>
+                            <span className="text-sm font-medium text-[#0F3D91] group-open:hidden">Show</span>
+                            <span className="hidden text-sm font-medium text-[#0F3D91] group-open:inline">Hide</span>
+                        </summary>
+                        <div className="grid grid-cols-1 gap-5 px-6 pb-6 md:grid-cols-2 md:px-7 md:pb-7">
+                            <Field label="Search title" full>
+                                <input value={form.seo_title} onChange={set("seo_title")} className={inputClass} />
+                            </Field>
+                            <Field label="Search description" full hint="Also used in link previews if the short description is empty.">
+                                <textarea value={form.seo_description} onChange={set("seo_description")} className={textareaClass} />
+                            </Field>
+                            <Field full hint="Type one word or phrase and press Enter.">
+                                <TagListInput
+                                    label="Search tags"
+                                    values={form.seo_tags}
+                                    onChange={setList("seo_tags")}
+                                    placeholder="Trekking in Karnataka"
+                                />
+                            </Field>
+                        </div>
+                    </details>
 
-                    <div className="flex items-center justify-end gap-3 mt-6 mb-16">
-                        <button
-                            type="button"
-                            onClick={() => navigate("/admin/home")}
-                            className="px-5 py-2.5 text-sm font-medium text-[#1B222C] hover:text-[#9C4A3C] transition-colors"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={submitting}
-                            className="bg-[#1B222C] hover:bg-[#A9782F] disabled:bg-[#1B222C]/40 text-[#F5F2E9] text-sm font-medium px-6 py-2.5 rounded-sm transition-colors disabled:cursor-not-allowed flex items-center gap-2"
-                        >
-                            {submitting && (
-                                <span className="h-3.5 w-3.5 rounded-full border-2 border-[#F5F2E9]/40 border-t-[#F5F2E9] animate-spin" />
-                            )}
-                            {submitting ? (isEditing ? "Saving changes" : "Publishing") : (isEditing ? "Save changes" : "Create event")}
-                        </button>
+                    {/* Save bar */}
+                    <div className="sticky bottom-0 z-20 -mx-4 mb-10 mt-6 border-t border-[#E3E8F0] bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border">
+                        <div className="flex items-center justify-between gap-3">
+                            <p className="hidden text-xs text-[#5B6475] sm:block">
+                                {form.status === "published" ? "Will be live on the website after saving." : "Will stay hidden from the website after saving."}
+                            </p>
+                            <div className="ml-auto flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => navigate("/admin/home")}
+                                    className="rounded-full px-5 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#F3F6FB]"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={submitting}
+                                    className="flex items-center gap-2 rounded-full bg-[#0F3D91] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1E4FB4] disabled:cursor-not-allowed disabled:bg-[#0F3D91]/40"
+                                >
+                                    {submitting && (
+                                        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                                    )}
+                                    {submitting ? (isEditing ? "Saving changes" : "Creating") : (isEditing ? "Save changes" : "Create event")}
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </form>
                 )}

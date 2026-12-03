@@ -2,7 +2,9 @@ import axios from "axios";
 import { jwtDecode } from "jwt-decode";
 
 const API = axios.create({
-  baseURL: "https://living-the-adventure.vercel.app", // 🔥 replace
+  // Running on this computer: go through the local server (vite.config.js),
+  // because the backend only accepts browser requests from known sites.
+  baseURL: import.meta.env.DEV ? "/backend" : "https://living-the-adventure.vercel.app",
 });
 
 // Request Interceptor

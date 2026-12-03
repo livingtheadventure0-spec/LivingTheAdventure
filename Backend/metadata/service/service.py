@@ -13,6 +13,23 @@ from authentication.model.model import User
 from event.model.model import Event
 
 
+NO_LABEL = "No label"
+
+
+def _label_counts(rows) -> dict:
+    """Turn (label, count) rows into {label: count}.
+
+    Events without a label (NULL or blank, e.g. drafts) are grouped under
+    "No label". A NULL key used to break the response model (labels must be
+    text), which made the whole dashboard request fail with a 500 error.
+    """
+    counts: dict = {}
+    for label, count in rows:
+        name = (label or "").strip() or NO_LABEL
+        counts[name] = counts.get(name, 0) + int(count or 0)
+    return counts
+
+
 def get_event_metadata(db: Session) -> dict:
     """Return event counts and activity timestamps using a small number of queries."""
     now = datetime.utcnow()
@@ -40,7 +57,7 @@ def get_event_metadata(db: Session) -> dict:
         func.max(Event.updated_at).label("last_updated"),
     ).one()
 
-    labels = dict(
+    labels = _label_counts(
         db.query(Event.label, func.count(Event.id))
         .group_by(Event.label)
         .all()

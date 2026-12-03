@@ -136,16 +136,16 @@ export default function GalleryUploadField({
 
     return (
         <div>
-            <label className="mb-2 block text-xs font-semibold uppercase tracking-[.12em] text-[#6E6A5E]">
+            <label className="mb-2 block text-xs font-semibold uppercase tracking-[.12em] text-[#5B6475]">
                 {label}
             </label>
 
-            <div className="rounded border border-[#1B222C]/15 bg-white p-3 sm:p-4">
+            <div className="rounded-lg border border-[#0F172A]/15 bg-white p-3 sm:p-4">
                 <div className="flex flex-wrap gap-3">
                     {values.map((url, index) => (
                         <div
                             key={`${url}-${index}`}
-                            className="group relative h-24 w-24 overflow-hidden rounded border border-[#1B222C]/10"
+                            className="group relative h-24 w-24 overflow-hidden rounded-lg border border-[#0F172A]/10"
                         >
                             <img
                                 src={url}
@@ -156,7 +156,7 @@ export default function GalleryUploadField({
                                 type="button"
                                 onClick={() => removeImage(index)}
                                 aria-label={`Remove gallery image ${index + 1}`}
-                                className="absolute right-1 top-1 rounded bg-[#1B222C]/85 px-2 py-1 text-xs text-white transition hover:bg-[#9C4A3C]"
+                                className="absolute right-1 top-1 rounded-lg bg-[#0F3D91]/85 px-2 py-1 text-xs text-white transition hover:bg-[#C2362F]"
                             >
                                 Remove
                             </button>
@@ -164,12 +164,12 @@ export default function GalleryUploadField({
                     ))}
 
                     <label
-                        className={`flex h-24 w-32 flex-col items-center justify-center rounded border border-dashed border-[#1B222C]/25 bg-[#F5F2E9]/50 text-center transition hover:border-[#A9782F] ${isUploading ? "pointer-events-none opacity-60" : "cursor-pointer"}`}
+                        className={`flex h-24 w-32 flex-col items-center justify-center rounded-lg border border-dashed border-[#0F172A]/25 bg-[#F3F6FB]/50 text-center transition hover:border-[#1E4FB4] ${isUploading ? "pointer-events-none opacity-60" : "cursor-pointer"}`}
                     >
-                        <span className="text-sm font-semibold text-[#1B222C]">
+                        <span className="text-sm font-semibold text-[#0F172A]">
                             {isUploading ? "Uploading…" : "+ Add images"}
                         </span>
-                        <span className="mt-1 text-[11px] text-[#6E6A5E]">
+                        <span className="mt-1 text-[11px] text-[#5B6475]">
                             Select multiple files
                         </span>
                         <input
@@ -184,7 +184,7 @@ export default function GalleryUploadField({
                 </div>
 
                 {helperText && (
-                    <p className="mt-3 text-xs text-[#6E6A5E]">
+                    <p className="mt-3 text-xs text-[#5B6475]">
                         {helperText}
                     </p>
                 )}
@@ -192,7 +192,7 @@ export default function GalleryUploadField({
                 {errorMessage && (
                     <p
                         role="alert"
-                        className="mt-2 rounded bg-[#9C4A3C]/10 p-2 text-sm text-[#9C4A3C]"
+                        className="mt-2 rounded-lg bg-[#C2362F]/10 p-2 text-sm text-[#C2362F]"
                     >
                         {errorMessage}
                     </p>
@@ -201,13 +201,13 @@ export default function GalleryUploadField({
                 {successMessage && (
                     <p
                         role="status"
-                        className="mt-2 rounded bg-[#4B5842]/10 p-2 text-sm text-[#4B5842]"
+                        className="mt-2 rounded-lg bg-[#15803D]/10 p-2 text-sm text-[#15803D]"
                     >
                         {successMessage}
                     </p>
                 )}
 
-                <p className="mt-2 text-xs text-[#6E6A5E]">
+                <p className="mt-2 text-xs text-[#5B6475]">
                     Images upload directly to S3 · Maximum 100 MB per file
                 </p>
             </div>

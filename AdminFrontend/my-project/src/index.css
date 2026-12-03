@@ -1,4 +1,19 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Poppins:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Light + navy admin theme */
+body {
+  background: #F3F6FB;
+  color: #0F172A;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Wide screens: leave room for the fixed left sidebar (pages with the admin menu only). */
+@media (min-width: 1024px) {
+  body:has(.admin-sidebar) #root { padding-left: 16rem; }
+}
+
+.font-serif { font-weight: 600; letter-spacing: -0.015em; }
