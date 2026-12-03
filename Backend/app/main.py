@@ -34,6 +34,10 @@ _COLUMN_UPGRADES = (
     "UPDATE admins SET role = 'super_admin', is_active = TRUE "
     "WHERE id = (SELECT MIN(id) FROM admins) "
     "AND NOT EXISTS (SELECT 1 FROM admins WHERE role = 'super_admin')",
+    # Admins that existed before access areas keep the full access they had.
+    # (Admins added on the Admins page always get a list, so NULL means "from before".)
+    "UPDATE admins SET permissions = '[\"events\", \"heroes\", \"bookings\", \"customers\", \"insights\", \"logs\"]' "
+    "WHERE (permissions IS NULL OR CAST(permissions AS TEXT) = 'null') AND role <> 'super_admin'",
 )
 for _statement in _COLUMN_UPGRADES:
     try:
