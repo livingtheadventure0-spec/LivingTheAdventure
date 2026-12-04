@@ -148,6 +148,27 @@ function EventDetail() {
     }, [id]);
 
 
+    // Browser tab (and Google) show this event's search title and description.
+    useEffect(() => {
+        if (!event) return undefined;
+        const site = "Living The Adventure";
+        // Keyword lists ("x trek, x fort, trek to x…") make poor titles: use the event name then.
+        const isKeywordList = (text) => (text.match(/[,/|]/g) || []).length >= 3;
+        const seoTitle = String(event.seo_title || "").trim();
+        const name = seoTitle && seoTitle.length <= 70 && !isKeywordList(seoTitle) ? seoTitle : String(event.title || "").trim();
+        const previousTitle = document.title;
+        document.title = name ? (name.toLowerCase().includes(site.toLowerCase()) ? name : `${name} | ${site}`) : previousTitle;
+        const meta = document.querySelector('meta[name="description"]');
+        const previousDescription = meta?.getAttribute("content");
+        const seoDescription = String(event.seo_description || "").trim();
+        const description = seoDescription.length >= 50 && !isKeywordList(seoDescription) ? seoDescription : String(event.short_description || "").trim();
+        if (meta && description) meta.setAttribute("content", description);
+        return () => {
+            document.title = previousTitle;
+            if (meta && previousDescription) meta.setAttribute("content", previousDescription);
+        };
+    }, [event]);
+
     // =========================================================
     // FETCH SCHEDULE
     // =========================================================

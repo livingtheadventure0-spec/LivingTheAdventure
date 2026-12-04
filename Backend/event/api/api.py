@@ -10,7 +10,12 @@ from urllib.parse import unquote, urlparse
 from app.cache import public_cache
 from database.database import get_db
 from event.model.model import Event
-from event.share_preview import build_share_text, make_preview_jpeg
+import json
+import time
+
+import httpx
+
+from event.share_preview import build_share_text, event_structured_data, google_text, inject_head, make_preview_jpeg
 from schedule.model.model import EventSchedule
 from upload.s3 import bucket, client
 
@@ -215,6 +220,71 @@ def share_event_preview(event_id: int, db: Session = Depends(get_db)):
 </body>
 </html>"""
     return HTMLResponse(content=html, headers={"Cache-Control": "public, max-age=300"})
+
+
+# The website's index.html, fetched once and kept for 10 minutes (its asset names change per deploy).
+_INDEX_CACHE = {"html": None, "at": 0.0}
+
+
+def _website_index():
+    if _INDEX_CACHE["html"] and time.time() - _INDEX_CACHE["at"] < 600:
+        return _INDEX_CACHE["html"]
+    try:
+        response = httpx.get(f"{PUBLIC_SITE_URL}/index.html", timeout=4.0, follow_redirects=True)
+        if response.status_code == 200 and "</head>" in response.text:
+            _INDEX_CACHE.update(html=response.text, at=time.time())
+    except httpx.HTTPError:
+        pass
+    return _INDEX_CACHE["html"]
+
+
+@router.get("/page/{event_id}", response_class=HTMLResponse, include_in_schema=False)
+def event_page_for_search(event_id: int, db: Session = Depends(get_db)):
+    """The normal website event page, with the event's own title, description and
+    schema.org details in <head> so Google (and other crawlers) see them.
+
+    The website sends search engines here for /eventDetails/<id>; the page body is the
+    same React app visitors get.
+    """
+    index_html = _website_index()
+    event = db.query(Event).filter(Event.id == event_id, Event.status == "published").first()
+    if not event:
+        if index_html:
+            return HTMLResponse(content=index_html, status_code=404)
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
+
+    schedules = db.query(EventSchedule).filter(EventSchedule.event_id == event.event_id).all()
+    title, description = google_text(event, schedules)
+    url = f"{PUBLIC_SITE_URL}/eventDetails/{event.id}"
+    has_poster = bool(event.poster_horizontal_1_url or event.cover_image_url)
+    image = f"{PUBLIC_SITE_URL}/api/events/{event.id}/share-image.jpg" if has_poster else ""
+
+    e = lambda value: escape(value, quote=True)  # noqa: E731
+    tags = [
+        f'<link rel="canonical" href="{e(url)}" />',
+        '<meta property="og:type" content="website" />',
+        '<meta property="og:site_name" content="Living The Adventure" />',
+        f'<meta property="og:title" content="{e(title)}" />',
+        f'<meta property="og:description" content="{e(description)}" />',
+        f'<meta property="og:url" content="{e(url)}" />',
+        '<meta name="twitter:card" content="summary_large_image" />',
+    ]
+    if image:
+        tags += [f'<meta property="og:image" content="{e(image)}" />', f'<meta name="twitter:image" content="{e(image)}" />']
+    data = event_structured_data(event, schedules, url, image)
+    if data:
+        # "</" inside JSON would end the script tag early.
+        tags.append('<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + "</script>")
+    head = "\n    ".join(tags)
+
+    if index_html:
+        page = inject_head(index_html, head, title, description)
+    else:
+        # Website unreachable: still give crawlers the facts and a link to the page.
+        page = (f'<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>{e(title)}</title>'
+                f'<meta name="description" content="{e(description)}" />{head}</head>'
+                f'<body><h1>{e(title)}</h1><p>{e(description)}</p><a href="{e(url)}">Open the event</a></body></html>')
+    return HTMLResponse(content=page, headers={"Cache-Control": "public, max-age=300, stale-while-revalidate=3600"})
 
 
 @router.get("/{event_id}", response_model=EventOut, dependencies=[Depends(public_cache)])

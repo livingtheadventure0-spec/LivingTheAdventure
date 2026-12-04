@@ -678,22 +678,22 @@ export default function CreateEventPage() {
                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EAF0FB] text-sm font-semibold text-[#0F3D91]">8</span>
                             <span className="flex-1">
                                 <span className="flex flex-wrap items-center gap-2 text-lg font-serif text-[#0F172A]">
-                                    Search words
+                                    Google &amp; search
                                     <span className="rounded-full bg-[#F3F6FB] px-2 py-0.5 text-[11px] font-medium text-[#5B6475]">Optional</span>
                                 </span>
-                                <span className="mt-0.5 block text-sm text-[#5B6475]">Extra words that help people find this event in the website search.</span>
+                                <span className="mt-0.5 block text-sm text-[#5B6475]">How this event appears in Google, plus extra words for the website search.</span>
                             </span>
                             <span className="text-sm font-medium text-[#0F3D91] group-open:hidden">Show</span>
                             <span className="hidden text-sm font-medium text-[#0F3D91] group-open:inline">Hide</span>
                         </summary>
                         <div className="grid grid-cols-1 gap-5 px-6 pb-6 md:grid-cols-2 md:px-7 md:pb-7">
-                            <Field label="Search title" full>
-                                <input value={form.seo_title} onChange={set("seo_title")} className={inputClass} />
+                            <Field label="Google title" full hint={`Shown as the blue link in Google. Write it like a headline, up to 60 characters (now ${(form.seo_title || "").length}). Example: Gorakhgad Trek from Mumbai & Pune. A comma list of keywords is ignored and the event name is used instead.`}>
+                                <input value={form.seo_title} onChange={set("seo_title")} maxLength={90} placeholder="Gorakhgad Trek from Mumbai & Pune" className={inputClass} />
                             </Field>
-                            <Field label="Search description" full hint="Also used in link previews if the short description is empty.">
-                                <textarea value={form.seo_description} onChange={set("seo_description")} className={textareaClass} />
+                            <Field label="Google description" full hint={`The grey text under the title in Google. One or two normal sentences, about 120–160 characters (now ${(form.seo_description || "").length}). Also used in link previews if the short description is empty.`}>
+                                <textarea value={form.seo_description} onChange={set("seo_description")} placeholder="One-day Gorakhgad trek with rock climbing and rappelling, with pickups from Mumbai and Pune. Meals and guide included." className={textareaClass} />
                             </Field>
-                            <Field full hint="Type one word or phrase and press Enter.">
+                            <Field full hint="Only for the search box on your website (Google ignores hidden tags). Type one word or phrase and press Enter, e.g. gorakhgad fort, murbad.">
                                 <TagListInput
                                     label="Search tags"
                                     values={form.seo_tags}
