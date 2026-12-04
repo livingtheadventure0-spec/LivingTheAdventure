@@ -1,29 +1,39 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Login from "./login/Login";
 import ProtectedRoute from "./components/ProtectedRoute";
-import Dashboard from "./Dashboard/Dashboard"
-import HomeAnimation from "./components/IntroAnimation/Home_animation";
-import EventsListPage from "./Home/EventListPage";
-import CreateEventPage from "./CreateEvent/Createeventpage";
-import EventDetailPage from "./EventPage/EventDetailPage";
-import DashboardPage from "./Dashboard/Dashboard";
-import ComingSoonPage from "./components/ComingSoonPage";
-import AnalyticsPage from "./Analytics/AnalyticsPage";
-import SettingsPage from "./Settings/SettingsPage";
-import ForgotPassword from "./login/ForgotPassword";
-import AdminsPage from "./Admins/AdminsPage";
-import UsersListPage from "./Users/UsersListPage";
-import HeroManagementPage from "./Heroes/HeroManagementPage";
-import BookingsPage from "./Booking/BookingsPage";
-import LogsPage from "./Logs/LogsPage";
-import TripsPage from "./Trips/TripsPage";
-import FiltersPage from "./Filters/FiltersPage";
 
+// Every other page loads only when it is opened, so the login screen and the
+// first page show sooner.
+const HomeAnimation = lazy(() => import("./components/IntroAnimation/Home_animation"));
+const EventsListPage = lazy(() => import("./Home/EventListPage"));
+const CreateEventPage = lazy(() => import("./CreateEvent/Createeventpage"));
+const EventDetailPage = lazy(() => import("./EventPage/EventDetailPage"));
+const DashboardPage = lazy(() => import("./Dashboard/Dashboard"));
+const ComingSoonPage = lazy(() => import("./components/ComingSoonPage"));
+const AnalyticsPage = lazy(() => import("./Analytics/AnalyticsPage"));
+const SettingsPage = lazy(() => import("./Settings/SettingsPage"));
+const ForgotPassword = lazy(() => import("./login/ForgotPassword"));
+const AdminsPage = lazy(() => import("./Admins/AdminsPage"));
+const UsersListPage = lazy(() => import("./Users/UsersListPage"));
+const HeroManagementPage = lazy(() => import("./Heroes/HeroManagementPage"));
+const BookingsPage = lazy(() => import("./Booking/BookingsPage"));
+const LogsPage = lazy(() => import("./Logs/LogsPage"));
+const TripsPage = lazy(() => import("./Trips/TripsPage"));
+const FiltersPage = lazy(() => import("./Filters/FiltersPage"));
 
+function PageLoading() {
+  return (
+    <div className="flex min-h-screen items-center justify-center" role="status" aria-label="Loading">
+      <span className="h-8 w-8 animate-spin rounded-full border-2 border-[#E3E8F0] border-t-[#0F3D91]" />
+    </div>
+  );
+}
 
 function App() {
   return (
     <BrowserRouter>
+      <Suspense fallback={<PageLoading />}>
       <Routes>
 
         <Route path="/" element={
@@ -143,7 +153,8 @@ function App() {
 
         <Route path="*" element={<Navigate to="/admin/home" replace />} />
       </Routes>
-    </BrowserRouter >
+      </Suspense>
+    </BrowserRouter>
   );
 }
 
