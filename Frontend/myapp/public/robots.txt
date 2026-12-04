@@ -1,0 +1,5 @@
+# Living The Adventure - www.livingtheadventure.in
+User-agent: *
+Allow: /
+
+Sitemap: https://www.livingtheadventure.in/sitemap.xml
