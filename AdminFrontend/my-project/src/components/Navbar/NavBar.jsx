@@ -39,10 +39,10 @@ const NAV_GROUPS = [
     },
 ];
 
-function Brand({ home = "/admin/home" }) {
+function Brand({ home = "/admin/home", size = "md" }) {
     return (
         <Link to={home} aria-label="Living The Adventure admin home" className="flex items-center">
-            <BrandLogo />
+            <BrandLogo size={size} />
         </Link>
     );
 }
@@ -167,8 +167,8 @@ export default function Navbar() {
 
             {/* Top bar */}
             <header className="sticky top-0 z-30 border-b border-[#E3E8F0] bg-white/90 backdrop-blur">
-                <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-                    <div className="flex items-center gap-3">
+                <div className="flex h-16 items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
+                    <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
                         <button
                             type="button"
                             className="flex h-10 w-10 items-center justify-center rounded-full text-[#0F172A] hover:bg-[#F3F6FB] lg:hidden"
@@ -178,11 +178,11 @@ export default function Navbar() {
                             <Menu size={22} />
                         </button>
                         <div className="lg:hidden">
-                            <Brand home={me ? firstAllowedPath(me) : undefined} />
+                            <Brand home={me ? firstAllowedPath(me) : undefined} size="sm" />
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2 sm:gap-3">
+                    <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
                         <ThemeToggle />
                         {(can("bookings") || can("insights")) && <NotificationBell />}
 
@@ -192,7 +192,7 @@ export default function Navbar() {
                                 type="button"
                                 onClick={() => setMenuOpen((v) => !v)}
                                 aria-expanded={menuOpen}
-                                className="flex items-center gap-2 rounded-full bg-[#0F172A] py-1 pl-1 pr-3 text-white transition-colors hover:bg-[#1E293B]"
+                                className="flex items-center gap-1.5 rounded-full bg-[#0F172A] py-1 pl-1 pr-2 text-white sm:gap-2 sm:pr-3 transition-colors hover:bg-[#1E293B]"
                             >
                                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-sm font-semibold text-[#0F3D91]">
                                     {initial}

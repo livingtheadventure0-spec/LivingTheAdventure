@@ -624,17 +624,21 @@ export default function TripsPage() {
                             const capacity = t.max_participants ? Number(t.max_participants) : null;
                             return (
                                 <li key={t.schedule_id}>
-                                    <button type="button" onClick={() => setOpenId(t.schedule_id)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-[#F8FAFD] sm:px-5">
+                                    <button type="button" onClick={() => setOpenId(t.schedule_id)} className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left hover:bg-[#F8FAFD] sm:px-5">
                                         <div className="w-14 shrink-0 rounded-xl bg-[#F3F6FB] py-1.5 text-center">
                                             <p className="text-[10px] font-semibold uppercase text-[#1E4FB4]">{parseDate(t.start_datetime)?.toLocaleDateString("en-IN", { month: "short" })}</p>
                                             <p className="text-lg font-semibold leading-tight text-[#0F172A]">{parseDate(t.start_datetime)?.getDate()}</p>
                                         </div>
                                         <div className="min-w-0 flex-1">
-                                            <p className="truncate text-sm font-semibold text-[#0F172A]">{t.event_title}</p>
-                                            <p className="text-xs text-[#5B6475]">{tripDates(t)}{t.coordinator_name ? ` · Coordinator: ${t.coordinator_name}` : ""}</p>
-                                            {pickupNightKey(t) && <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-[#B45309]"><Moon size={12} />Pickup starts the night before: {fmtDayTime(t.first_pickup_datetime)}</p>}
+                                            <p className="line-clamp-2 text-sm font-semibold leading-snug text-[#0F172A] sm:truncate">{t.event_title}</p>
+                                            <p className="mt-0.5 text-xs text-[#5B6475]">{tripDates(t)}{t.coordinator_name ? ` · Coordinator: ${t.coordinator_name}` : ""}</p>
+                                            {pickupNightKey(t) && <p className="mt-1 flex items-start gap-1 text-xs font-medium text-[#B45309]"><Moon size={12} className="mt-0.5 shrink-0" />Pickup the night before · {fmtDayTime(t.first_pickup_datetime)}</p>}
+                                            {/* Phones: seats under the title instead of a narrow column */}
+                                            <p className="mt-1 text-xs text-[#0F172A] sm:hidden">
+                                                <span className="font-semibold">{t.people}{capacity ? `/${capacity}` : ""}</span> going{t.unpaid_people ? <span className="text-[#5B6475]"> · {t.unpaid_people} unpaid</span> : null}
+                                            </p>
                                         </div>
-                                        <div className="shrink-0 text-right">
+                                        <div className="hidden shrink-0 text-right sm:block">
                                             <p className="text-sm font-semibold text-[#0F172A]">{t.people}{capacity ? <span className="font-normal text-[#5B6475]">/{capacity}</span> : null}</p>
                                             <p className="text-[11px] text-[#5B6475]">going{t.unpaid_people ? ` · ${t.unpaid_people} unpaid` : ""}</p>
                                         </div>

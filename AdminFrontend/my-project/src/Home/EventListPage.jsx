@@ -201,9 +201,9 @@ export default function EventsListPage() {
         <div className="min-h-screen bg-[#F3F6FB]">
             <Navbar />
 
-            <main className="max-w-7xl mx-auto px-6 py-10">
+            <main className="max-w-7xl mx-auto px-4 py-6 sm:px-6 sm:py-10">
                 {/* Header */}
-                <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+                <div className="flex flex-wrap items-end justify-between gap-4 mb-5 sm:mb-8">
                     <div>
                         <p className="text-[11px] font-medium tracking-[0.3em] text-[#1E4FB4] uppercase mb-1">
                             Basecamp
@@ -219,8 +219,8 @@ export default function EventsListPage() {
                 </div>
 
                 {/* Toolbar */}
-                <div className="flex flex-wrap items-center gap-3 mb-5">
-                    <div className="relative flex-1 min-w-[220px]">
+                <div className="mb-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+                    <div className="relative col-span-3 sm:flex-1 sm:min-w-[220px]">
                         <svg
                             className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6475]/60"
                             width="16"
@@ -244,7 +244,7 @@ export default function EventsListPage() {
                     <select
                         value={typeFilter}
                         onChange={(e) => setTypeFilter(e.target.value)}
-                        className="bg-white border border-[#0F172A]/12 rounded-xl px-3 py-2.5 text-sm text-[#0F172A] outline-none focus:border-[#1E4FB4] transition-colors"
+                        className="min-w-0 w-full bg-white border border-[#0F172A]/12 rounded-xl px-2.5 py-2.5 text-[13px] text-[#0F172A] outline-none focus:border-[#1E4FB4] transition-colors sm:w-auto sm:px-3 sm:text-sm"
                     >
                         <option value="all">All types</option>
                         {typeOptions.map((t) => (
@@ -257,7 +257,7 @@ export default function EventsListPage() {
                     <select
                         value={stateFilter}
                         onChange={(e) => setStateFilter(e.target.value)}
-                        className="bg-white border border-[#0F172A]/12 rounded-xl px-3 py-2.5 text-sm text-[#0F172A] outline-none focus:border-[#1E4FB4] transition-colors"
+                        className="min-w-0 w-full bg-white border border-[#0F172A]/12 rounded-xl px-2.5 py-2.5 text-[13px] text-[#0F172A] outline-none focus:border-[#1E4FB4] transition-colors sm:w-auto sm:px-3 sm:text-sm"
                     >
                         <option value="all">All states</option>
                         {stateOptions.map((s) => (
@@ -270,7 +270,7 @@ export default function EventsListPage() {
                     <select
                         value={sortKey}
                         onChange={(e) => setSortKey(e.target.value)}
-                        className="bg-white border border-[#0F172A]/12 rounded-xl px-3 py-2.5 text-sm text-[#0F172A] outline-none focus:border-[#1E4FB4] transition-colors"
+                        className="min-w-0 w-full bg-white border border-[#0F172A]/12 rounded-xl px-2.5 py-2.5 text-[13px] text-[#0F172A] outline-none focus:border-[#1E4FB4] transition-colors sm:w-auto sm:px-3 sm:text-sm"
                     >
                         <option value="created_desc">Newest first</option>
                         <option value="created_asc">Oldest first</option>
@@ -286,15 +286,56 @@ export default function EventsListPage() {
                     {(search || typeFilter !== "all" || stateFilter !== "all" || sortKey !== "created_desc") && (
                         <button
                             onClick={resetFilters}
-                            className="text-sm text-[#C2362F] hover:underline"
+                            className="col-span-3 justify-self-start text-sm text-[#C2362F] hover:underline"
                         >
                             Clear
                         </button>
                     )}
                 </div>
 
-                {/* Table */}
-                <div className="bg-white rounded-xl border border-[#0F172A]/8 overflow-hidden">
+                {/* Phones: one card per event */}
+                <div className="space-y-2.5 md:hidden">
+                    {loading && Array.from({ length: 5 }).map((_, i) => (
+                        <div key={i} className="h-24 animate-pulse rounded-2xl bg-white" />
+                    ))}
+                    {!loading && error && <p className="rounded-2xl bg-white px-4 py-8 text-center text-sm text-[#C2362F]">{error}</p>}
+                    {!loading && !error && pageItems.length === 0 && (
+                        <p className="rounded-2xl bg-white px-4 py-8 text-center text-sm text-[#5B6475]">No events match these filters.</p>
+                    )}
+                    {!loading && !error && pageItems.map((event) => {
+                        const bucket = stateBucket(event.state);
+                        const meta = [difficultyOf(event), `${event.duration_days}D / ${event.duration_nights}N`, event.max_participants_allowed ? `${event.max_participants_allowed} seats` : null].filter(Boolean);
+                        return (
+                            <button
+                                key={event.event_id}
+                                type="button"
+                                onClick={() => navigate(`/admin/events/${event.event_id}`)}
+                                className="flex w-full gap-3 rounded-2xl border border-[#0F172A]/8 bg-white p-3 text-left transition-colors active:bg-[#F3F6FB]"
+                            >
+                                <img
+                                    src={event.cover_image_url || event.poster_horizontal_1_url || event.poster_vertical_3_url}
+                                    alt=""
+                                    className="h-20 w-20 shrink-0 rounded-xl bg-[#0F3D91]/5 object-cover"
+                                    onError={(e) => { e.currentTarget.style.visibility = "hidden"; }}
+                                />
+                                <div className="min-w-0 flex-1">
+                                    <p className="line-clamp-2 text-[15px] font-medium leading-snug text-[#0F172A]">{event.title}</p>
+                                    {event.location && <p className="mt-0.5 truncate text-xs text-[#5B6475]">{event.location}</p>}
+                                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${STATE_STYLES[bucket]}`}>{event.state}</span>
+                                        <span className="rounded-full bg-[#0F3D91]/[0.06] px-2 py-0.5 text-[11px] font-medium text-[#0F172A]/75">
+                                            {TYPE_LABELS[normalizeType(event.event_type)] || event.event_type}
+                                        </span>
+                                        <span className="text-[11px] text-[#5B6475]">{meta.join(" · ")}</span>
+                                    </div>
+                                </div>
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {/* Wider screens: table */}
+                <div className="hidden bg-white rounded-xl border border-[#0F172A]/8 overflow-hidden md:block">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm">
                             <thead>

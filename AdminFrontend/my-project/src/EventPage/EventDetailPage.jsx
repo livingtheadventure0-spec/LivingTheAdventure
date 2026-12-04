@@ -230,7 +230,7 @@ export default function EventDetailPage() {
         return (
             <div className="min-h-screen bg-[#F3F6FB]">
                 <Navbar />
-                <main className="max-w-5xl mx-auto px-6 py-10">
+                <main className="max-w-5xl mx-auto px-4 py-6 sm:px-6 sm:py-10">
                     <div className="h-8 w-40 bg-[#0F3D91]/5 rounded-xl animate-pulse mb-6" />
                     <div className="h-56 bg-[#0F3D91]/5 rounded-xl animate-pulse mb-5" />
                     <div className="h-40 bg-[#0F3D91]/5 rounded-xl animate-pulse mb-5" />
@@ -244,7 +244,7 @@ export default function EventDetailPage() {
         return (
             <div className="min-h-screen bg-[#F3F6FB]">
                 <Navbar />
-                <main className="max-w-5xl mx-auto px-6 py-10">
+                <main className="max-w-5xl mx-auto px-4 py-6 sm:px-6 sm:py-10">
                     <div className="pl-4 py-3 border-l-2 border-[#C2362F] bg-[#C2362F]/[0.06] mb-6">
                         <p className="text-sm text-[#C2362F]">{error || "Event not found."}</p>
                     </div>
@@ -265,7 +265,7 @@ export default function EventDetailPage() {
         <div className="min-h-screen bg-[#F3F6FB]">
             <Navbar />
 
-            <main className="max-w-5xl mx-auto px-6 py-10">
+            <main className="max-w-5xl mx-auto px-4 py-6 sm:px-6 sm:py-10">
                 {/* Breadcrumb + actions */}
                 <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
                     <Link

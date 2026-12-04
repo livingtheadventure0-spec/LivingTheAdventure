@@ -269,10 +269,10 @@ export default function LogsPage() {
               <AlertTriangle size={14} />Only problems
             </button>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Field label="From"><div className="relative"><CalendarDays size={15} className="pointer-events-none absolute left-3 top-3 text-[#5B6475]" /><input type="date" value={startDate} max={endDate || undefined} onChange={(e) => setStartDate(e.target.value)} className={inputClass + " pl-9"} /></div></Field>
             <Field label="To"><div className="relative"><CalendarDays size={15} className="pointer-events-none absolute left-3 top-3 text-[#5B6475]" /><input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} className={inputClass + " pl-9"} /></div></Field>
-            <Field label="Search"><div className="relative"><Search size={15} className="pointer-events-none absolute left-3 top-3 text-[#5B6475]" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Email, event, word…" className={inputClass + " pl-9"} /></div></Field>
+            <div className="col-span-2 sm:col-span-1"><Field label="Search"><div className="relative"><Search size={15} className="pointer-events-none absolute left-3 top-3 text-[#5B6475]" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Email, event, word…" className={inputClass + " pl-9"} /></div></Field></div>
           </div>
           {filtered && <button type="button" onClick={resetFilters} className="text-sm font-medium text-[#1E4FB4] hover:underline">Clear filters</button>}
         </section>
