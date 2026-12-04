@@ -1,26 +1,63 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Login from "./login/Login";
 import ProtectedRoute from "./components/ProtectedRoute";
 
-// Every other page loads only when it is opened, so the login screen and the
-// first page show sooner.
-const HomeAnimation = lazy(() => import("./components/IntroAnimation/Home_animation"));
-const EventsListPage = lazy(() => import("./Home/EventListPage"));
-const CreateEventPage = lazy(() => import("./CreateEvent/Createeventpage"));
-const EventDetailPage = lazy(() => import("./EventPage/EventDetailPage"));
-const DashboardPage = lazy(() => import("./Dashboard/Dashboard"));
-const ComingSoonPage = lazy(() => import("./components/ComingSoonPage"));
-const AnalyticsPage = lazy(() => import("./Analytics/AnalyticsPage"));
-const SettingsPage = lazy(() => import("./Settings/SettingsPage"));
-const ForgotPassword = lazy(() => import("./login/ForgotPassword"));
-const AdminsPage = lazy(() => import("./Admins/AdminsPage"));
-const UsersListPage = lazy(() => import("./Users/UsersListPage"));
-const HeroManagementPage = lazy(() => import("./Heroes/HeroManagementPage"));
-const BookingsPage = lazy(() => import("./Booking/BookingsPage"));
-const LogsPage = lazy(() => import("./Logs/LogsPage"));
-const TripsPage = lazy(() => import("./Trips/TripsPage"));
-const FiltersPage = lazy(() => import("./Filters/FiltersPage"));
+// Each page's code is a separate file, so the login screen shows sooner. Once
+// signed in, all pages are fetched quietly in the background (PreloadPages), so
+// opening one from the menu is instant.
+const pageFiles = {
+  HomeAnimation: () => import("./components/IntroAnimation/Home_animation"),
+  EventsListPage: () => import("./Home/EventListPage"),
+  CreateEventPage: () => import("./CreateEvent/Createeventpage"),
+  EventDetailPage: () => import("./EventPage/EventDetailPage"),
+  DashboardPage: () => import("./Dashboard/Dashboard"),
+  ComingSoonPage: () => import("./components/ComingSoonPage"),
+  AnalyticsPage: () => import("./Analytics/AnalyticsPage"),
+  SettingsPage: () => import("./Settings/SettingsPage"),
+  ForgotPassword: () => import("./login/ForgotPassword"),
+  AdminsPage: () => import("./Admins/AdminsPage"),
+  UsersListPage: () => import("./Users/UsersListPage"),
+  HeroManagementPage: () => import("./Heroes/HeroManagementPage"),
+  BookingsPage: () => import("./Booking/BookingsPage"),
+  LogsPage: () => import("./Logs/LogsPage"),
+  TripsPage: () => import("./Trips/TripsPage"),
+  FiltersPage: () => import("./Filters/FiltersPage"),
+};
+const HomeAnimation = lazy(pageFiles.HomeAnimation);
+const EventsListPage = lazy(pageFiles.EventsListPage);
+const CreateEventPage = lazy(pageFiles.CreateEventPage);
+const EventDetailPage = lazy(pageFiles.EventDetailPage);
+const DashboardPage = lazy(pageFiles.DashboardPage);
+const ComingSoonPage = lazy(pageFiles.ComingSoonPage);
+const AnalyticsPage = lazy(pageFiles.AnalyticsPage);
+const SettingsPage = lazy(pageFiles.SettingsPage);
+const ForgotPassword = lazy(pageFiles.ForgotPassword);
+const AdminsPage = lazy(pageFiles.AdminsPage);
+const UsersListPage = lazy(pageFiles.UsersListPage);
+const HeroManagementPage = lazy(pageFiles.HeroManagementPage);
+const BookingsPage = lazy(pageFiles.BookingsPage);
+const LogsPage = lazy(pageFiles.LogsPage);
+const TripsPage = lazy(pageFiles.TripsPage);
+const FiltersPage = lazy(pageFiles.FiltersPage);
+
+/** After sign-in, download every admin page's code while the browser is idle. */
+function PreloadPages() {
+  useEffect(() => {
+    if (!localStorage.getItem("admin_token")) return undefined;
+    let cancelled = false;
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
+    const stopIdle = window.cancelIdleCallback || clearTimeout;
+    const id = idle(async () => {
+      for (const load of Object.values(pageFiles)) {
+        if (cancelled) return;
+        try { await load(); } catch { /* offline or new version: the page loads when opened */ }
+      }
+    }, { timeout: 4000 });
+    return () => { cancelled = true; stopIdle(id); };
+  }, []);
+  return null;
+}
 
 function PageLoading() {
   return (
@@ -33,6 +70,7 @@ function PageLoading() {
 function App() {
   return (
     <BrowserRouter>
+      <PreloadPages />
       <Suspense fallback={<PageLoading />}>
       <Routes>
 

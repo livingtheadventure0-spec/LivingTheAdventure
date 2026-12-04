@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import API from "../api";
+import { forgetEvents } from "../utils/sharedData";
 import Navbar from "../components/Navbar/NavBar";
 import ImageUploadField from "./Imageuploadfield";
 import GalleryUploadField from "./Galleryuploadfield";
@@ -300,6 +301,7 @@ export default function CreateEventPage() {
                 ? await API.put(`/events/${eventRecordId}`, payload, config)
                 : await API.post("/events/", payload, config);
             const saved = res.data;
+            forgetEvents(); // the event list must show this change
 
             navigate(
                 saved?.event_id

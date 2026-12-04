@@ -1,8 +1,21 @@
+import { Suspense } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
 import { Lock } from "lucide-react";
 import Navbar from "./Navbar/NavBar";
 import { areaForPath, firstAllowedPath, useAccess } from "../access";
+
+/** While a page's code arrives, the menu bar stays in place (no blank screen). */
+function PageOpening() {
+    return (
+        <div className="min-h-screen bg-[#F3F6FB]">
+            <Navbar />
+            <div className="flex justify-center py-24" role="status" aria-label="Loading">
+                <span className="h-8 w-8 animate-spin rounded-full border-2 border-[#E3E8F0] border-t-[#0F3D91]" />
+            </div>
+        </div>
+    );
+}
 
 /** Signed in, and allowed to open this page (the backend checks again on every action). */
 function AreaGate({ children }) {
@@ -13,7 +26,7 @@ function AreaGate({ children }) {
     if (loading && !me) {
         return <div className="min-h-screen bg-[#F3F6FB]" aria-busy="true" />;
     }
-    if (!me || can(area)) return children;
+    if (!me || can(area)) return <Suspense fallback={<PageOpening />}>{children}</Suspense>;
 
     const home = firstAllowedPath(me);
     return (

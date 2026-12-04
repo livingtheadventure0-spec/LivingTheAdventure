@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import API from "../api";
+import { forgetEvents } from "../utils/sharedData";
 import Navbar from "../components/Navbar/NavBar";
 import EventScheduleSection from "../CreateEvent/Eventschedulesection";
 import { downloadEventPdf } from "../utils/eventPdf.js";
@@ -219,6 +220,7 @@ export default function EventDetailPage() {
         try {
             const token = localStorage.getItem("admin_token");
             await API.delete("/events/" + event.id, { headers: token ? { token } : {} });
+            forgetEvents(); // the event list must not show it any more
             navigate("/admin/events", { replace: true });
         } catch (err) {
             setError(err.readableMessage || err.response?.data?.detail || err.response?.data?.message || "Could not delete this event.");
