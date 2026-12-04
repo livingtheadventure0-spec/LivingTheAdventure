@@ -15,6 +15,10 @@
             "dest": "https://living-the-adventure.vercel.app/$1"
         },
         {
+            "src": "/sitemap.xml",
+            "dest": "https://living-the-adventure.vercel.app/sitemap.xml"
+        },
+        {
             "handle": "filesystem"
         },
         {
