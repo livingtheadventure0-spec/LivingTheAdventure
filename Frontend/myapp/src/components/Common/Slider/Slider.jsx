@@ -120,13 +120,12 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
         changeHero(next);
     };
 
-    // Every screen plays the light 720p copy (2-5 MB, starts within seconds) when
-    // there is one; the originals are 40-80 MB and often never start on normal
-    // Wi-Fi. The banner always plays muted, so the silent copy loses nothing.
-    // Phones never download the big original.
+    // Always the original upload at full quality. The banner photo stays on screen
+    // until the video is really playing, however long it takes to load.
+    // Phones on a very slow connection or with Data Saver keep the photo only.
     const heroVideo = isPhone
-        ? (activeHero.videoMobile && phoneVideoAllowed() ? activeHero.videoMobile : null)
-        : (activeHero.videoMobile || activeHero.video);
+        ? (phoneVideoAllowed() ? activeHero.video : null)
+        : activeHero.video;
 
     const isFavourite =
         favourites instanceof Set && activeHero?.eventId

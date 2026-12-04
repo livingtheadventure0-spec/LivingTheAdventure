@@ -366,8 +366,8 @@ function EventDetail() {
 
             <Hero
                 promo_video={
-                    // The light 720p copy starts within seconds; originals are 40-80 MB.
-                    event.promo_video_small_url || event.promo_video_url
+                    // The original upload at full quality; the poster shows until it is ready.
+                    event.promo_video_url
                 }
 
                 event_type={
