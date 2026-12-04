@@ -254,7 +254,7 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                     `}
                                     >
                                         <img
-                                            src={hero.thumbnail}
+                                            src={hero.thumbnailSmall || hero.thumbnail}
                                             alt={hero.title}
                                             width="96"
                                             height="64"

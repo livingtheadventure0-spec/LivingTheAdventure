@@ -107,7 +107,7 @@ function Hero({ heroType }) {
         return (
             <div className="
         bg-black text-white
-        min-h-[60vh] md:min-h-screen
+        min-h-screen
         flex items-center justify-center
       ">
                 <Spinner />

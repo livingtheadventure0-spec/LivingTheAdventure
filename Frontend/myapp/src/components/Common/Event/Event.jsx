@@ -95,7 +95,8 @@ const Event = ({ heroType }) => {
         }
     };
 
-    if (loading) return <div className="text-white text-center mt-20">
+    // As tall as the finished list, so the footer below does not jump when events arrive.
+    if (loading) return <div className="min-h-screen text-white text-center pt-20">
         <Spinner />
     </div>;
     if (error) return <div className="text-red-500 text-center mt-20">{error}</div>;
