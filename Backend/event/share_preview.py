@@ -121,6 +121,111 @@ def build_share_text(event, schedules: Iterable = (), now: Optional[datetime] = 
     return title, description
 
 
+SITE_NAME = "Living The Adventure"
+
+
+def next_window(schedules: Iterable, now: Optional[datetime] = None):
+    """(start, end) of the soonest active schedule that has not ended yet, or (None, None)."""
+    now = now or datetime.now(timezone.utc)
+    best = (None, None)
+    for schedule in schedules or []:
+        status = _clean(getattr(schedule, "status", "") or "").lower()
+        if status and status != "active":
+            continue
+        basic = (getattr(schedule, "schedule_data", None) or {}).get("basic_details") or {}
+        start = _parse_datetime(basic.get("start_datetime"))
+        end = _parse_datetime(basic.get("end_datetime")) or start
+        if not start or not end or end < now:
+            continue
+        if best[0] is None or start < best[0]:
+            best = (start, end)
+    return best
+
+
+def looks_like_keyword_list(text: str) -> bool:
+    """True for "gorakhgad trek, gorakhgad fort, trek to gorakhgad, ..." style text.
+
+    Google shows ~60 characters of a title and treats keyword lists as spam,
+    so those are not used as the page title or description.
+    """
+    separators = sum(text.count(mark) for mark in (",", "/", "|"))
+    return separators >= 3
+
+
+def google_text(event, schedules: Iterable = (), now: Optional[datetime] = None) -> tuple[str, str]:
+    """(page title, meta description) for Google, from the admin's search title/description.
+
+    Falls back to the event name and the share description when those are empty,
+    too long, or a keyword list.
+    """
+    name, share_description = build_share_text(event, schedules, now)
+    seo_title = _clean(getattr(event, "seo_title", ""))
+    title = seo_title if seo_title and len(seo_title) <= 70 and not looks_like_keyword_list(seo_title) else name
+    if SITE_NAME.lower() not in title.lower():
+        title = f"{title} | {SITE_NAME}"
+    seo_description = _clean(getattr(event, "seo_description", ""))
+    description = seo_description if len(seo_description) >= 50 and not looks_like_keyword_list(seo_description) else share_description
+    if len(description) > 300:
+        description = description[:297].rsplit(" ", 1)[0].rstrip(",.;") + "…"
+    return title, description
+
+
+def event_structured_data(event, schedules: Iterable, url: str, image: str = "",
+                          now: Optional[datetime] = None) -> Optional[dict]:
+    """schema.org Event for Google (dates, place, price). None when no upcoming date."""
+    start, end = next_window(schedules, now)
+    if not start:
+        return None
+    _, price = next_departure(schedules, now)
+    location = _clean(getattr(event, "location", "")).rstrip(".") or "India"
+    data = {
+        "@context": "https://schema.org",
+        "@type": "Event",
+        "name": _clean(getattr(event, "title", "")) or SITE_NAME,
+        "description": _clean(getattr(event, "short_description", "") or getattr(event, "seo_description", "")),
+        "startDate": start.astimezone(IST).isoformat(),
+        "endDate": (end or start).astimezone(IST).isoformat(),
+        "eventStatus": "https://schema.org/EventScheduled",
+        "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+        "location": {
+            "@type": "Place",
+            "name": location,
+            "address": {"@type": "PostalAddress", "addressLocality": location, "addressCountry": "IN"},
+        },
+        "organizer": {"@type": "Organization", "name": SITE_NAME, "url": "https://www.livingtheadventure.in"},
+        "url": url,
+    }
+    if image:
+        data["image"] = [image]
+    if price:
+        data["offers"] = {
+            "@type": "Offer",
+            "price": str(int(round(price))),
+            "priceCurrency": "INR",
+            "availability": "https://schema.org/InStock",
+            "url": url,
+        }
+    return data
+
+
+def inject_head(index_html: str, head_tags: str, title: str, description: str) -> str:
+    """Put the event's title/description into the website's index.html and add extra head tags."""
+    from html import escape
+    import re
+
+    safe_title = escape(title, quote=True)
+    safe_description = escape(description, quote=True)
+    page = re.sub(r"<title>.*?</title>", f"<title>{safe_title}</title>", index_html, count=1, flags=re.S)
+    page, found = re.subn(
+        r'<meta\s+name="description"\s+content="[^"]*"\s*/?>',
+        f'<meta name="description" content="{safe_description}" />',
+        page, count=1,
+    )
+    if not found:
+        head_tags = f'<meta name="description" content="{safe_description}" />\n' + head_tags
+    return page.replace("</head>", head_tags + "\n</head>", 1)
+
+
 def make_preview_jpeg(image_bytes: bytes) -> bytes:
     """Crop an image to 1200x630 and compress it below ~280 KB for link previews."""
     from PIL import Image, ImageOps  # imported lazily: only this endpoint needs Pillow
