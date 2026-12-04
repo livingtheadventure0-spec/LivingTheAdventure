@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from "react";
 import EventCollection from "../EventCollection/EventCollection";
-import fetchEvents from "./FetchEvent";
+import fetchEvents, { peekEvents } from "./FetchEvent";
 import Spinner from "../../Spinner/Spinner";
 import { useAuth } from "../../../context/AuthContext";
 import { fetchFavourites, toggleFavourite } from "../../../api/favourites";
 import { getApiErrorMessage } from "../../../api/errors.js";
 
 const Event = ({ heroType }) => {
-    const [events, setEvents] = useState([]);
-    const [loading, setLoading] = useState(true);
+    // Events already loaded (e.g. in the background) show at once.
+    const [events, setEvents] = useState(() => peekEvents(heroType) || []);
+    const [loading, setLoading] = useState(() => !peekEvents(heroType));
     const [error, setError] = useState(null);
     const [favourites, setFavourites] = useState(new Set());
 
@@ -19,7 +20,13 @@ const Event = ({ heroType }) => {
 
         const loadData = async () => {
             try {
-                setLoading(true);
+                const ready = peekEvents(heroType);
+                if (ready) {
+                    setEvents(ready);
+                    setLoading(false);
+                } else {
+                    setLoading(true);
+                }
                 setError(null);
 
                 const eventsData = await fetchEvents(heroType);

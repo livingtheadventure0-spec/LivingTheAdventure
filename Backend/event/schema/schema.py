@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Dict, List, Optional
 from uuid import UUID
 
 from pydantic import AnyUrl, BaseModel, ConfigDict, field_validator
@@ -156,5 +156,11 @@ class EventOut(EventBase):
     status: Optional[str] = None
     state: Optional[str] = None
     label: Optional[str] = None
+    # Lighter WebP copies of the photos (same size). Field name -> link, and a
+    # list lined up with gallery_image_urls (null where a photo has no copy).
+    webp_urls: Optional[Dict[str, str]] = None
+    gallery_webp_urls: Optional[List[Optional[str]]] = None
+    # Light 720p copy of the promo video (2-5 MB), when one has been made.
+    promo_video_small_url: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)

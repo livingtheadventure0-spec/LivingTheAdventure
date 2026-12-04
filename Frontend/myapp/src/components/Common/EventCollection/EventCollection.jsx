@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import CategoryRoller from "../../Common/Roller/CategoryRoller";
-import { fetchScheduleSummary, toCardEvent } from "../EventCard/eventCardData.js";
+import { fetchScheduleSummary, peekScheduleSummary, toCardEvent } from "../EventCard/eventCardData.js";
+import { preferWebp } from "../webp.js";
 
 const EventCollection = ({ heroType, data = [], favourites, onToggleFavourite }) => {
     // Category pages (Adventure, Trek, ...) use the same cards as View All,
     // with price and next date from the schedules. The home page keeps its posters.
     const useGridCards = heroType !== "home";
-    const [scheduleSummary, setScheduleSummary] = useState(null);
+    const [scheduleSummary, setScheduleSummary] = useState(() => peekScheduleSummary() || null);
 
     useEffect(() => {
         let mounted = true;
@@ -47,9 +48,9 @@ const EventCollection = ({ heroType, data = [], favourites, onToggleFavourite })
                 event_uuid: item.event_id,
                 event_type: item.event_type,
                 name: item.title,
-                imageUrl: item.cover_image_url,
+                imageUrl: preferWebp(item.cover_image_url, item.webp_urls?.cover_image_url),
                 // Tall cards show the vertical poster; the cover is the fallback.
-                posterUrl: item.poster_vertical_3_url || "",
+                posterUrl: preferWebp(item.poster_vertical_3_url, item.webp_urls?.poster_vertical_3_url),
                 description: item.short_description,
                 videoUrl: item.promo_video_url || "",
                 label: item.label || "",

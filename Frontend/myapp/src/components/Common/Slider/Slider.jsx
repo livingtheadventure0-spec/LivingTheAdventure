@@ -88,10 +88,13 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
         changeHero(next);
     };
 
-    // Phones never download the big original video.
+    // Every screen plays the light 720p copy (2-5 MB, starts within seconds) when
+    // there is one; the originals are 40-80 MB and often never start on normal
+    // Wi-Fi. The banner always plays muted, so the silent copy loses nothing.
+    // Phones never download the big original.
     const heroVideo = isPhone
         ? (activeHero.videoMobile && phoneVideoAllowed() ? activeHero.videoMobile : null)
-        : activeHero.video;
+        : (activeHero.videoMobile || activeHero.video);
 
     const isFavourite =
         favourites instanceof Set && activeHero?.eventId
@@ -115,17 +118,17 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                 />
 
                 {/* The video fades in over the photo only once it is really playing
-                    (so iPhones never show a play button). Phones get the small 720p copy,
-                    and only on a good connection; other screens get the original. */}
+                    (so iPhones never show a play button). All screens get the small 720p
+                    copy when there is one; phones only on a good connection. */}
                 {heroVideo && (
                     <video
-                        key={`${activeHero.id}-${isPhone ? "phone" : "full"}`}
+                        key={`${activeHero.id}-${heroVideo}`}
                         className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${videoPlaying && !fade ? "opacity-100" : "opacity-0"}`}
                         src={videoRequested ? heroVideo : undefined}
                         autoPlay
                         muted={!audioOn}
                         playsInline
-                        preload={isPhone ? "auto" : "metadata"}
+                        preload="auto"
                         aria-hidden="true"
                         onEnded={handleVideoEnd}
                         onPlaying={() => setVideoPlaying(true)}

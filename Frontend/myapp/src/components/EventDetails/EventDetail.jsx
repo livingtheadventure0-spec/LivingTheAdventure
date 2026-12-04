@@ -27,6 +27,7 @@ import {
 } from "../../api/errors.js";
 
 import { useAuth } from "../../context/AuthContext.jsx";
+import { preferWebp } from "../Common/webp.js";
 
 
 function EventDetail() {
@@ -365,7 +366,8 @@ function EventDetail() {
 
             <Hero
                 promo_video={
-                    event.promo_video_url
+                    // The light 720p copy starts within seconds; originals are 40-80 MB.
+                    event.promo_video_small_url || event.promo_video_url
                 }
 
                 event_type={
@@ -381,7 +383,7 @@ function EventDetail() {
                 }
 
                 event_poster={
-                    event.poster_horizontal_1_url
+                    preferWebp(event.poster_horizontal_1_url, event.webp_urls?.poster_horizontal_1_url)
                 }
             />
 
@@ -879,7 +881,7 @@ function EventDetail() {
                 }
 
                 gallery_image_urls={
-                    event.gallery_image_urls || []
+                    (event.gallery_image_urls || []).map((url, i) => preferWebp(url, event.gallery_webp_urls?.[i]))
                 }
             />
 

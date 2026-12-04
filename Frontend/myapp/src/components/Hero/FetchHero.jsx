@@ -1,7 +1,14 @@
 import { apiUrl } from "../../api/config.js";
 import { ApiError } from "../../api/errors.js";
+import { peek, shared } from "../../api/shared.js";
 
-const fetchHero = async (heroType) => {
+/** Banners for a page; shared, so a page opened again shows at once. */
+const fetchHero = (heroType) => shared(`heroes:${heroType}`, () => loadHero(heroType), 5 * 60_000);
+
+/** Banners already loaded for this page, or undefined. */
+export const peekHero = (heroType) => peek(`heroes:${heroType}`);
+
+const loadHero = async (heroType) => {
     let response = await fetch(
         apiUrl(`/heroes/by-type/${heroType}`),
         {

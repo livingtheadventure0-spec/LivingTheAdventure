@@ -1,7 +1,8 @@
 // Data helpers for the event card (status, price, next date, title tidy-up).
 import axios from "axios";
 import { apiUrl } from "../../../api/config.js";
-import { shared } from "../../../api/shared.js";
+import { peek, shared } from "../../../api/shared.js";
+import { preferWebp } from "../webp.js";
 
 // Booking status shown on each card, in the order the page lists them.
 export const STATUS = {
@@ -12,8 +13,11 @@ export const STATUS = {
 };
 
 export function fetchScheduleSummary() {
-    return shared("schedule-summary", loadScheduleSummary);
+    return shared("schedule-summary", loadScheduleSummary, 5 * 60_000);
 }
+
+/** Dates and prices already loaded, or undefined. */
+export const peekScheduleSummary = () => peek("schedule-summary");
 
 async function loadScheduleSummary() {
     const { data } = await axios.get(apiUrl("/event-schedules/"), { params: { limit: 500 } });
@@ -68,13 +72,15 @@ export function formatDuration(days, nights) {
 /** Turn an event from the API (plus the schedule summary) into what the card shows. */
 export function toCardEvent(raw, scheduleSummary) {
     const plan = scheduleSummary?.get?.(raw.event_id) || {};
+    const photo = (field) => preferWebp(raw[field], raw.webp_urls?.[field]);
+    const fallbackField = raw.cover_image_url ? "cover_image_url" : "poster_horizontal_1_url";
     return {
         id: raw.id,
         uuid: raw.event_id ?? raw.id,
         title: displayTitle(raw.title),
         // Cards are tall: use the vertical poster, falling back to the cover.
-        image: raw.poster_vertical_3_url || raw.cover_image_url || raw.poster_horizontal_1_url,
-        fallbackImage: raw.cover_image_url || raw.poster_horizontal_1_url || "",
+        image: photo(raw.poster_vertical_3_url ? "poster_vertical_3_url" : fallbackField),
+        fallbackImage: photo(fallbackField),
         location: String(raw.location || "").trim().replace(/\.$/, ""),
         duration: formatDuration(raw.duration_days, raw.duration_nights),
         difficulty: String(raw.adventure_difficulty_level || raw.trek_difficulty_level || raw.peak_difficulty_level || "").trim(),

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { FaMapMarkerAlt, FaRegClock, FaMountain, FaRegCalendarAlt } from "react-icons/fa";
 import { GoPlus, GoCheck } from "react-icons/go";
 import { STATUS, formatDate, formatPrice } from "./eventCardData.js";
+import Photo from "../Photo.jsx";
 
 function EventGridCard({ event, isFavourite, onToggleFavourite }) {
     const status = STATUS[event.status];
@@ -16,7 +17,7 @@ function EventGridCard({ event, isFavourite, onToggleFavourite }) {
             >
                 <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-neutral-800">
                     {event.image ? (
-                        <img
+                        <Photo
                             src={event.image}
                             alt=""
                             loading="lazy"

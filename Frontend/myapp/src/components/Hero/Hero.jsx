@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import fetchHero from "./FetchHero";
+import fetchHero, { peekHero } from "./FetchHero";
 import Spinner from "../Spinner/Spinner";
 import MainPage from "../Common/MainPage/MainPage";
 import { useAuth } from "../../context/AuthContext";
@@ -7,8 +7,9 @@ import { fetchFavourites, toggleFavourite } from "../../api/favourites";
 import { getApiErrorMessage } from "../../api/errors.js";
 
 function Hero({ heroType }) {
-    const [events, setEvents] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
+    // A page opened before shows its banners at once (no loading screen).
+    const [events, setEvents] = useState(() => peekHero(heroType) || []);
+    const [isLoading, setIsLoading] = useState(() => !peekHero(heroType));
     const [error, setError] = useState(null);
     const [favourites, setFavourites] = useState(new Set());
 
@@ -18,7 +19,13 @@ function Hero({ heroType }) {
         let isMounted = true;
 
         const loadData = async () => {
-            setIsLoading(true);
+            const ready = peekHero(heroType);
+            if (ready) {
+                setEvents(ready);
+                setIsLoading(false);
+            } else {
+                setIsLoading(true);
+            }
             setError(null);
 
             try {

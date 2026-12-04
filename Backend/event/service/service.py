@@ -10,6 +10,7 @@ from favourite.model.model import Favourite
 from schedule.model.model import EventSchedule
 from event.schema.schema import EventCreate, EventOut, EventUpdate
 from upload.s3 import private_media_url
+from upload.webp import small_video_url, webp_url
 
 
 _EVENT_URL_FIELDS = (
@@ -149,6 +150,16 @@ _EVENT_MEDIA_FIELDS = (
 def serialize_event_media(event: Event) -> dict:
     """Serialize an event with short-lived URLs for private S3 media."""
     data = EventOut.model_validate(event).model_dump()
+
+    # Lighter WebP copies (same size), worked out from the stored, unsigned URLs.
+    webp_urls = {}
+    for field in _EVENT_MEDIA_FIELDS:
+        copy = webp_url(data.get(field))
+        if copy:
+            webp_urls[field] = copy
+    data["webp_urls"] = webp_urls
+    data["gallery_webp_urls"] = [webp_url(url) for url in (data.get("gallery_image_urls") or [])]
+    data["promo_video_small_url"] = small_video_url(data.get("promo_video_url"))
 
     for field in _EVENT_MEDIA_FIELDS:
         data[field] = private_media_url(data.get(field))

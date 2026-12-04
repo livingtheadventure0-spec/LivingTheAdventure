@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { FaChevronLeft, FaChevronRight, FaTimes, FaImages, FaExpand } from "react-icons/fa";
+import Photo from "../../../Common/Photo.jsx";
 
 function formatActivity(activity) {
     if (typeof activity === "string" || typeof activity === "number") return String(activity);
@@ -83,7 +84,7 @@ function PhotoMosaic({ images, tall, onOpen, onShowAll }) {
                             aria-label={isLast ? `See all ${images.length} photos` : `Open photo ${index + 1} of ${images.length}`}
                             className={`group relative min-h-0 min-w-0 overflow-hidden rounded-2xl bg-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${tileClass(index)} ${narrowFix(index)}`}
                         >
-                            <img
+                            <Photo
                                 src={url}
                                 alt={`Event photo ${index + 1}`}
                                 loading="lazy"
@@ -144,7 +145,7 @@ function AllPhotos({ images, onClose, onOpen }) {
                         aria-label={`Open photo ${index + 1}`}
                         className="group relative mb-3 block w-full overflow-hidden rounded-xl bg-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:mb-4"
                     >
-                        <img
+                        <Photo
                             src={url}
                             alt={`Event photo ${index + 1}`}
                             loading="lazy"
@@ -217,7 +218,7 @@ function PhotoViewer({ images, index, onChange, onClose }) {
                         <FaChevronLeft aria-hidden="true" />
                     </button>
                 )}
-                <img
+                <Photo
                     key={images[index]}
                     src={images[index]}
                     alt={`Event photo ${index + 1} of ${count}`}
@@ -242,7 +243,7 @@ function PhotoViewer({ images, index, onChange, onClose }) {
                             aria-current={thumbIndex === index}
                             className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${thumbIndex === index ? "opacity-100 ring-2 ring-white" : "opacity-45 hover:opacity-80"}`}
                         >
-                            <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                            <Photo src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
                         </button>
                     ))}
                 </div>

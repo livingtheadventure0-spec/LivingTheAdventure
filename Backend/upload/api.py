@@ -12,8 +12,29 @@ from admin.service.access import require_area
 from database.database import get_db
 from upload.model import MediaAsset
 from upload.s3 import bucket, client, public_url, read_url
+from upload.webp import CACHE_CONTROL as WEBP_CACHE_CONTROL, remember_webp, to_webp, wants_webp, webp_key
 
 logger = logging.getLogger(__name__)
+
+# Photos up to this size also get a lighter WebP copy when uploaded.
+WEBP_MAX_SOURCE_BYTES = 40 * 1024 * 1024
+
+
+def save_webp_copy(key: str, original: bytes) -> None:
+    """Save <name>.webp next to a newly uploaded photo. Never fails the upload."""
+    try:
+        copy = to_webp(original, method=4)  # quicker setting so the upload stays fast
+        if copy is None:
+            return
+        new_key = webp_key(key)
+        client().put_object(
+            Bucket=bucket(), Key=new_key, Body=copy,
+            ContentType="image/webp", CacheControl=WEBP_CACHE_CONTROL,
+        )
+        remember_webp(new_key)
+    except Exception:  # noqa: BLE001 - the site simply uses the original
+        logger.exception("Could not make a WebP copy of %s", key)
+
 
 router = APIRouter(tags=["Media Upload"])
 
@@ -177,6 +198,12 @@ def register_uploaded_asset(
     try:
         digest = hashlib.sha256()
         response = client().get_object(Bucket=bucket(), Key=key)
+        # Keep the bytes of photos that will get a WebP copy (read once).
+        keep_bytes = (
+            content_type.startswith("image/") and wants_webp(key)
+            and size_bytes <= WEBP_MAX_SOURCE_BYTES
+        )
+        photo_parts = []
 
         # HTTPResponse and botocore StreamingBody do not expose the same
         # chunking API. Read fixed-size chunks for compatibility and to avoid
@@ -187,6 +214,8 @@ def register_uploaded_asset(
                 if not chunk:
                     break
                 digest.update(chunk)
+                if keep_bytes:
+                    photo_parts.append(chunk)
 
         sha256 = digest.hexdigest()
     except Exception as exc:
@@ -234,6 +263,9 @@ def register_uploaded_asset(
             status_code=500,
             detail="Could not save media metadata.",
         ) from exc
+
+    if keep_bytes:
+        save_webp_copy(key, b"".join(photo_parts))
 
     return {"success": True, "reused": False, **serialize_asset(asset)}
 

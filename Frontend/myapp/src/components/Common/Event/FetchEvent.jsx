@@ -1,9 +1,12 @@
 import axios from "axios";
 import { apiUrl } from "../../../api/config.js";
 import { ApiError } from "../../../api/errors.js";
-import { shared } from "../../../api/shared.js";
+import { peek, shared } from "../../../api/shared.js";
 
-const fetchEvents = (event_type) => shared(`events:${event_type}`, () => loadEvents(event_type));
+const fetchEvents = (event_type) => shared(`events:${event_type}`, () => loadEvents(event_type), 5 * 60_000);
+
+/** Events already loaded for this page, or undefined. */
+export const peekEvents = (event_type) => peek(`events:${event_type}`);
 
 const loadEvents = async (event_type) => {
     try {
