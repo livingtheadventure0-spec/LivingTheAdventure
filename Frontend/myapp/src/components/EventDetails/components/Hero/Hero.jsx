@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Photo from "../../../Common/Photo.jsx";
 
 function Hero({
     promo_video,
@@ -45,7 +46,7 @@ function Hero({
         <section className="relative isolate flex min-h-[min(780px,88svh)] w-full items-center justify-center overflow-hidden bg-black px-4 py-20 sm:px-6 sm:py-24 md:min-h-[80vh] md:px-8">
             {/* Load the poster first; it is the immediate visual fallback. */}
             {event_poster && (
-                <img
+                <Photo
                     src={event_poster}
                     alt={event_title || "Event poster"}
                     width="1920"

@@ -6,7 +6,11 @@ import Logo from '../Common/Logo/logo';
 import AuthButton from '../../Authentication/authButton';
 import { useAuth } from '../../context/AuthContext';
 import fetchEvents from '../Common/Event/FetchEvent';
+import fetchHero from '../Hero/FetchHero';
 import { fetchScheduleSummary } from '../Common/EventCard/eventCardData.js';
+
+// Pages in the menu (their banner type).
+const MENU_PAGES = ['home', 'trip', 'trek', 'adventure', 'peek', 'parkdev'];
 
 function Home({ heroType }) {
     const { user } = useAuth();
@@ -16,7 +20,25 @@ function Home({ heroType }) {
     useEffect(() => {
         fetchEvents(heroType).catch(() => {});
         fetchScheduleSummary().catch(() => {});
+        // A new menu page starts at the top, like a fresh page.
+        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     }, [heroType]);
+
+    // Once this page has loaded, quietly get the other menu pages ready
+    // (small lists only, no photos) so tapping the menu opens them at once.
+    useEffect(() => {
+        const prepare = () => {
+            for (const type of MENU_PAGES) {
+                fetchHero(type).catch(() => {});
+                fetchEvents(type).catch(() => {});
+            }
+            import("../EventDetails/EventDetail.jsx").catch(() => {});
+        };
+        const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
+        const cancel = window.cancelIdleCallback || clearTimeout;
+        const id = idle(prepare, { timeout: 3000 });
+        return () => cancel(id);
+    }, []);
     return (
         <main className="relative flex flex-col min-h-screen bg-black">
 

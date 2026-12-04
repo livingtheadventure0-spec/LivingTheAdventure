@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { GoPlus, GoCheck } from "react-icons/go";
 import { FaArrowRight, FaMapMarkerAlt, FaMountain, FaRegCalendarAlt, FaRegClock } from "react-icons/fa";
 import { STATUS, displayTitle, formatDate, formatPrice } from "./eventCardData.js";
+import Photo from "../Photo.jsx";
 
 /**
  * Home page poster card. On desktop, hovering lifts the card, slowly zooms the
@@ -31,7 +32,7 @@ function VerticalEventCard({ item, card, isFavourite, onToggleFavourite }) {
                     className="block rounded-2xl transition-transform duration-500 ease-out active:scale-[0.97] lg:rounded-xl lg:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:group-hover/card:-translate-y-1.5"
                 >
                     <div className="relative aspect-[2/3] overflow-hidden rounded-2xl bg-neutral-900 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.95)] ring-1 ring-white/10 lg:rounded-xl lg:shadow-none lg:ring-white/0 transition-[box-shadow,ring-color] duration-500 lg:group-hover/card:shadow-[0_24px_50px_-12px_rgba(0,0,0,0.9)] lg:group-hover/card:ring-white/25">
-                        <img
+                        <Photo
                             src={item.posterUrl || item.imageUrl}
                             alt=""
                             width="208"
