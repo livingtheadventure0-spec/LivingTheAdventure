@@ -23,6 +23,16 @@ export function fmtDayTime(value) {
     return d ? `${fmtDay(value, { year: undefined })}, ${fmtTime(value)}` : "—";
 }
 
+/** True when a pickup is on an earlier calendar day than the trip start (e.g. the night before). */
+export function isNightBefore(pickupValue, tripStart) {
+    const p = parseDate(pickupValue);
+    const s = parseDate(tripStart);
+    if (!p || !s) return false;
+    return new Date(p.getFullYear(), p.getMonth(), p.getDate()) < new Date(s.getFullYear(), s.getMonth(), s.getDate());
+}
+
+const nightNote = (trip, pickupValue) => (isNightBefore(pickupValue, trip.start_datetime) ? " — the night before the trip" : "");
+
 export function tripDates(trip) {
     const start = fmtDay(trip.start_datetime);
     const endD = parseDate(trip.end_datetime);
@@ -69,7 +79,7 @@ export function departureMessage(trip, booking) {
 
     if (pickup) {
         lines.push(`🚌 *Pickup:* ${pickup.pickup_point}${pickup.city_name ? `, ${pickup.city_name}` : ""}`);
-        lines.push(`🕒 *Time:* ${fmtDayTime(pickup.pickup_datetime)}${s.reporting_minutes ? ` (please reach ${s.reporting_minutes} min early)` : ""}`);
+        lines.push(`🕒 *Time:* ${fmtDayTime(pickup.pickup_datetime)}${nightNote(trip, pickup.pickup_datetime)}${s.reporting_minutes ? ` (please reach ${s.reporting_minutes} min early)` : ""}`);
         const note = s.pickup_notes?.[pickup.pickup_uuid];
         if (note) lines.push(`📍 *Meeting spot:* ${note}`);
         if (pickup.address) lines.push(`🏠 *Address:* ${pickup.address}`);
@@ -79,7 +89,7 @@ export function departureMessage(trip, booking) {
         lines.push("🚌 *Pickup points:*");
         for (const p of trip.pickups) {
             const note = s.pickup_notes?.[p.pickup_uuid];
-            lines.push(`• ${p.pickup_point}${p.city_name ? `, ${p.city_name}` : ""} — ${fmtDayTime(p.pickup_datetime)}${note ? ` (${note})` : ""}`);
+            lines.push(`• ${p.pickup_point}${p.city_name ? `, ${p.city_name}` : ""} — ${fmtDayTime(p.pickup_datetime)}${isNightBefore(p.pickup_datetime, trip.start_datetime) ? " (night before)" : ""}${note ? ` (${note})` : ""}`);
         }
         if (s.reporting_minutes) lines.push(`Please reach your pickup ${s.reporting_minutes} min early.`);
     }
@@ -149,7 +159,7 @@ export function rosterRows(trip) {
         const note = g.pickup ? s.pickup_notes?.[g.pickup.pickup_uuid] : "";
         const title = g.pickup
             ? [
-                `${fmtDayTime(g.pickup.pickup_datetime)} · ${g.pickup.pickup_point}${g.pickup.city_name ? `, ${g.pickup.city_name}` : ""}`,
+                `${fmtDayTime(g.pickup.pickup_datetime)}${isNightBefore(g.pickup.pickup_datetime, trip.start_datetime) ? " (night before)" : ""} · ${g.pickup.pickup_point}${g.pickup.city_name ? `, ${g.pickup.city_name}` : ""}`,
                 `${total} ${total === 1 ? "person" : "people"}`,
                 note ? `Meet: ${note}` : "",
             ].filter(Boolean).join("   |   ")

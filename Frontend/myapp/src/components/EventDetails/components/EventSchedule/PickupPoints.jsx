@@ -7,10 +7,19 @@ import {
 import DiscountList from "./DiscountList.jsx";
 
 
+// Pickups often leave the night before the trip day: say so clearly.
+function dayBefore(pickupValue, eventStart) {
+    const p = new Date(pickupValue);
+    const s = new Date(eventStart);
+    if (Number.isNaN(p.getTime()) || Number.isNaN(s.getTime())) return false;
+    return new Date(p.getFullYear(), p.getMonth(), p.getDate()) < new Date(s.getFullYear(), s.getMonth(), s.getDate());
+}
+
 function PickupPoints({
     pickups = [],
     selectedPickup,
     onSelectPickup,
+    eventStart,
 }) {
 
     return (
@@ -120,9 +129,14 @@ function PickupPoints({
                                     <MdOutlineAccessTime />
 
                                     {new Date(pickup.pickup_datetime).toLocaleString("en-IN", {
-                                        day: "2-digit", month: "short", year: "numeric",
+                                        weekday: "short", day: "2-digit", month: "short", year: "numeric",
                                         hour: "2-digit", minute: "2-digit",
                                     })}
+                                    {dayBefore(pickup.pickup_datetime, eventStart) && (
+                                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                                            Night before the trip
+                                        </span>
+                                    )}
                                 </span>
 
 

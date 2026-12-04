@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-    AlertTriangle, CalendarDays, Check, Lock, ChevronLeft, ChevronRight, Copy, Download, MapPin, MessageCircle,
+    AlertTriangle, CalendarDays, Check, Lock, Moon, ChevronLeft, ChevronRight, Copy, Download, MapPin, MessageCircle,
     Phone, Printer, Save, Users, X,
 } from "lucide-react";
 import API from "../api";
@@ -36,8 +36,19 @@ function monthGrid(month) {
     });
 }
 
+/** First day the team is busy: the earliest pickup if it is before the trip day. */
+function pickupNightKey(trip) {
+    const p = parseDate(trip.first_pickup_datetime);
+    const s = parseDate(trip.start_datetime);
+    if (!p || !s) return null;
+    const pd = new Date(p.getFullYear(), p.getMonth(), p.getDate());
+    return pd < new Date(s.getFullYear(), s.getMonth(), s.getDate()) ? dayKey(pd) : null;
+}
+
 function daysOf(trip) {
-    const start = parseDate(trip.start_datetime);
+    const night = parseDate(trip.first_pickup_datetime);
+    const start0 = parseDate(trip.start_datetime);
+    const start = pickupNightKey(trip) && night ? night : start0;
     const end = parseDate(trip.end_datetime) || start;
     if (!start) return [];
     const out = [];
@@ -204,7 +215,7 @@ function TripDetailsForm({ trip, onSaved }) {
                     <p className="mb-3 text-xs text-[#5B6475]">Exactly where to stand, so people find the group easily.</p>
                     <div className="space-y-3">
                         {trip.pickups.map((p) => (
-                            <Field key={p.pickup_uuid} label={`${fmtTime(p.pickup_datetime)} · ${p.pickup_point}${p.city_name ? `, ${p.city_name}` : ""}`}>
+                            <Field key={p.pickup_uuid} label={`${fmtDayTime(p.pickup_datetime)} · ${p.pickup_point}${p.city_name ? `, ${p.city_name}` : ""}`}>
                                 <input value={form.pickup_notes?.[p.pickup_uuid] || ""} onChange={setNote(p.pickup_uuid)} placeholder="e.g. Outside McDonald's, east exit" className={inputClass} />
                             </Field>
                         ))}
@@ -577,16 +588,18 @@ export default function TripsPage() {
                                     <div className={`mb-1 flex h-6 w-6 items-center justify-center rounded-full text-xs ${key === todayKey ? "bg-[#0F3D91] font-semibold text-white" : inMonth ? "text-[#0F172A]" : "text-[#94A3B8]"}`}>{d.getDate()}</div>
                                     <div className="space-y-1">
                                         {items.slice(0, 3).map((t) => {
+                                            const pickupNight = pickupNightKey(t) === key;
                                             const starts = daysOf(t)[0] === key;
                                             return (
                                                 <button
                                                     key={t.schedule_id}
                                                     type="button"
                                                     onClick={() => setOpenId(t.schedule_id)}
-                                                    title={`${t.event_title} · ${t.people} going`}
+                                                    title={pickupNight ? `${t.event_title} · pickup starts ${fmtTime(t.first_pickup_datetime)} tonight · ${t.people} going` : `${t.event_title} · ${t.people} going`}
                                                     className={`flex w-full items-center gap-1.5 rounded-lg px-1.5 py-1 text-left text-[11px] leading-tight transition-colors ${starts ? "bg-[#EAF0FB] text-[#0F172A] hover:bg-[#DCE6F8]" : "bg-[#F3F6FB] text-[#5B6475] hover:bg-[#EAF0FB]"}`}
                                                 >
                                                     <StatusDot trip={t} />
+                                                    {pickupNight && <Moon size={11} className="shrink-0 text-[#5B6475]" aria-label="Pickup night" />}
                                                     <span className="min-w-0 flex-1 truncate font-medium">{t.event_title}</span>
                                                     {starts && <span className="shrink-0 text-[#5B6475]">{t.people}</span>}
                                                 </button>
@@ -619,6 +632,7 @@ export default function TripsPage() {
                                         <div className="min-w-0 flex-1">
                                             <p className="truncate text-sm font-semibold text-[#0F172A]">{t.event_title}</p>
                                             <p className="text-xs text-[#5B6475]">{tripDates(t)}{t.coordinator_name ? ` · Coordinator: ${t.coordinator_name}` : ""}</p>
+                                            {pickupNightKey(t) && <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-[#B45309]"><Moon size={12} />Pickup starts the night before: {fmtDayTime(t.first_pickup_datetime)}</p>}
                                         </div>
                                         <div className="shrink-0 text-right">
                                             <p className="text-sm font-semibold text-[#0F172A]">{t.people}{capacity ? <span className="font-normal text-[#5B6475]">/{capacity}</span> : null}</p>

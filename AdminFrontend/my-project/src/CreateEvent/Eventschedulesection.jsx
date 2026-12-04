@@ -230,7 +230,7 @@ function PickupCard({ pickup, index, onChange, onRemove }) {
                 <Field label="City">
                     <input value={pickup.city_name} onChange={set("city_name")} placeholder="Mumbai" className={inputClass} />
                 </Field>
-                <Field label="Pickup date & time" hint="Customers see this time when they choose a pickup.">
+                <Field label="Pickup date & time" hint="Can be the night before the trip, e.g. 10:00 pm the previous day. Customers see this date and time.">
                     <input type="datetime-local" value={pickup.pickup_datetime} onChange={set("pickup_datetime")} className={inputClass} />
                 </Field>
                 <Field label="Price per person (₹)" hint="The price customers pay from this pickup. The lowest one shows on the event card.">
