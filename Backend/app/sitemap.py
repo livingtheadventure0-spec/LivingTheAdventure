@@ -2,6 +2,9 @@
 
 The website (www.livingtheadventure.in) forwards /sitemap.xml here, so new
 events are listed automatically without redeploying the site.
+
+Each event also lists its poster (Google image sitemap), using the same lasting
+link as the page's share preview: the stored S3 links expire after a few hours.
 """
 from xml.sax.saxutils import escape
 
@@ -37,11 +40,15 @@ def sitemap(db: Session = Depends(get_db)):
         changed = getattr(event, "updated_at", None) or getattr(event, "created_at", None)
         lastmod = f"<lastmod>{changed.date().isoformat()}</lastmod>" if changed else ""
         loc = escape(f"{SITE}/eventDetails/{event.id}")
-        rows.append(f"<url><loc>{loc}</loc>{lastmod}<changefreq>weekly</changefreq><priority>0.9</priority></url>")
+        image = ""
+        if event.poster_horizontal_1_url or event.cover_image_url:
+            image = f"<image:image><image:loc>{SITE}/api/events/{event.id}/share-image.jpg</image:loc></image:image>"
+        rows.append(f"<url><loc>{loc}</loc>{lastmod}<changefreq>weekly</changefreq><priority>0.9</priority>{image}</url>")
 
     body = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'
+        ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
         + "\n".join(rows)
         + "\n</urlset>\n"
     )
