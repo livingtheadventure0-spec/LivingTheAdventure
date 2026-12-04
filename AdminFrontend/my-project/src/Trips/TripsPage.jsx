@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-    AlertTriangle, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Download, MapPin, MessageCircle,
+    AlertTriangle, CalendarDays, Check, Lock, ChevronLeft, ChevronRight, Copy, Download, MapPin, MessageCircle,
     Phone, Printer, Save, Users, X,
 } from "lucide-react";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
 import {
-    departureMessage, downloadRosterCsv, fmtDayTime, fmtTime, groupByPickup, missingDetails, parseDate,
+    coordinatorReady, departureMessage, downloadRoster, fmtDayTime, fmtTime, groupByPickup, missingDetails, parseDate,
     printTripSheet, tripDates, whatsappLink,
 } from "./tripText";
 
@@ -70,11 +70,77 @@ function Field({ label, hint, children, className = "" }) {
     );
 }
 
+/** Name box that suggests saved coordinators; picking one fills the phone too. */
+function CoordinatorNameInput({ value, phone, onPick, onChange, saved, onDelete, required, placeholder }) {
+    const [open, setOpen] = useState(false);
+    const q = (value || "").trim().toLowerCase();
+    const qDigits = q.replace(/\D/g, "");
+    const matches = saved
+        .filter((c) => !(c.name === value && c.phone === phone))
+        .filter((c) => !q || c.name.toLowerCase().includes(q) || (qDigits.length >= 3 && c.phone.replace(/\D/g, "").includes(qDigits)))
+        .slice(0, 6);
+    return (
+        <div className="relative">
+            <input
+                required={required}
+                value={value || ""}
+                onChange={(e) => { onChange(e.target.value); setOpen(true); }}
+                onFocus={() => setOpen(true)}
+                onBlur={() => setOpen(false)}
+                onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
+                placeholder={placeholder}
+                autoComplete="off"
+                className={inputClass}
+            />
+            {open && matches.length > 0 && (
+                <ul className="absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-auto rounded-xl border border-[#E3E8F0] bg-white py-1 shadow-lg" onMouseDown={(e) => e.preventDefault()}>
+                    <li className="px-3 pb-1 pt-1.5 text-[11px] font-medium text-[#5B6475]">Saved coordinators</li>
+                    {matches.map((c) => (
+                        <li key={c.id} className="flex items-center gap-1 pr-1.5 hover:bg-[#F3F6FB]">
+                            <button type="button" onClick={() => { onPick(c); setOpen(false); }} className="min-w-0 flex-1 px-3 py-2 text-left">
+                                <span className="block truncate text-sm font-medium text-[#0F172A]">{c.name}</span>
+                                <span className="block text-xs text-[#5B6475]">{c.phone}</span>
+                            </button>
+                            <button type="button" onClick={() => onDelete(c)} aria-label={`Remove ${c.name} from saved coordinators`} title="Remove from list" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#5B6475] hover:bg-[#C2362F]/10 hover:text-[#C2362F]">
+                                <X size={14} />
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
 function TripDetailsForm({ trip, onSaved }) {
     const [form, setForm] = useState(() => ({ ...trip.sheet, pickup_notes: { ...(trip.sheet.pickup_notes || {}) } }));
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState(null);
     const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+    const [savedCoordinators, setSavedCoordinators] = useState([]);
+    useEffect(() => {
+        let active = true;
+        API.get("/trips/coordinators")
+            .then(({ data }) => { if (active) setSavedCoordinators(data.coordinators || []); })
+            .catch(() => {});
+        return () => { active = false; };
+    }, []);
+    const removeCoordinator = async (c) => {
+        setSavedCoordinators((list) => list.filter((x) => x.id !== c.id));
+        try {
+            await API.delete(`/trips/coordinators/${c.id}`);
+        } catch {
+            setSavedCoordinators((list) => (list.some((x) => x.id === c.id) ? list : [...list, c]));
+        }
+    };
+    const coordinatorProps = (nameKey, phoneKey) => ({
+        value: form[nameKey],
+        phone: form[phoneKey],
+        saved: savedCoordinators,
+        onDelete: removeCoordinator,
+        onChange: (v) => setForm((f) => ({ ...f, [nameKey]: v })),
+        onPick: (c) => setForm((f) => ({ ...f, [nameKey]: c.name, [phoneKey]: c.phone })),
+    });
     const setNote = (uuid) => (e) => setForm((f) => ({ ...f, pickup_notes: { ...f.pickup_notes, [uuid]: e.target.value } }));
 
     const save = async (e) => {
@@ -92,7 +158,10 @@ function TripDetailsForm({ trip, onSaved }) {
                 driver_phone: form.driver_phone || null,
                 reporting_minutes: form.reporting_minutes === "" || form.reporting_minutes === null || form.reporting_minutes === undefined ? null : Number(form.reporting_minutes),
                 emergency_contact: form.emergency_contact || null,
-                things_to_carry: form.things_to_carry || null,
+                // Unchanged from the event's list: store nothing, so later event edits still show here.
+                things_to_carry: (form.things_to_carry || "").trim() && (form.things_to_carry || "").trim() !== (trip.event_things_to_carry || "").trim()
+                    ? form.things_to_carry
+                    : null,
                 instructions: form.instructions || null,
                 pickup_notes: form.pickup_notes || {},
             };
@@ -109,11 +178,12 @@ function TripDetailsForm({ trip, onSaved }) {
     return (
         <form onSubmit={save} className="space-y-6">
             <section>
-                <h4 className="mb-3 text-sm font-semibold text-[#0F172A]">Coordinators</h4>
+                <h4 className="text-sm font-semibold text-[#0F172A]">Coordinators</h4>
+                <p className="mb-3 mt-0.5 text-xs text-[#5B6475]">Required: WhatsApp messages stay locked until the coordinator's name and phone are saved. People you save here are suggested next time.</p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Field label="Trip coordinator *"><input value={form.coordinator_name || ""} onChange={set("coordinator_name")} placeholder="Full name" className={inputClass} /></Field>
-                    <Field label="Coordinator phone *"><input type="tel" value={form.coordinator_phone || ""} onChange={set("coordinator_phone")} placeholder="98765 43210" className={inputClass} /></Field>
-                    <Field label="Co-coordinator"><input value={form.second_coordinator_name || ""} onChange={set("second_coordinator_name")} placeholder="Optional" className={inputClass} /></Field>
+                    <Field label="Trip coordinator *"><CoordinatorNameInput required placeholder="Full name" {...coordinatorProps("coordinator_name", "coordinator_phone")} /></Field>
+                    <Field label="Coordinator phone *"><input required type="tel" inputMode="tel" pattern="[^0-9]*([0-9][^0-9]*){10,}" title="Enter a phone number with at least 10 digits" value={form.coordinator_phone || ""} onChange={set("coordinator_phone")} placeholder="98765 43210" className={inputClass} /></Field>
+                    <Field label="Co-coordinator"><CoordinatorNameInput placeholder="Optional" {...coordinatorProps("second_coordinator_name", "second_coordinator_phone")} /></Field>
                     <Field label="Co-coordinator phone"><input type="tel" value={form.second_coordinator_phone || ""} onChange={set("second_coordinator_phone")} placeholder="Optional" className={inputClass} /></Field>
                 </div>
             </section>
@@ -144,7 +214,21 @@ function TripDetailsForm({ trip, onSaved }) {
 
             <section className="grid grid-cols-1 gap-3">
                 <h4 className="text-sm font-semibold text-[#0F172A]">For customers</h4>
-                <Field label="Things to carry"><textarea rows={3} value={form.things_to_carry || ""} onChange={set("things_to_carry")} placeholder={"2 litres of water, torch, rain jacket, ID card"} className={inputClass} /></Field>
+                <Field
+                    label="Things to carry"
+                    hint={trip.event_things_to_carry
+                        ? ((form.things_to_carry || "").trim() === trip.event_things_to_carry.trim()
+                            ? "Filled from this event's page. Edit it here only if this date needs something different."
+                            : null)
+                        : "This event has no 'Things to carry' list yet. Add one here, or on the event page."}
+                >
+                    <textarea rows={5} value={form.things_to_carry || ""} onChange={set("things_to_carry")} placeholder={"2 litres of water, torch, rain jacket, ID card"} className={inputClass} />
+                </Field>
+                {trip.event_things_to_carry && (form.things_to_carry || "").trim() !== trip.event_things_to_carry.trim() && (
+                    <button type="button" onClick={() => setForm((f) => ({ ...f, things_to_carry: trip.event_things_to_carry }))} className="-mt-1 justify-self-start text-xs font-medium text-[#1E4FB4] hover:underline">
+                        Use the event's list again
+                    </button>
+                )}
                 <Field label="Important instructions"><textarea rows={3} value={form.instructions || ""} onChange={set("instructions")} placeholder={"Wear trekking shoes. No alcohol. Bus leaves on time."} className={inputClass} /></Field>
                 <Field label="Emergency contact" hint="Office or backup number for the day."><input value={form.emergency_contact || ""} onChange={set("emergency_contact")} placeholder="Office: 98765 00000" className={inputClass} /></Field>
             </section>
@@ -163,7 +247,8 @@ function TripDetailsForm({ trip, onSaved }) {
     );
 }
 
-function PeopleList({ trip, onToggleSent }) {
+function PeopleList({ trip, onToggleSent, onOpenDetails }) {
+    const canSend = coordinatorReady(trip);
     const going = trip.roster.filter((r) => r.going);
     const unpaid = trip.roster.filter((r) => !r.going);
     const missing = missingDetails(trip);
@@ -175,10 +260,17 @@ function PeopleList({ trip, onToggleSent }) {
 
     return (
         <div className="space-y-5">
-            {missing.length > 0 && going.length > 0 && (
+            {!canSend && going.length > 0 && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#C2362F]/20 bg-[#C2362F]/[0.06] px-4 py-3 text-sm text-[#9F2A24]">
+                    <Lock size={16} className="shrink-0" />
+                    <span className="flex-1">WhatsApp messages are locked. Add the <b>trip coordinator's name and phone</b> first.</span>
+                    <button type="button" onClick={onOpenDetails} className="rounded-lg bg-[#0F3D91] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E4FB4]">Add coordinator</button>
+                </div>
+            )}
+            {canSend && missing.length > 0 && going.length > 0 && (
                 <div className="flex gap-2.5 rounded-xl border border-[#D97706]/25 bg-[#FEF4E6] px-4 py-3 text-sm text-[#92400E]">
                     <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-                    <span>Before sending messages, add the {missing.join(" and ")} in <b>Trip details</b>.</span>
+                    <span>Tip: add the {missing.join(" and ")} in <b>Trip details</b> before sending.</span>
                 </div>
             )}
             {going.length > 0 && (
@@ -211,7 +303,12 @@ function PeopleList({ trip, onToggleSent }) {
                                         <p className="text-xs text-[#5B6475]">{r.phone ? <a href={`tel:${r.phone}`} className="hover:underline">{r.phone}</a> : "No phone"}{r.email ? ` · ${r.email}` : ""}</p>
                                     </div>
                                     <div className="flex items-center gap-2">
-                                        {r.phone && (
+                                        {r.phone && !canSend && (
+                                            <button type="button" disabled title="Add the trip coordinator's name and phone first" className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-[#E3E8F0] px-2.5 py-1.5 text-xs font-medium text-[#9AA3B2]">
+                                                <Lock size={13} />WhatsApp
+                                            </button>
+                                        )}
+                                        {r.phone && canSend && (
                                             <a
                                                 href={whatsappLink(r.phone, departureMessage(trip, r))}
                                                 target="_blank"
@@ -255,7 +352,8 @@ function PeopleList({ trip, onToggleSent }) {
     );
 }
 
-function GroupMessage({ trip }) {
+function GroupMessage({ trip, onOpenDetails }) {
+    const canSend = coordinatorReady(trip);
     const text = departureMessage(trip, null);
     const [copied, setCopied] = useState(false);
     const copy = async () => {
@@ -271,9 +369,17 @@ function GroupMessage({ trip }) {
         <div className="space-y-3">
             <p className="text-sm text-[#5B6475]">For a WhatsApp group or broadcast. Each person's own message (with their pickup) is on the <b>People</b> tab.</p>
             <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-2xl border border-[#E3E8F0] bg-[#F8FAFD] p-4 font-sans text-sm leading-6 text-[#0F172A]">{text}</pre>
-            <button type="button" onClick={copy} className="inline-flex items-center gap-2 rounded-xl bg-[#0F3D91] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1E4FB4]">
-                {copied ? <Check size={15} /> : <Copy size={15} />}{copied ? "Copied" : "Copy message"}
-            </button>
+            {canSend ? (
+                <button type="button" onClick={copy} className="inline-flex items-center gap-2 rounded-xl bg-[#0F3D91] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1E4FB4]">
+                    {copied ? <Check size={15} /> : <Copy size={15} />}{copied ? "Copied" : "Copy message"}
+                </button>
+            ) : (
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#C2362F]/20 bg-[#C2362F]/[0.06] px-4 py-3 text-sm text-[#9F2A24]">
+                    <Lock size={16} className="shrink-0" />
+                    <span className="flex-1">Add the trip coordinator's name and phone before sending this message.</span>
+                    <button type="button" onClick={onOpenDetails} className="rounded-lg bg-[#0F3D91] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E4FB4]">Add coordinator</button>
+                </div>
+            )}
         </div>
     );
 }
@@ -349,7 +455,7 @@ function TripPanel({ scheduleId, onClose, onChanged }) {
                 {trip && (
                     <>
                         <div className="flex flex-wrap items-center gap-2 border-b border-[#E3E8F0] px-5 py-3 sm:px-6">
-                            <button type="button" onClick={() => downloadRosterCsv(trip)} disabled={!going} className="inline-flex items-center gap-1.5 rounded-xl border border-[#E3E8F0] px-3 py-2 text-sm font-medium text-[#0F172A] hover:bg-[#F3F6FB] disabled:opacity-40"><Download size={15} />Roster (Excel)</button>
+                            <button type="button" onClick={() => downloadRoster(trip)} disabled={!going} className="inline-flex items-center gap-1.5 rounded-xl border border-[#E3E8F0] px-3 py-2 text-sm font-medium text-[#0F172A] hover:bg-[#F3F6FB] disabled:opacity-40"><Download size={15} />Roster (Excel)</button>
                             <button type="button" onClick={() => setPrintBlocked(!printTripSheet(trip))} className="inline-flex items-center gap-1.5 rounded-xl border border-[#E3E8F0] px-3 py-2 text-sm font-medium text-[#0F172A] hover:bg-[#F3F6FB]"><Printer size={15} />Print / PDF</button>
                             {trip.sheet.coordinator_phone && <a href={`tel:${trip.sheet.coordinator_phone}`} className="inline-flex items-center gap-1.5 rounded-xl border border-[#E3E8F0] px-3 py-2 text-sm font-medium text-[#0F172A] hover:bg-[#F3F6FB]"><Phone size={15} />Call coordinator</a>}
                             {printBlocked && <span className="text-xs text-[#B42318]">Allow pop-ups to print.</span>}
@@ -371,9 +477,9 @@ function TripPanel({ scheduleId, onClose, onChanged }) {
                         </div>
 
                         <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
-                            {tab === "people" && <PeopleList trip={trip} onToggleSent={toggleSent} />}
+                            {tab === "people" && <PeopleList trip={trip} onToggleSent={toggleSent} onOpenDetails={() => setTab("details")} />}
                             {tab === "details" && <TripDetailsForm key={trip.sheet.updated_at || "new"} trip={trip} onSaved={saved} />}
-                            {tab === "message" && <GroupMessage trip={trip} />}
+                            {tab === "message" && <GroupMessage trip={trip} onOpenDetails={() => setTab("details")} />}
                         </div>
                     </>
                 )}

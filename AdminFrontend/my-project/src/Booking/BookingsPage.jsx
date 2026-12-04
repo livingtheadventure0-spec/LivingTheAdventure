@@ -3,11 +3,13 @@ import { Search, RefreshCw, Download, CalendarDays, ExternalLink, MapPin, Users,
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
 
+// Colours come from CSS variables so the page follows light / dark mode (see index.css).
 const C = {
-  cream: "#F3F6FB", card: "#FFFFFF", navy: "#0F3D91", ink: "#1E293B",
-  gold: "#1E4FB4", border: "#E3E8F0", muted: "#6B7586", green: "#166534",
-  greenBg: "#DCFCE7", amber: "#8A5A11", amberBg: "#F3E7CE",
-  red: "#B42318", redBg: "#FDE7E5", blue: "#1E4FB4", blueBg: "#E3ECFB",
+  cream: "var(--bk-cream)", card: "var(--bk-card)", navy: "var(--bk-navy)", ink: "var(--bk-ink)",
+  gold: "var(--bk-blue)", border: "var(--bk-border)", muted: "var(--bk-muted)", green: "var(--bk-green)",
+  greenBg: "var(--bk-green-bg)", amber: "var(--bk-amber)", amberBg: "var(--bk-amber-bg)",
+  red: "var(--bk-red)", redBg: "var(--bk-red-bg)", blue: "var(--bk-blue)", blueBg: "var(--bk-blue-bg)",
+  soft: "var(--bk-soft)", track: "var(--bk-track)", redBorder: "var(--bk-red-border)",
 };
 const bookingStatuses = ["All statuses", "PENDING", "CONFIRMED", "CANCELLED", "COMPLETED"];
 const paymentStatuses = ["All payments", "PENDING", "SUCCESS", "FAILED", "REFUNDED"];
@@ -32,7 +34,7 @@ function statusTone(status, payment = false) {
   if (value === "PENDING") return { color: C.amber, background: C.amberBg };
   if (value === "FAILED" || value === "CANCELLED") return { color: C.red, background: C.redBg };
   if (value === "REFUNDED") return { color: C.blue, background: C.blueBg };
-  return { color: C.muted, background: "#EBEFF5" };
+  return { color: C.muted, background: C.track };
 }
 function StatusPill({ value }) {
   const tone = statusTone(value);
@@ -143,7 +145,7 @@ export default function BookingsPage() {
       </div>
     </div>
 
-    {error && <div style={{ padding: 14, marginBottom: 18, background: C.redBg, border: "1px solid #F5C2BD", borderRadius: 9, color: C.red, fontSize: 13 }}>{error}</div>}
+    {error && <div style={{ padding: 14, marginBottom: 18, background: C.redBg, border: `1px solid ${C.redBorder}`, borderRadius: 9, color: C.red, fontSize: 13 }}>{error}</div>}
 
     <div className="booking-stats" style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 12, marginBottom: 22 }}>
       {[["Total bookings", stats.bookings],["Successful payments", stats.paid],["Paid amount on this page", money(stats.revenue)],["Discounts on this page", money(stats.discounts)]].map(([label,value],i)=><div key={label} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: "18px 20px" }}><div style={{ fontSize: 10, color: C.muted, textTransform: "uppercase", letterSpacing: 1, marginBottom: 9 }}>{label}</div><div style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontSize: "clamp(20px,2.4vw,29px)", fontWeight: 600, color: i===2?C.gold:C.ink }}>{value}</div></div>)}
@@ -158,7 +160,7 @@ export default function BookingsPage() {
     </div>
     {groups.length > 0 && <section style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:12,padding:18,marginBottom:18}}>
       <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginBottom:14}}><div><h2 style={{margin:0,fontSize:16,color:C.navy}}>Collection by event</h2><p style={{margin:"4px 0 0",fontSize:12,color:C.muted}}>Successful payment totals for the events currently shown.</p></div><span style={{fontSize:12,color:C.muted}}>{groups.length} events</span></div>
-      <div style={{display:"grid",gap:12}}>{groups.slice(0,6).map(g=>{const paid=g.bookings.filter(b=>String(b.payment_status).toUpperCase()==="SUCCESS").reduce((n,b)=>n+Number(b.amount_paid??b.final_amount??0),0);const max=Math.max(1,...groups.map(x=>x.bookings.filter(b=>String(b.payment_status).toUpperCase()==="SUCCESS").reduce((n,b)=>n+Number(b.amount_paid??b.final_amount??0),0)));return <div key={g.key} style={{display:"grid",gridTemplateColumns:"minmax(130px,1fr) minmax(100px,3fr) auto",alignItems:"center",gap:12}}><span style={{fontSize:12,color:C.ink,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{g.event.event_title||"Untitled event"}</span><div style={{height:9,background:"#EBEFF5",borderRadius:99,overflow:"hidden"}}><div style={{height:"100%",width:`${Math.min(100,paid/max*100)}%`,background:C.gold,borderRadius:99}}/></div><strong style={{fontSize:12,whiteSpace:"nowrap"}}>{money(paid)}</strong></div>})}</div>
+      <div style={{display:"grid",gap:12}}>{groups.slice(0,6).map(g=>{const paid=g.bookings.filter(b=>String(b.payment_status).toUpperCase()==="SUCCESS").reduce((n,b)=>n+Number(b.amount_paid??b.final_amount??0),0);const max=Math.max(1,...groups.map(x=>x.bookings.filter(b=>String(b.payment_status).toUpperCase()==="SUCCESS").reduce((n,b)=>n+Number(b.amount_paid??b.final_amount??0),0)));return <div key={g.key} style={{display:"grid",gridTemplateColumns:"minmax(130px,1fr) minmax(100px,3fr) auto",alignItems:"center",gap:12}}><span style={{fontSize:12,color:C.ink,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{g.event.event_title||"Untitled event"}</span><div style={{height:9,background:C.track,borderRadius:99,overflow:"hidden"}}><div style={{height:"100%",width:`${Math.min(100,paid/max*100)}%`,background:C.gold,borderRadius:99}}/></div><strong style={{fontSize:12,whiteSpace:"nowrap"}}>{money(paid)}</strong></div>})}</div>
     </section>}
     {eventDate && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 16, fontSize: 13, color: C.muted }}>Showing events scheduled for <strong style={{color:C.ink}}>{dateOnly(eventDate)}</strong><button onClick={()=>setEventDate("")} style={{border:0,background:"transparent",color:C.gold,cursor:"pointer",fontWeight:700}}>Clear date</button></div>}
 
@@ -169,7 +171,7 @@ export default function BookingsPage() {
         const eventPaid = group.bookings.filter(b=>String(b.payment_status).toUpperCase()==="SUCCESS").reduce((sum,b)=>sum+Number(b.amount_paid??b.final_amount??0),0);
         const eventDiscount = group.bookings.reduce((sum,b)=>sum+Number(b.discount_amount||0),0);
         return <section key={group.key} style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:14,overflow:"hidden",boxShadow:"0 3px 12px rgba(27,36,54,.025)"}}>
-          <div style={{padding:"18px 20px",background:"#F8FAFD",borderBottom:`1px solid ${C.border}`,display:"flex",justifyContent:"space-between",alignItems:"start",gap:18,flexWrap:"wrap"}}>
+          <div style={{padding:"18px 20px",background:C.soft,borderBottom:`1px solid ${C.border}`,display:"flex",justifyContent:"space-between",alignItems:"start",gap:18,flexWrap:"wrap"}}>
             <div style={{minWidth:220,flex:"1 1 300px"}}>
               <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:7}}><span style={{fontSize:10,letterSpacing:1.1,textTransform:"uppercase",color:C.muted,fontWeight:800}}>Event</span>{isLive&&<span style={{fontSize:10,letterSpacing:.5,fontWeight:800,color:C.green,background:C.greenBg,borderRadius:999,padding:"4px 8px"}}>LIVE EVENT · PRIORITY</span>}</div>
               <h2 style={{fontFamily:"'Plus Jakarta Sans', system-ui, sans-serif",fontSize:23,fontWeight:600,margin:"0 0 7px",color:C.navy}}>{event.event_title||"Untitled event"}</h2>
@@ -194,7 +196,7 @@ export default function BookingsPage() {
                   else next.add(b.booking_id);
                   return next;
                 })}
-                style={{display:"grid",gridTemplateColumns:"minmax(170px,1.5fr) minmax(140px,1fr) minmax(160px,1.4fr) auto auto",alignItems:"center",gap:14,width:"100%",padding:"16px 20px",border:0,background:expandedBookings.has(b.booking_id)?"#F8FAFD":"#FFFFFF",textAlign:"left",cursor:"pointer",color:C.ink}}
+                style={{display:"grid",gridTemplateColumns:"minmax(170px,1.5fr) minmax(140px,1fr) minmax(160px,1.4fr) auto auto",alignItems:"center",gap:14,width:"100%",padding:"16px 20px",border:0,background:expandedBookings.has(b.booking_id)?C.soft:C.card,textAlign:"left",cursor:"pointer",color:C.ink}}
               >
                 <span style={{minWidth:0}}>
                   <span style={{display:"block",fontSize:13,fontWeight:700,color:C.navy,overflowWrap:"anywhere"}}>{b.user_name || "Customer name unavailable"}</span>

@@ -2,9 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="./src/assets/unnamed.png" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0B2463" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Admin LivingAdv</title>
+    <script>
+      // Apply the saved theme before the page draws (no white flash in dark mode).
+      try {
+        var t = localStorage.getItem("admin_theme");
+        if (t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark");
+      } catch (e) {}
+    </script>
+    <title>Admin · Living The Adventure</title>
   </head>
   <body>
     <div id="root"></div>

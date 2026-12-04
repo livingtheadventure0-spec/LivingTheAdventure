@@ -35,3 +35,17 @@ class TripSheet(Base):
     updated_by = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class TripCoordinator(Base):
+    """Saved coordinators, suggested when filling a trip's details. Added automatically
+    the first time someone is saved as a coordinator; admins can remove them."""
+
+    __tablename__ = "trip_coordinators"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    phone = Column(String, nullable=False)
+    phone_key = Column(String, unique=True, nullable=False, index=True)  # digits only, last 10
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    last_used_at = Column(DateTime(timezone=True), server_default=func.now())

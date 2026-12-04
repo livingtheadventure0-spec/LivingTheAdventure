@@ -1,3 +1,4 @@
+import { buildXlsx } from "./xlsx";
 // Text and files made from one departure: the customer message, the roster
 // spreadsheet (CSV opens in Excel / Google Sheets) and the printable sheet.
 
@@ -42,11 +43,17 @@ export function pickupFor(trip, pickupUuid) {
     return trip.pickups.find((p) => p.pickup_uuid === String(pickupUuid)) || null;
 }
 
+/** WhatsApp messages can only go out once the trip has a coordinator name and a real phone number. */
+export function coordinatorReady(trip) {
+    const s = trip?.sheet || {};
+    const digits = String(s.coordinator_phone || "").replace(/\D/g, "");
+    return Boolean((s.coordinator_name || "").trim()) && digits.length >= 10;
+}
+
 /** What is still missing before messages should go out. */
 export function missingDetails(trip) {
-    const s = trip.sheet || {};
     const missing = [];
-    if (!s.coordinator_name || !s.coordinator_phone) missing.push("coordinator name & phone");
+    if (!coordinatorReady(trip)) missing.push("coordinator name & phone");
     if (trip.pickups.some((p) => !p.pickup_datetime)) missing.push("a pickup time");
     return missing;
 }
@@ -106,51 +113,82 @@ export function groupByPickup(trip, rows) {
     return [...groups, other].filter((g) => g.rows.length);
 }
 
-const csvCell = (v) => {
-    const text = v === null || v === undefined ? "" : String(v);
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-};
-
 function safeName(text) {
     return String(text || "trip").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
 }
 
-export function downloadRosterCsv(trip) {
+/** Roster rows for the Excel file: title, trip info, then people grouped by pickup. */
+export function rosterRows(trip) {
     const s = trip.sheet || {};
     const going = trip.roster.filter((r) => r.going);
-    const rows = [
-        ["Trip", trip.event_title],
-        ["Dates", tripDates(trip)],
-        ["Coordinator", [s.coordinator_name, s.coordinator_phone].filter(Boolean).join(" - ")],
-        ["Co-coordinator", [s.second_coordinator_name, s.second_coordinator_phone].filter(Boolean).join(" - ")],
-        ["Vehicle", s.vehicle_details || ""],
-        ["Driver", [s.driver_name, s.driver_phone].filter(Boolean).join(" - ")],
-        ["People going", trip.people],
-        [],
-        ["#", "Pickup time", "Pickup point", "City", "Meeting spot", "Name", "Phone", "Email", "People", "Payment", "Amount paid (INR)", "Message sent", "Present", "Booking ID"],
-    ];
+    const COLS = 9;
+    const rows = [];
+    const blank = () => rows.push([]);
+    const info = (label, value) => {
+        if (value === "" || value === null || value === undefined) return;
+        rows.push([{ v: label, s: "label", merge: 2 }, null, { v: value, s: "value", merge: COLS - 2 }]);
+    };
+
+    rows.push([{ v: trip.event_title || "Trip", s: "title", merge: COLS }]);
+    rows.push([{ v: `Roster · ${tripDates(trip)}`, s: "subtitle", merge: COLS }]);
+    blank();
+    info("Coordinator", [s.coordinator_name, s.coordinator_phone].filter(Boolean).join(" · ") || "Not added yet");
+    info("Co-coordinator", [s.second_coordinator_name, s.second_coordinator_phone].filter(Boolean).join(" · "));
+    info("Vehicle", s.vehicle_details || "");
+    info("Driver", [s.driver_name, s.driver_phone].filter(Boolean).join(" · "));
+    info("Emergency contact", s.emergency_contact || "");
+    const bookings = going.length;
+    info("People going", `${trip.people} ${trip.people === 1 ? "person" : "people"} · ${bookings} ${bookings === 1 ? "booking" : "bookings"}`);
+    blank();
+
+    rows.push(["#", "Name", "Phone", "People", "Payment", "Amount paid (₹)", "Message sent", "Present ✓", "Email"].map((v) => ({ v, s: "header" })));
+
     let n = 0;
     for (const g of groupByPickup(trip, going)) {
+        const total = g.rows.reduce((sum, r) => sum + (r.people || 0), 0);
+        const note = g.pickup ? s.pickup_notes?.[g.pickup.pickup_uuid] : "";
+        const title = g.pickup
+            ? [
+                `${fmtDayTime(g.pickup.pickup_datetime)} · ${g.pickup.pickup_point}${g.pickup.city_name ? `, ${g.pickup.city_name}` : ""}`,
+                `${total} ${total === 1 ? "person" : "people"}`,
+                note ? `Meet: ${note}` : "",
+            ].filter(Boolean).join("   |   ")
+            : "Pickup not found";
+        rows.push([{ v: title, s: "group", merge: COLS }]);
         for (const r of g.rows) {
             n += 1;
             rows.push([
-                n,
-                g.pickup ? fmtDayTime(g.pickup.pickup_datetime) : "",
-                g.pickup?.pickup_point || "Unknown pickup",
-                g.pickup?.city_name || "",
-                g.pickup ? s.pickup_notes?.[g.pickup.pickup_uuid] || "" : "",
-                r.name, r.phone || "", r.email || "", r.people,
-                r.payment_status === "SUCCESS" ? "Paid" : r.payment_status || "", r.amount_paid ?? "",
-                r.notified ? "Yes" : "No", "", r.booking_id,
+                { v: n, s: "center" },
+                { v: r.name, s: "cell" },
+                { v: r.phone ? String(r.phone) : "", s: "cell" },
+                { v: r.people ?? "", s: "center" },
+                { v: r.payment_status === "SUCCESS" ? "Paid" : r.payment_status || "", s: "center" },
+                { v: r.amount_paid === null || r.amount_paid === undefined || r.amount_paid === "" ? "" : Number(r.amount_paid), s: "money" },
+                { v: r.notified ? "Yes" : "No", s: "center" },
+                { v: "", s: "center" },
+                { v: r.email || "", s: "muted" },
             ]);
         }
     }
-    const csv = "﻿" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    if (!going.length) rows.push([{ v: "No confirmed bookings yet.", s: "muted", merge: COLS }]);
+    const paid = going.reduce((sum, r) => sum + (Number(r.amount_paid) || 0), 0);
+    rows.push([
+        { v: "Total", s: "total", merge: 3 }, null, null,
+        { v: trip.people || 0, s: "total" },
+        { v: "", s: "total" },
+        { v: paid, s: "total" },
+        { v: "", s: "total" }, { v: "", s: "total" }, { v: "", s: "total" },
+    ]);
+    return rows;
+}
+
+/** Downloads the roster as a formatted Excel file (opens in Excel, Numbers, Google Sheets). */
+export function downloadRoster(trip) {
+    const blob = buildXlsx({ sheetName: "Roster", rows: rosterRows(trip), widths: [6, 26, 17, 9, 11, 16, 14, 12, 32] });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `roster-${safeName(trip.event_title)}-${String(trip.start_datetime || "").slice(0, 10)}.csv`;
+    a.download = `roster-${safeName(trip.event_title)}-${String(trip.start_datetime || "").slice(0, 10)}.xlsx`;
     document.body.appendChild(a);
     a.click();
     a.remove();

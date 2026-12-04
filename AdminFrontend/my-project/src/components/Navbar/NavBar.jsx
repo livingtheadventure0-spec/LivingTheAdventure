@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { CalendarCheck, CalendarDays, ChartColumn, ChevronDown, Compass, House, Images, LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShieldCheck, Users, X } from "lucide-react";
-import BrandMark from "../../assets/brand-mark.svg";
+import BrandLogo from "../BrandLogo";
 import NotificationBell from "./NotificationBell";
+import ThemeToggle from "../ThemeToggle";
 import { areaForPath, clearMe, firstAllowedPath, useAccess } from "../../access";
 
 /**
@@ -39,12 +40,8 @@ const NAV_GROUPS = [
 
 function Brand({ home = "/admin/home" }) {
     return (
-        <Link to={home} className="flex items-center gap-2.5">
-            <img src={BrandMark} alt="" width={36} height={36} className="h-9 w-9" />
-            <span className="leading-tight">
-                <span className="block text-[15px] font-semibold text-[#0F172A]">Living The Adventure</span>
-                <span className="block text-[11px] font-medium text-[#6B7586]">Admin</span>
-            </span>
+        <Link to={home} aria-label="Living The Adventure admin home" className="flex items-center">
+            <BrandLogo />
         </Link>
     );
 }
@@ -185,6 +182,7 @@ export default function Navbar() {
                     </div>
 
                     <div className="flex items-center gap-2 sm:gap-3">
+                        <ThemeToggle />
                         {(can("bookings") || can("insights")) && <NotificationBell />}
 
                         {/* Account pill */}
