@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import API from "../api";
 import { firstAllowedPath, loadMe } from "../access";
-import Logo from "../assets/brand-mark.svg";
+import BrandLogo from "../components/BrandLogo";
 
 const EASE = [0.16, 1, 0.3, 1];
 
@@ -93,35 +93,19 @@ export default function Login() {
 
     return (
         <div className="relative flex min-h-screen bg-[#F3F6FB]">
-            {/* Company logo — subtle top-left placement */}
-            <Link
-                to="/"
-                aria-label="Living The Adventure home"
-                className="absolute left-5 top-5 z-20 inline-flex items-center sm:left-8 sm:top-6"
-            >
-                <img
-                    src={Logo}
-                    alt="Living The Adventure"
-                    className="h-11 w-11"
-                />
-            </Link>
             {/* Left — login form */}
             <div className="flex w-full items-center justify-center px-6 pb-10 pt-24 sm:px-8 sm:pt-28 lg:w-1/2 lg:py-12">
                 <div className="w-full max-w-md">
-                    {/* Living The Adventure wordmark — preserved below the corner logo */}
+                    {/* Website wordmark + Admin tag */}
                     <motion.div
                         initial={{ opacity: 0, y: 14 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.6, ease: EASE }}
                         className="mb-10"
                     >
-                        <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.35em] text-[#1E4FB4]">
-                            Living The
-                        </p>
-                        <h2 className="font-serif text-4xl tracking-wide text-[#0F172A]">
-                            Adventure
-                        </h2>
-                        <div className="mt-4 h-[3px] w-10 rounded-full bg-[#1E4FB4]" />
+                        <Link to="/" aria-label="Living The Adventure admin" className="inline-flex">
+                            <BrandLogo size="lg" />
+                        </Link>
                     </motion.div>
 
                     {/* Login heading */}

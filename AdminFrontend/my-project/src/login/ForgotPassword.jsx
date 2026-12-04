@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowLeft, Check, Eye, EyeOff, Mail, MessageSquareText, ShieldCheck } from "lucide-react";
 import { PublicAPI as API } from "../api";
-import Logo from "../assets/brand-mark.svg";
+import BrandLogo from "../components/BrandLogo";
 
 /**
  * Forgot password / forgot login email.
@@ -175,7 +175,7 @@ export default function ForgotPassword() {
                 className="w-full max-w-md rounded-[28px] border border-[#E3E8F0] bg-white p-7 shadow-sm sm:p-9"
             >
                 <div className="mb-6 flex items-center justify-between">
-                    <img src={Logo} alt="Living The Adventure" className="h-10 w-10" />
+                    <BrandLogo />
                     <Link to="/" className="flex items-center gap-1.5 text-sm font-medium text-[#1E4FB4] hover:underline">
                         <ArrowLeft size={15} /> Back to sign in
                     </Link>

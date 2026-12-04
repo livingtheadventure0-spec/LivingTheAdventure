@@ -4,6 +4,18 @@
 @tailwind utilities;
 
 /* Light + navy admin theme */
+:root {
+  --bk-cream: #F3F6FB; --bk-card: #FFFFFF; --bk-navy: #0F3D91; --bk-ink: #1E293B; --bk-blue: #1E4FB4;
+  --bk-border: #E3E8F0; --bk-muted: #6B7586; --bk-green: #166534; --bk-green-bg: #DCFCE7; --bk-amber: #8A5A11;
+  --bk-amber-bg: #F3E7CE; --bk-red: #B42318; --bk-red-bg: #FDE7E5; --bk-blue-bg: #E3ECFB; --bk-soft: #F8FAFD;
+  --bk-track: #EBEFF5; --bk-red-border: #F5C2BD;
+}
+html.dark {
+  --bk-cream: #0B1220; --bk-card: #111A2E; --bk-navy: #93B4FA; --bk-ink: #DCE3EE; --bk-blue: #7AA2F7;
+  --bk-border: #23304A; --bk-muted: #8E99AE; --bk-green: #4ADE80; --bk-green-bg: #0F2E1E; --bk-amber: #FBBF6B;
+  --bk-amber-bg: #33270F; --bk-red: #F27A72; --bk-red-bg: #3A1A1C; --bk-blue-bg: #1B2B4D; --bk-soft: #0F1729;
+  --bk-track: #1E2A42; --bk-red-border: #5A2A2A;
+}
 body {
   background: #F3F6FB;
   color: #0F172A;

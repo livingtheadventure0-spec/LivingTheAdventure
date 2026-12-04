@@ -23,7 +23,7 @@ from logs.service.service import create_user_action_log
 from payment.model.Booking import Booking
 from payment.model.Payment import Payment
 from schedule.model.model import EventSchedule
-from trips.model import TripSheet
+from trips.model import TripCoordinator, TripSheet
 
 router = APIRouter(prefix="/trips", tags=["trips"])
 
@@ -182,6 +182,13 @@ def _departure_detail(db: Session, schedule_id: str) -> dict:
     detail = _departure_summary(schedule, event)
     sheet = db.query(TripSheet).filter(TripSheet.schedule_id == sid).first()
     detail["sheet"] = _sheet_dict(sheet)
+    # Things to carry: use the event's own list until an admin writes one for this date.
+    event_carry = (getattr(event, "things_to_carry_text", None) or "").strip() if event else ""
+    detail["event_things_to_carry"] = event_carry or None
+    detail["sheet"]["things_to_carry_from_event"] = False
+    if not (detail["sheet"].get("things_to_carry") or "").strip() and event_carry:
+        detail["sheet"]["things_to_carry"] = event_carry
+        detail["sheet"]["things_to_carry_from_event"] = True
 
     pickups = []
     for p in (schedule.schedule_data or {}).get("pickups", []) or []:
@@ -232,6 +239,40 @@ def _departure_detail(db: Session, schedule_id: str) -> dict:
     return detail
 
 
+def _phone_key(phone: Optional[str]) -> Optional[str]:
+    digits = re.sub(r"\D", "", phone or "")
+    return digits[-10:] if len(digits) >= 10 else None
+
+
+def _remember_coordinator(db: Session, name: Optional[str], phone: Optional[str]) -> None:
+    """Keep the saved coordinators list up to date (never fails the save)."""
+    key = _phone_key(phone)
+    name = (name or "").strip()
+    if not key or not name:
+        return
+    row = db.query(TripCoordinator).filter(TripCoordinator.phone_key == key).first()
+    if row:
+        row.name, row.phone, row.last_used_at = name, phone.strip(), datetime.utcnow()
+    else:
+        db.add(TripCoordinator(name=name, phone=phone.strip(), phone_key=key, last_used_at=datetime.utcnow()))
+
+
+@router.get("/coordinators")
+def list_coordinators(db: Session = Depends(get_db), _: str = Depends(require_area("bookings"))):
+    rows = db.query(TripCoordinator).order_by(TripCoordinator.last_used_at.desc(), TripCoordinator.name).all()
+    return {"coordinators": [{"id": r.id, "name": r.name, "phone": r.phone} for r in rows]}
+
+
+@router.delete("/coordinators/{coordinator_id}")
+def delete_coordinator(coordinator_id: int, db: Session = Depends(get_db), _: str = Depends(require_area("bookings"))):
+    row = db.query(TripCoordinator).filter(TripCoordinator.id == coordinator_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Coordinator not found.")
+    db.delete(row)
+    db.commit()
+    return {"deleted": coordinator_id}
+
+
 @router.get("/{schedule_id}")
 def trip_detail(schedule_id: str, db: Session = Depends(get_db), _: str = Depends(require_area("bookings"))):
     return _departure_detail(db, schedule_id)
@@ -266,6 +307,12 @@ def save_trip_sheet(
     if payload.pickup_notes is not None:
         sheet.pickup_notes = {str(k): v.strip() for k, v in payload.pickup_notes.items() if v and v.strip()}
     sheet.updated_by = _admin_label(db, admin_id)
+    try:
+        with db.begin_nested():
+            _remember_coordinator(db, sheet.coordinator_name, sheet.coordinator_phone)
+            _remember_coordinator(db, sheet.second_coordinator_name, sheet.second_coordinator_phone)
+    except Exception:  # noqa: BLE001 - suggestions are a nicety; the trip details still save
+        pass
     try:
         db.commit()
     except Exception:
