@@ -201,6 +201,7 @@ function BookingSection({
 
             <PickupPoints
                 pickups={pickups}
+                eventStart={schedule?.schedule_data?.basic_details?.start_datetime}
 
                 selectedPickup={
                     selectedPickup

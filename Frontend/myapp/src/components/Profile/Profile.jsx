@@ -727,7 +727,7 @@ const formatTime = (value) => {
     const date = new Date(value);
     return Number.isNaN(date.getTime())
         ? value
-        : date.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+        : date.toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 };
 
 const actionClass =

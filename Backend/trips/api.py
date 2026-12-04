@@ -109,7 +109,15 @@ def _departure_summary(schedule: EventSchedule, event: Optional[Event]) -> dict:
         "duration_days": basic.get("duration_days"),
         "status": schedule.status,
         "max_participants": capacity.get("max_participants"),
+        "first_pickup_datetime": _first_pickup(data),
     }
+
+
+def _first_pickup(data: dict) -> Optional[str]:
+    """Earliest pickup time; it is often the night before the trip starts."""
+    times = [(p.get("pickup_datetime"), _parse_dt(p.get("pickup_datetime"))) for p in (data.get("pickups") or []) if isinstance(p, dict)]
+    times = [(raw, dt) for raw, dt in times if dt]
+    return min(times, key=lambda t: t[1])[0] if times else None
 
 
 @router.get("/calendar")
@@ -138,6 +146,9 @@ def trip_calendar(
         if not start:
             continue
         end = _parse_dt(summary["end_datetime"]) or start
+        pickup = _parse_dt(summary["first_pickup_datetime"])
+        if pickup and pickup < start:
+            start = pickup  # the team's work starts at the first pickup
         if end < first or start >= after:
             continue
         departures.append(summary)
