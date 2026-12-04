@@ -1,12 +1,22 @@
+import { useEffect } from 'react';
 import NavBar from '../Nav/NavBar';
 import Hero from '../Hero/Hero';
 import Footer from '../Footer/Footer';
 import Logo from '../Common/Logo/logo';
 import AuthButton from '../../Authentication/authButton';
 import { useAuth } from '../../context/AuthContext';
+import fetchEvents from '../Common/Event/FetchEvent';
+import { fetchScheduleSummary } from '../Common/EventCard/eventCardData.js';
 
 function Home({ heroType }) {
     const { user } = useAuth();
+
+    // Ask for the event list and the dates/prices now, together with the banner,
+    // instead of waiting for the banner first. The parts below reuse these answers.
+    useEffect(() => {
+        fetchEvents(heroType).catch(() => {});
+        fetchScheduleSummary().catch(() => {});
+    }, [heroType]);
     return (
         <main className="relative flex flex-col min-h-screen bg-black">
 

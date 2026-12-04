@@ -1,8 +1,11 @@
 import axios from "axios";
 import { apiUrl } from "../../../api/config.js";
 import { ApiError } from "../../../api/errors.js";
+import { shared } from "../../../api/shared.js";
 
-const fetchEvents = async (event_type) => {
+const fetchEvents = (event_type) => shared(`events:${event_type}`, () => loadEvents(event_type));
+
+const loadEvents = async (event_type) => {
     try {
         const url =
             event_type === "home"
