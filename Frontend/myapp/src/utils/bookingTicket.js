@@ -83,10 +83,12 @@ export async function downloadBookingTicket(booking) {
         location: clean(booking.event_location).replace(/\.$/, ""),
         status: pretty(booking.booking_status, "Confirmed"),
         details: [
-            ["Departure", dateTime(booking.start_datetime)],
-            ["Return", dateTime(booking.end_datetime)],
+            // The pickup date/time is what travellers need (it can be the night before the trip).
+            booking.pickup_datetime
+                ? ["Pickup date & time", dateTime(booking.pickup_datetime)]
+                : ["Departure", dateTime(booking.start_datetime)],
             ["Pickup point", pickup || "Not specified"],
-            ["Pickup time", booking.pickup_datetime ? dateTime(booking.pickup_datetime) : "Shared on WhatsApp before the trip"],
+            ["Return", dateTime(booking.end_datetime)],
             ["Travellers", `${people} ${people === 1 ? "person" : "people"}`],
             ["Payment", pretty(booking.payment_status, "Unknown")],
         ],

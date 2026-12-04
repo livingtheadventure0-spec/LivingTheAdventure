@@ -198,7 +198,9 @@ function ViewAll({ event_type, state }) {
                 id: event.id,
                 uuid: event.event_uuid ?? event.id,
                 title: displayTitle(event.title),
-                image: event.imageUrl || raw.poster_vertical_3_url || raw.poster_horizontal_1_url,
+                // Cards are tall: use the vertical poster, falling back to the cover.
+                image: raw.poster_vertical_3_url || event.imageUrl || raw.poster_horizontal_1_url,
+                fallbackImage: event.imageUrl || raw.poster_horizontal_1_url || "",
                 location: String(event.location || "").trim().replace(/\.$/, ""),
                 duration: formatDuration(event.durationDays, event.durationNights),
                 difficulty: String(event.difficulty || raw.trek_difficulty_level || raw.peak_difficulty_level || "").trim(),
