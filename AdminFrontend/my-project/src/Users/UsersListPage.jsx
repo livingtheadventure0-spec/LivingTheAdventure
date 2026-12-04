@@ -208,9 +208,9 @@ export default function UsersListPage() {
         <div className="min-h-screen bg-[#F3F6FB]">
             <Navbar />
 
-            <main className="max-w-7xl mx-auto px-6 py-10">
+            <main className="max-w-7xl mx-auto px-4 py-6 sm:px-6 sm:py-10">
                 {/* Header */}
-                <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+                <div className="flex flex-wrap items-end justify-between gap-4 mb-5 sm:mb-8">
                     <div>
                         <p className="text-[11px] font-medium tracking-[0.3em] text-[#1E4FB4] uppercase mb-1">
                             Basecamp
@@ -250,9 +250,46 @@ export default function UsersListPage() {
                     )}
                 </div>
 
-                {/* Table */}
-                <div className="bg-white rounded-xl border border-[#0F172A]/8 ">
-                    <div className=" overflow-y-visible">
+                {/* Phones: one card per user */}
+                <div className="space-y-2.5 md:hidden">
+                    {loading && Array.from({ length: 5 }).map((_, i) => (
+                        <div key={i} className="h-28 animate-pulse rounded-2xl bg-white" />
+                    ))}
+                    {!loading && error && <p className="rounded-2xl bg-white px-4 py-8 text-center text-sm text-[#C2362F]">{error}</p>}
+                    {!loading && !error && filtered.length === 0 && (
+                        <p className="rounded-2xl bg-white px-4 py-8 text-center text-sm text-[#5B6475]">No users match this search.</p>
+                    )}
+                    {!loading && !error && filtered.map((user) => (
+                        <div key={user.user_id} className="rounded-2xl border border-[#0F172A]/8 bg-white p-4">
+                            <div className="flex items-start gap-3">
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0F3D91]/[0.06] text-sm font-medium text-[#0F172A]/70">
+                                    {initialOf(user)}
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                    <p className="truncate font-medium text-[#0F172A]">{fullName(user)}</p>
+                                    {user.phone ? (
+                                        <a href={`tel:${user.phone}`} className="block text-sm text-[#1E4FB4]">{user.phone}</a>
+                                    ) : <p className="text-sm text-[#5B6475]/60">No phone</p>}
+                                    {user.email && <p className="truncate text-xs text-[#5B6475]">{user.email}</p>}
+                                </div>
+                                <RowMenu user={user} onView={handleView} onBlock={handleBlock} onDelete={handleDelete} />
+                            </div>
+                            <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#0F172A]/6 pt-3 text-xs">
+                                <span className={`rounded-full px-2.5 py-0.5 font-medium ${user.is_active ? "bg-[#15803D]/10 text-[#15803D]" : "bg-[#C2362F]/[0.08] text-[#C2362F]"}`}>
+                                    {user.is_active ? "Active" : "Blocked"}
+                                </span>
+                                <span className={`rounded-full px-2.5 py-0.5 font-medium ${user.is_verified ? "bg-[#0F3D91]/[0.06] text-[#0F172A]/75" : "bg-[#1E4FB4]/10 text-[#1E4FB4]"}`}>
+                                    {user.is_verified ? "Verified" : "Unverified"}
+                                </span>
+                                <span className="ml-auto text-[#5B6475]">Joined {fmtDate(user.created_at)}</span>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                {/* Wider screens: table */}
+                <div className="hidden bg-white rounded-xl border border-[#0F172A]/8 md:block">
+                    <div className="overflow-y-visible">
                         <table className="min-w-full table-fixed text-sm">
                             <thead>
                                 <tr className="border-b border-[#0F172A]/8 text-left">

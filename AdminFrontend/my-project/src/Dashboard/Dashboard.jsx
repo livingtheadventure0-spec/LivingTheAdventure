@@ -108,14 +108,14 @@ function StatCard({ icon, label, value, tint, delay = 0 }) {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: EASE, delay }}
-            className="bg-white rounded-xl border border-[#0F172A]/8 p-5 flex items-center gap-4"
+            className="bg-white rounded-xl border border-[#0F172A]/8 p-4 flex flex-col items-start gap-3 sm:p-5 sm:flex-row sm:items-center sm:gap-4"
         >
-            <div className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 ${tint}`}>
+            <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 sm:h-11 sm:w-11 ${tint}`}>
                 {icon}
             </div>
             <div className="min-w-0">
                 <p className="text-2xl font-serif text-[#0F172A] leading-none">{value}</p>
-                <p className="text-xs text-[#5B6475] uppercase tracking-wide mt-1.5 truncate">
+                <p className="text-[11px] text-[#5B6475] uppercase tracking-wide mt-1.5 sm:truncate sm:text-xs">
                     {label}
                 </p>
             </div>
@@ -202,7 +202,7 @@ export default function DashboardPage() {
         return (
             <div className="min-h-screen bg-[#F3F6FB]">
                 <Navbar />
-                <main className="max-w-7xl mx-auto px-6 py-10">
+                <main className="max-w-7xl mx-auto px-4 py-6 sm:px-6 sm:py-10">
                     <div className="h-8 w-48 bg-[#0F3D91]/5 rounded-xl animate-pulse mb-8" />
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
                         {Array.from({ length: 4 }).map((_, i) => (
@@ -220,7 +220,7 @@ export default function DashboardPage() {
         return (
             <div className="min-h-screen bg-[#F3F6FB]">
                 <Navbar />
-                <main className="max-w-7xl mx-auto px-6 py-10">
+                <main className="max-w-7xl mx-auto px-4 py-6 sm:px-6 sm:py-10">
                     <div className="pl-4 py-3 border-l-2 border-[#C2362F] bg-[#C2362F]/[0.06]">
                         <p className="text-sm text-[#C2362F]">{error || "No data available."}</p>
                     </div>
@@ -254,7 +254,7 @@ export default function DashboardPage() {
         <div className="min-h-screen bg-[#F3F6FB]">
             <Navbar />
 
-            <main className="max-w-7xl mx-auto px-6 py-10">
+            <main className="max-w-7xl mx-auto px-4 py-6 sm:px-6 sm:py-10">
                 {/* Header */}
                 <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
                     <div>
