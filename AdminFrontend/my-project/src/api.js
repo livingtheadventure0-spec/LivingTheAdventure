@@ -18,6 +18,12 @@ API.interceptors.request.use(
       config.params = { ...config.params, _: Date.now() };
     }
 
+    // Signing in never needs (or should be blocked by) an old saved token.
+    if ((config.url || "").includes("/admin/login")) {
+      localStorage.removeItem("admin_token");
+      return config;
+    }
+
     const token = localStorage.getItem("admin_token");
 
     if (token) {
@@ -51,7 +57,9 @@ API.interceptors.request.use(
 API.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    // A wrong password on the sign-in page is a 401 too: show the message, don't reload.
+    const isLogin = (error.config?.url || "").includes("/admin/login");
+    if (error.response?.status === 401 && !isLogin) {
       localStorage.clear();
       sessionStorage.clear();
       window.location.replace("/");

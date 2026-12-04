@@ -77,11 +77,15 @@ export default function Login() {
             }
             window.location.replace(landing);
         } catch (err) {
-            setError(
-                err.response?.data?.message ||
-                err.response?.data?.detail ||
-                "Invalid credentials. Please try again."
-            );
+            const status = err.response?.status;
+            const detail = err.response?.data?.message || err.response?.data?.detail;
+            if (!err.response || status >= 500) {
+                setError("Can't reach the server right now. Your password wasn't checked. Please try again in a minute.");
+            } else if (status === 422) {
+                setError("Please enter a valid email address.");
+            } else {
+                setError(typeof detail === "string" ? detail : "Invalid email or password.");
+            }
         } finally {
             setLoading(false);
         }
