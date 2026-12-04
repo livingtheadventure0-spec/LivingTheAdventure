@@ -17,6 +17,30 @@ function phoneVideoAllowed() {
     return !["slow-2g", "2g", "3g"].includes(connection.effectiveType);
 }
 
+/** Resolves once the whole page has loaded (photos, styles, scripts). */
+const pageLoaded = new Promise((resolve) => {
+    if (typeof window === "undefined" || document.readyState === "complete") resolve();
+    else window.addEventListener("load", () => resolve(), { once: true });
+});
+
+/** Runs `callback` when the page has loaded and the browser has a quiet moment. */
+function afterPageLoad(callback) {
+    let cancelled = false;
+    let idleId = null;
+    pageLoaded.then(() => {
+        if (cancelled) return;
+        idleId = window.requestIdleCallback
+            ? window.requestIdleCallback(callback, { timeout: 2000 })
+            : window.setTimeout(callback, 300);
+    });
+    return () => {
+        cancelled = true;
+        if (idleId === null) return;
+        if (window.cancelIdleCallback) window.cancelIdleCallback(idleId);
+        else window.clearTimeout(idleId);
+    };
+}
+
 function Slider({ heroContent = [], favourites, onToggleFavourite }) {
     const navigate = useNavigate();
     const initialHero = useMemo(() => heroContent[0] || null, [heroContent]);
@@ -56,12 +80,20 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
         };
     }, [videoPlaying, isPhone]);
 
-    // Let the poster and page content paint before requesting the hero video.
+    // The banner photo shows at once; the video only starts downloading after the
+    // whole page has loaded, so it never slows the page down (most on phones).
     useEffect(() => {
         setVideoRequested(false);
         setVideoPlaying(false);
-        const timer = setTimeout(() => setVideoRequested(true), 1200);
-        return () => clearTimeout(timer);
+        let cancelWait = () => {};
+        // A short pause first, so the photo of a newly picked banner shows before its video.
+        const timer = setTimeout(() => {
+            cancelWait = afterPageLoad(() => setVideoRequested(true));
+        }, 1200);
+        return () => {
+            clearTimeout(timer);
+            cancelWait();
+        };
     }, [activeHero?.id]);
 
     useEffect(() => {
