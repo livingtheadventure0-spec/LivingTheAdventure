@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { CalendarCheck, CalendarDays, ChartColumn, ChevronDown, Compass, House, Images, LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShieldCheck, Users, X } from "lucide-react";
+import { CalendarCheck, CalendarDays, ChartColumn, ChevronDown, Compass, House, Images, LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShieldCheck, SlidersHorizontal, Users, X } from "lucide-react";
 import BrandLogo from "../BrandLogo";
 import NotificationBell from "./NotificationBell";
 import ThemeToggle from "../ThemeToggle";
@@ -24,6 +24,7 @@ const NAV_GROUPS = [
             { label: "Bookings", to: "/admin/bookings", icon: CalendarCheck },
             { label: "Trip calendar", to: "/admin/trips", icon: CalendarDays },
             { label: "Users", to: "/admin/users", icon: Users },
+            { label: "Website filters", to: "/admin/filters", icon: SlidersHorizontal },
             { label: "Guides", to: "/admin/guides", icon: Compass },
             { label: "Admins", to: "/admin/admins", icon: ShieldCheck },
         ],

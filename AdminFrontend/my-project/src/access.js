@@ -15,7 +15,7 @@ export const AREAS = [
 /** Which area each admin page needs. "super" = super admin only, null = everyone. */
 export function areaForPath(pathname) {
     if (pathname.startsWith("/admin/admins")) return "super";
-    if (pathname.startsWith("/admin/home") || pathname.startsWith("/admin/events") || pathname.startsWith("/admin/guides")) return "events";
+    if (pathname.startsWith("/admin/home") || pathname.startsWith("/admin/events") || pathname.startsWith("/admin/guides") || pathname.startsWith("/admin/filters")) return "events";
     if (pathname.startsWith("/admin/heroes")) return "heroes";
     if (pathname.startsWith("/admin/bookings") || pathname.startsWith("/admin/trips")) return "bookings";
     if (pathname.startsWith("/admin/users")) return "customers";

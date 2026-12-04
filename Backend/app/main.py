@@ -20,6 +20,8 @@ from logs.api.api import router as logs_router
 from logs.model.model import SystemLogs  # noqa: F401 - register audit log table
 from trips.model import TripSheet  # noqa: F401 - register trip sheet table
 from trips.api import router as trips_router
+from event_filters.model import EventFilter  # noqa: F401 - register website filters table
+from event_filters.api import router as event_filters_router, seed_default_filters
 from app.sitemap import router as sitemap_router
 
 Base.metadata.create_all(bind=engine)
@@ -28,6 +30,7 @@ Base.metadata.create_all(bind=engine)
 # here. Each statement is safe to run on every start (IF NOT EXISTS).
 _COLUMN_UPGRADES = (
     "ALTER TABLE events ADD COLUMN IF NOT EXISTS activity_types VARCHAR[]",
+    "ALTER TABLE events ADD COLUMN IF NOT EXISTS filter_tags VARCHAR[]",
     # Multiple admins with limited access (see admin/service/access.py).
     "ALTER TABLE admins ADD COLUMN IF NOT EXISTS name VARCHAR",
     "ALTER TABLE admins ADD COLUMN IF NOT EXISTS role VARCHAR NOT NULL DEFAULT 'admin'",
@@ -50,6 +53,15 @@ for _statement in _COLUMN_UPGRADES:
             _conn.execute(text(_statement))
     except Exception as _exc:  # noqa: BLE001 - never stop the API from starting
         logging.getLogger(__name__).warning("Column upgrade skipped (%s): %s", _statement, _exc)
+
+# The Adventure page's old Water / Land / Air filter becomes an editable website filter.
+try:
+    from database.database import SessionLocal as _SessionLocal
+
+    with _SessionLocal() as _db:
+        seed_default_filters(_db)
+except Exception as _exc:  # noqa: BLE001
+    logging.getLogger(__name__).warning("Default website filters skipped: %s", _exc)
 
 app = FastAPI()
 
@@ -85,6 +97,7 @@ app.include_router(payment_router)
 app.include_router(logs_router)
 app.include_router(trips_router)
 app.include_router(sitemap_router)
+app.include_router(event_filters_router)
 
 
 @app.get("/")

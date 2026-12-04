@@ -1,6 +1,8 @@
-import { createElement, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { FaChevronRight, FaWater, FaParachuteBox, FaHiking, FaThLarge } from "react-icons/fa";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import axios from "axios";
+import { FaChevronRight, FaWater, FaParachuteBox, FaHiking, FaThLarge, FaSlidersH, FaChevronDown, FaTimes } from "react-icons/fa";
+import { apiUrl } from "../../api/config.js";
 import EventGridCard from "../Common/EventCard/EventGridCard.jsx";
 import { STATUS, displayTitle, fetchScheduleSummary, formatDuration, statusKey } from "../Common/EventCard/eventCardData.js";
 import fetchEventsByType from "./FetchEvent";
@@ -61,7 +63,53 @@ function activityGroups(chosen, text) {
     return groups.length ? groups : ["land"];
 }
 
-/** Next upcoming batch date and lowest price for every event, from one schedules request. */
+// Used when the server has no filters for the Adventure page (keeps Water / Land / Air working).
+const FALLBACK_ADVENTURE_FILTERS = [{
+    id: "activity",
+    name: "Activity",
+    match_pickup_city: false,
+    options: ACTIVITY_GROUPS.filter((group) => group.words).map((group) => ({ id: group.key, label: group.label })),
+}];
+
+/** Filters made in the admin "Website filters" page. Failure just means no filters. */
+async function fetchEventFilters(eventType) {
+    const { data } = await axios.get(apiUrl("/event-filters"), { params: { event_type: eventType } });
+    return Array.isArray(data?.filters) ? data.filters : [];
+}
+
+function matchesOption(card, group, option) {
+    return card.tags.has(option.id) || (group.match_pickup_city && card.cities.has(String(option.label).trim().toLowerCase()));
+}
+
+/** One labelled row of filter pills inside the filter panel. */
+function FilterRow({ label, items, current, onPick }) {
+    return (
+        <div className="flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-center sm:gap-5 sm:px-5">
+            <p className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500 sm:w-32 sm:whitespace-nowrap">{label}</p>
+            <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+                <div className="flex w-max gap-1.5 sm:w-auto sm:flex-wrap" role="radiogroup" aria-label={label}>
+                    {items.map((item) => {
+                        const active = current === item.id;
+                        return (
+                            <button
+                                key={item.id}
+                                type="button"
+                                role="radio"
+                                aria-checked={active}
+                                onClick={() => onPick(item)}
+                                className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${active ? "bg-white text-black shadow-[0_4px_18px_-6px_rgba(255,255,255,0.4)]" : "bg-white/[0.04] text-gray-300 hover:bg-white/[0.09] hover:text-white"}`}
+                            >
+                                {item.label}
+                                <span className={`min-w-[1.25rem] rounded-full px-1.5 text-center text-[11px] leading-5 tabular-nums ${active ? "bg-black/10 text-black/70" : "bg-white/[0.06] text-gray-500"}`}>{item.count}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+        </div>
+    );
+}
+
 function CardSkeleton() {
     return (
         <div className="animate-pulse" aria-hidden="true">
@@ -83,8 +131,9 @@ function ViewAll({ event_type, state }) {
     const [favourites, setFavourites] = useState(new Set());
     const [filter, setFilter] = useState(state ? statusKey(state) : "all");
     const [schedules, setSchedules] = useState(new Map());
-    const [activity, setActivity] = useState("all");
-    const showActivityFilter = event_type === "adventure";
+    const [filterGroups, setFilterGroups] = useState([]);
+    const [panelOpen, setPanelOpen] = useState(false);
+    const [searchParams, setSearchParams] = useSearchParams();
 
     const { user } = useAuth();
     const pageTitle = PAGE_TITLES[event_type] || "All Events";
@@ -101,10 +150,11 @@ function ViewAll({ event_type, state }) {
             try {
                 setError(null);
                 // Load every event of this type; the status tabs filter on the page.
-                const [data, scheduleSummary] = await Promise.all([
+                const [data, scheduleSummary, groups] = await Promise.all([
                     fetchEventsByType(event_type),
-                    // Prices and dates are a bonus: the page still works if this fails.
+                    // Prices, dates and filters are a bonus: the page still works if they fail.
                     fetchScheduleSummary().catch(() => new Map()),
+                    fetchEventFilters(event_type).catch(() => []),
                 ]);
 
                 let favIds = [];
@@ -116,6 +166,7 @@ function ViewAll({ event_type, state }) {
                 if (!mounted) return;
                 setEvents(data);
                 setSchedules(scheduleSummary);
+                setFilterGroups(groups.length || event_type !== "adventure" ? groups : FALLBACK_ADVENTURE_FILTERS);
                 setFavourites(new Set(favIds));
             } catch (err) {
                 if (mounted) setError(getApiErrorMessage(err, "Failed to load events"));
@@ -135,11 +186,15 @@ function ViewAll({ event_type, state }) {
         .map((event) => {
             const raw = event.raw || {};
             const plan = schedules.get(raw.event_id ?? event.event_uuid) || {};
+            const chosen = [...(raw.filter_tags || []), ...(raw.activity_types || []).map((item) => String(item || "").toLowerCase())];
+            // Older adventure events with nothing ticked are sorted into Water / Land / Air by their text.
+            if (!chosen.length && event_type === "adventure") chosen.push(...activityGroups([], `${event.category || ""} ${event.title}`));
             return {
                 price: plan.price ?? null,
                 next: plan.next ?? null,
                 days: (Number(event.durationDays) || 0) + (Number(event.durationNights) || 0) / 10,
-                groups: activityGroups(raw.activity_types, `${event.category || ""} ${event.title}`),
+                tags: new Set(chosen),
+                cities: plan.cities || new Set(),
                 id: event.id,
                 uuid: event.event_uuid ?? event.id,
                 title: displayTitle(event.title),
@@ -151,23 +206,49 @@ function ViewAll({ event_type, state }) {
             };
         })
         .sort((a, b) => STATUS[a.status].rank - STATUS[b.status].rank
-            || (a.next?.getTime() ?? Infinity) - (b.next?.getTime() ?? Infinity)), [events, schedules]);
+            || (a.next?.getTime() ?? Infinity) - (b.next?.getTime() ?? Infinity)), [events, schedules, event_type]);
 
 
-    // Activity type first; status tabs count what is left.
-    const refined = useMemo(
-        () => cards.filter((card) => activity === "all" || card.groups.includes(activity)),
-        [cards, activity],
-    );
-
-    const activityCounts = useMemo(() => {
-        const counts = { all: 0 };
-        cards.forEach((card) => {
-            counts.all += 1;
-            card.groups.forEach((group) => { counts[group] = (counts[group] || 0) + 1; });
+    // Chosen sub-filters live in the URL (?f=id,id) so a filtered page can be shared.
+    const picked = useMemo(() => {
+        const ids = new Set((searchParams.get("f") || "").split(",").filter(Boolean));
+        const map = {};
+        filterGroups.forEach((group) => {
+            const option = group.options.find((o) => ids.has(o.id));
+            if (option) map[group.id] = option;
         });
-        return counts;
-    }, [cards]);
+        return map;
+    }, [searchParams, filterGroups]);
+
+    const pick = (groupId, option) => {
+        const next = { ...picked };
+        if (option) next[groupId] = option;
+        else delete next[groupId];
+        const ids = Object.values(next).map((o) => o.id);
+        setSearchParams((params) => {
+            const out = new URLSearchParams(params);
+            if (ids.length) out.set("f", ids.join(","));
+            else out.delete("f");
+            return out;
+        }, { replace: true });
+    };
+
+    const matchesPicked = (card, skipGroupId) => filterGroups.every((group) => {
+        if (group.id === skipGroupId || !picked[group.id]) return true;
+        return matchesOption(card, group, picked[group.id]);
+    });
+
+    // Filters first (all must match); status tabs count what is left.
+    const refined = cards.filter((card) => matchesPicked(card));
+
+    // Each filter row counts events that fit the other rows' choices.
+    const shownGroups = filterGroups.map((group) => {
+        const pool = cards.filter((card) => matchesPicked(card, group.id));
+        const options = group.options
+            .map((option) => ({ ...option, count: pool.filter((card) => matchesOption(card, group, option)).length }))
+            .filter((option) => option.count > 0 || picked[group.id]?.id === option.id);
+        return { ...group, total: pool.length, options };
+    }).filter((group) => group.options.length > 0);
 
     const counts = useMemo(() => refined.reduce((acc, card) => {
         acc[card.status] = (acc[card.status] || 0) + 1;
@@ -176,9 +257,13 @@ function ViewAll({ event_type, state }) {
 
     const visible = filter === "all" ? refined : refined.filter((card) => card.status === filter);
 
-    const activeFilters = (activity !== "all" ? 1 : 0) + (filter !== "all" ? 1 : 0);
+    const activeFilters = Object.keys(picked).length + (filter !== "all" ? 1 : 0);
     const clearFilters = () => {
-        setActivity("all");
+        setSearchParams((params) => {
+            const out = new URLSearchParams(params);
+            out.delete("f");
+            return out;
+        }, { replace: true });
         setFilter("all");
     };
 
@@ -235,67 +320,86 @@ function ViewAll({ event_type, state }) {
 
             <main className="px-4 pb-16 pt-6 sm:pl-24 sm:pr-6">
                 <div className="mx-auto max-w-7xl">
-                    {/* Activity type: water / land / air */}
-                    {showActivityFilter && !loading && !error && cards.length > 0 && (
-                        <div className="-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-                            <div className="flex w-max gap-2 sm:grid sm:w-full sm:grid-cols-4 sm:gap-3" role="radiogroup" aria-label="Activity type">
-                                {ACTIVITY_GROUPS.map(({ key, label, icon }) => {
-                                    const active = activity === key;
-                                    const count = activityCounts[key] || 0;
-                                    return (
-                                        <button
-                                            key={key}
-                                            type="button"
-                                            role="radio"
-                                            aria-checked={active}
-                                            onClick={() => setActivity(key)}
-                                            className={`flex shrink-0 items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${active ? "border-white bg-white text-black" : "border-white/10 bg-white/[0.03] text-white hover:border-white/30 hover:bg-white/[0.06]"}`}
-                                        >
-                                            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${active ? "bg-black text-white" : "bg-white/10 text-white"}`}>
-                                                {createElement(icon, { "aria-hidden": true, className: "text-sm" })}
-                                            </span>
-                                            <span>
-                                                <span className="block whitespace-nowrap text-sm font-semibold">{label}</span>
-                                                <span className={`block text-xs ${active ? "text-black/60" : "text-gray-500"}`}>
-                                                    {count ? `${count} ${count === 1 ? "activity" : "activities"}` : "Coming soon"}
-                                                </span>
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
+                    {/* Filters: all of them sit in one panel behind the Filters button. */}
+                    {!loading && !error && cards.length > 0 && (() => {
+                        const rows = shownGroups;
+                        const statusItems = FILTERS.filter((item) => item.key === "all" || counts[item.key]);
+                        // Filters chosen in the panel, shown as removable chips while it is closed.
+                        const chosen = [
+                            ...rows.filter((group) => picked[group.id]).map((group) => ({
+                                key: group.id,
+                                label: picked[group.id].label,
+                                remove: () => pick(group.id, null),
+                            })),
+                            ...(filter !== "all" ? [{ key: "status", label: FILTERS.find((item) => item.key === filter)?.label, remove: () => setFilter("all") }] : []),
+                        ];
+                        return (
+                            <section aria-label="Filters" className="mb-8">
+                                {/* Toolbar: Filters button (opens the panel), chosen filters, result count */}
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setPanelOpen((open) => !open)}
+                                        aria-expanded={panelOpen}
+                                        aria-controls="filter-panel"
+                                        className={`inline-flex h-10 items-center gap-2.5 rounded-full border px-4 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${panelOpen ? "border-white bg-white text-black" : "border-white/[0.12] bg-white/[0.04] text-white hover:border-white/30 hover:bg-white/[0.08]"}`}
+                                    >
+                                        <FaSlidersH aria-hidden="true" className="text-[13px]" />
+                                        Filters
+                                        {chosen.length > 0 && (
+                                            <span className={`flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-[11px] tabular-nums ${panelOpen ? "bg-black text-white" : "bg-white text-black"}`}>{chosen.length}</span>
+                                        )}
+                                        <FaChevronDown aria-hidden="true" className={`text-[10px] transition-transform duration-300 ${panelOpen ? "rotate-180" : ""}`} />
+                                    </button>
 
-                    {/* Status filter */}
-                    {!loading && !error && cards.length > 0 && (
-                        <div className="-mx-4 mb-3 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0" role="tablist" aria-label="Filter by status">
-                            <div className="flex w-max gap-2">
-                                {FILTERS.filter((item) => item.key === "all" || counts[item.key]).map((item) => {
-                                    const active = filter === item.key;
-                                    return (
+                                    {!panelOpen && chosen.map((chip) => (
                                         <button
-                                            key={item.key}
+                                            key={chip.key}
                                             type="button"
-                                            role="tab"
-                                            aria-selected={active}
-                                            onClick={() => setFilter(item.key)}
-                                            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${active ? "border-white bg-white text-black" : "border-white/15 text-gray-300 hover:border-white/40 hover:text-white"}`}
+                                            onClick={chip.remove}
+                                            aria-label={`Remove filter ${chip.label}`}
+                                            className="inline-flex h-10 items-center gap-2 rounded-full bg-white/[0.06] pl-4 pr-3 text-[13px] font-medium text-gray-200 transition-colors hover:bg-white/[0.1] hover:text-white"
                                         >
-                                            {item.label}
-                                            <span className={`text-xs ${active ? "text-black/60" : "text-gray-500"}`}>{counts[item.key] || 0}</span>
+                                            {chip.label}
+                                            <FaTimes aria-hidden="true" className="text-[10px] text-gray-500" />
                                         </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
+                                    ))}
 
-                    {!loading && !error && cards.length > 0 && (
-                        <p className="mb-6 text-xs text-gray-500" aria-live="polite">
-                            Showing {visible.length} of {cards.length}
-                        </p>
-                    )}
+                                    <p className="ml-auto text-xs text-gray-500" aria-live="polite">
+                                        Showing <span className="font-semibold text-gray-200">{visible.length}</span> of {cards.length}
+                                    </p>
+                                    {activeFilters > 0 && (
+                                        <button type="button" onClick={clearFilters} className="rounded-full px-3 py-1.5 text-xs font-medium text-gray-300 transition-colors hover:bg-white/[0.06] hover:text-white">
+                                            Clear all
+                                        </button>
+                                    )}
+                                </div>
+
+                                {/* Panel slides open below the toolbar */}
+                                <div id="filter-panel" className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out ${panelOpen ? "mt-3 grid-rows-[1fr] opacity-100" : "mt-0 grid-rows-[0fr] opacity-0"}`} inert={!panelOpen}>
+                                    <div className="overflow-hidden">
+                                        <div className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.02]">
+                                            {rows.map((group) => (
+                                                <FilterRow
+                                                    key={group.id}
+                                                    label={group.name}
+                                                    items={[{ id: "all", label: "All", count: group.total }, ...group.options]}
+                                                    current={picked[group.id]?.id || "all"}
+                                                    onPick={(item) => pick(group.id, item.id === "all" ? null : item)}
+                                                />
+                                            ))}
+                                            <FilterRow
+                                                label="Availability"
+                                                items={statusItems.map((item) => ({ id: item.key, label: item.label, count: counts[item.key] || 0 }))}
+                                                current={filter}
+                                                onPick={(item) => setFilter(item.id)}
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+                        );
+                    })()}
 
                     {loading ? (
                         <div className="grid grid-cols-2 gap-x-4 gap-y-8 pt-14 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 xl:grid-cols-5">
