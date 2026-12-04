@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import API from "../api";
+import { loadEvents, rememberedEvents } from "../utils/sharedData";
 import Navbar from "../components/Navbar/NavBar";
 
 /**
@@ -87,8 +87,9 @@ function SortIcon({ direction }) {
 }
 
 export default function EventsListPage() {
-    const [events, setEvents] = useState([]);
-    const [loading, setLoading] = useState(true);
+    // Events seen earlier in this tab show at once; a fresh copy replaces them.
+    const [events, setEvents] = useState(() => rememberedEvents() || []);
+    const [loading, setLoading] = useState(() => !rememberedEvents());
     const [error, setError] = useState("");
 
     const [search, setSearch] = useState("");
@@ -103,13 +104,11 @@ export default function EventsListPage() {
     useEffect(() => {
         let cancelled = false;
         async function load() {
-            setLoading(true);
+            if (!rememberedEvents()) setLoading(true);
             setError("");
             try {
-                const res = await API.get("/events/", {
-                    params: { skip: 0, limit: 200 },
-                });
-                if (!cancelled) setEvents(res.data || []);
+                const list = await loadEvents();
+                if (!cancelled) setEvents(list);
             } catch (err) {
                 if (!cancelled) {
                     setError(

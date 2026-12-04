@@ -86,15 +86,24 @@ def known_webp_keys() -> set:
         return _known["keys"]
     from upload.s3 import bucket, client
 
+    from concurrent.futures import ThreadPoolExecutor
+
+    s3, name = client(), bucket()
+
+    def list_folder(prefix: str, ending: str) -> set:
+        found = set()
+        for page in s3.get_paginator("list_objects_v2").paginate(Bucket=name, Prefix=prefix):
+            found.update(item["Key"] for item in page.get("Contents", []) if item["Key"].endswith(ending))
+        return found
+
+    # WebP photo copies, plus the small 720p promo video copies (scripts/make_mobile_media.py).
+    jobs = [(f"{folder}/", ".webp") for folder in WEBP_FOLDERS] + [("promo_video/", VIDEO_COPY_SUFFIX)]
     keys: set = set()
     try:
-        paginator = client().get_paginator("list_objects_v2")
-        for folder in WEBP_FOLDERS:
-            for page in paginator.paginate(Bucket=bucket(), Prefix=f"{folder}/"):
-                keys.update(item["Key"] for item in page.get("Contents", []) if item["Key"].endswith(".webp"))
-        # Small 720p copies of promo videos (made by scripts/make_mobile_media.py).
-        for page in paginator.paginate(Bucket=bucket(), Prefix="promo_video/"):
-            keys.update(item["Key"] for item in page.get("Contents", []) if item["Key"].endswith(VIDEO_COPY_SUFFIX))
+        # The folders are listed at the same time instead of one after another.
+        with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+            for found in pool.map(lambda job: list_folder(*job), jobs):
+                keys.update(found)
     except Exception as exc:  # noqa: BLE001 - no listing just means "use the originals"
         logger.warning("Could not list WebP copies: %s", exc)
         keys = _known["keys"]

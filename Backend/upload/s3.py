@@ -85,12 +85,33 @@ class _FixedTimeQueryAuth(S3SigV4QueryAuth):
         self._inject_signature_to_request(request, signature)
 
 
+# Reading the AWS keys through a new boto3 Session takes ~5 ms; keep them for a while.
+_CREDENTIALS_TTL_SECONDS = 10 * 60
+_credentials: dict = {"at": 0.0, "value": None}
+# A signed link never changes inside its time window, so each is made once.
+_signed: dict = {}
+
+
+def _frozen_credentials():
+    now = time.time()
+    if _credentials["value"] is None or now - _credentials["at"] > _CREDENTIALS_TTL_SECONDS:
+        _credentials.update(at=now, value=boto3.Session().get_credentials().get_frozen_credentials())
+    return _credentials["value"]
+
+
 def stable_read_url(key: str, expires_in: int) -> str:
     """Signed read URL that is the same for every request in a time window."""
     region = _region()
     window = MEDIA_URL_WINDOW_SECONDS
     signed_at = int(time.time()) // window * window
     expires = min(max(expires_in, MEDIA_URL_MIN_EXPIRY_SECONDS), 604800)
+    credentials = _frozen_credentials()
+    memo_key = (key, region, signed_at, expires, credentials.access_key)
+    cached = _signed.get(memo_key)
+    if cached:
+        return cached
+    if len(_signed) > 20000 or any(k[2] != signed_at for k in list(_signed)[:1]):
+        _signed.clear()  # a new window started (or too many): old links are not reused
     request = AWSRequest(
         method="GET",
         url=(
@@ -98,8 +119,8 @@ def stable_read_url(key: str, expires_in: int) -> str:
             f"?response-cache-control={quote(f'private, max-age={window}', safe='')}"
         ),
     )
-    credentials = boto3.Session().get_credentials().get_frozen_credentials()
     _FixedTimeQueryAuth(credentials, region, expires, signed_at).add_auth(request)
+    _signed[memo_key] = request.url
     return request.url
 
 
