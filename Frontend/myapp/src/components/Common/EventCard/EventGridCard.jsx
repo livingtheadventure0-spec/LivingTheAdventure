@@ -22,7 +22,12 @@ function EventGridCard({ event, isFavourite, onToggleFavourite }) {
                             loading="lazy"
                             decoding="async"
                             className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${event.status === "done" ? "opacity-75" : ""}`}
-                            onError={(e) => { e.currentTarget.style.visibility = "hidden"; }}
+onError={(e) => {
+                                // Vertical poster missing or broken: show the cover image instead.
+                                const img = e.currentTarget;
+                                if (event.fallbackImage && img.src !== event.fallbackImage) { img.src = event.fallbackImage; return; }
+                                img.style.visibility = "hidden";
+                            }}
                         />
                     ) : (
                         <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-neutral-800 to-neutral-900 text-gray-500">

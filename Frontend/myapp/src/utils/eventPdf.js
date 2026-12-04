@@ -95,9 +95,11 @@ function buildBatches(schedules) {
             const when = pickup?.pickup_datetime ? new Date(pickup.pickup_datetime) : start;
             const valid = !Number.isNaN(when.getTime());
             const startValid = !Number.isNaN(start.getTime());
+            // Show the pickup's own date (it can be the night before the trip), else the trip start.
+            const day = valid ? when : start;
             rows.push({
-                sortKey: (startValid ? start.getTime() : 0) + (pickup?.order_number ?? index) / 1000,
-                date: startValid ? dateLabel(start) : "—",
+                sortKey: (valid ? when.getTime() : startValid ? start.getTime() : 0) + (pickup?.order_number ?? index) / 1000,
+                date: valid || startValid ? dateLabel(day) : "—",
                 pickup: pickup ? [clean(pickup.city_name), clean(pickup.pickup_point)].filter(Boolean).join(" · ") || "—" : "—",
                 time: pickup && valid ? timeLabel(when) : "—",
                 price: Number(pickup?.price_per_person) > 0 ? Number(pickup.price_per_person) : null,

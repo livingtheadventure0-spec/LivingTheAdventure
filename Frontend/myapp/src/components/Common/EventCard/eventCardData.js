@@ -67,7 +67,9 @@ export function toCardEvent(raw, scheduleSummary) {
         id: raw.id,
         uuid: raw.event_id ?? raw.id,
         title: displayTitle(raw.title),
-        image: raw.cover_image_url || raw.poster_vertical_3_url || raw.poster_horizontal_1_url,
+        // Cards are tall: use the vertical poster, falling back to the cover.
+        image: raw.poster_vertical_3_url || raw.cover_image_url || raw.poster_horizontal_1_url,
+        fallbackImage: raw.cover_image_url || raw.poster_horizontal_1_url || "",
         location: String(raw.location || "").trim().replace(/\.$/, ""),
         duration: formatDuration(raw.duration_days, raw.duration_nights),
         difficulty: String(raw.adventure_difficulty_level || raw.trek_difficulty_level || raw.peak_difficulty_level || "").trim(),

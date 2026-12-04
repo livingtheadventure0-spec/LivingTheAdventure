@@ -48,6 +48,8 @@ const EventCollection = ({ heroType, data = [], favourites, onToggleFavourite })
                 event_type: item.event_type,
                 name: item.title,
                 imageUrl: item.cover_image_url,
+                // Tall cards show the vertical poster; the cover is the fallback.
+                posterUrl: item.poster_vertical_3_url || "",
                 description: item.short_description,
                 videoUrl: item.promo_video_url || "",
                 label: item.label || "",

@@ -32,7 +32,7 @@ function VerticalEventCard({ item, card, isFavourite, onToggleFavourite }) {
                 >
                     <div className="relative aspect-[2/3] overflow-hidden rounded-2xl bg-neutral-900 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.95)] ring-1 ring-white/10 lg:rounded-xl lg:shadow-none lg:ring-white/0 transition-[box-shadow,ring-color] duration-500 lg:group-hover/card:shadow-[0_24px_50px_-12px_rgba(0,0,0,0.9)] lg:group-hover/card:ring-white/25">
                         <img
-                            src={item.imageUrl}
+                            src={item.posterUrl || item.imageUrl}
                             alt=""
                             width="208"
                             height="312"
@@ -40,7 +40,12 @@ function VerticalEventCard({ item, card, isFavourite, onToggleFavourite }) {
                             loading="lazy"
                             decoding="async"
                             className="h-full w-full transform-gpu object-cover transition-[transform,filter] duration-[900ms] ease-out lg:group-hover/card:scale-110 lg:group-hover/card:brightness-[0.85]"
-                            onError={(e) => { e.currentTarget.style.visibility = "hidden"; }}
+onError={(e) => {
+                                // Vertical poster missing or broken: show the cover image instead.
+                                const img = e.currentTarget;
+                                if (item.imageUrl && img.src !== item.imageUrl) { img.src = item.imageUrl; return; }
+                                img.style.visibility = "hidden";
+                            }}
                         />
 
                         {/* Phones and tablets: clean poster title (desktop uses the hover layer). */}

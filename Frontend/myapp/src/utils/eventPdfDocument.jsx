@@ -223,7 +223,7 @@ export default function EventPdfDocument({ data }) {
                                 </>
                             )}
                             <View style={s.priceDivider} />
-                            <Text style={s.priceSmallMuted}>Next batch</Text>
+                            <Text style={s.priceSmallMuted}>Next pickup</Text>
                             <Text style={s.priceSmall}>{nextBatch || "To be announced"}</Text>
                             <Link src={eventUrl} style={[s.bookButton, { marginTop: 10 }]}>Book online</Link>
                         </View>
@@ -243,9 +243,9 @@ export default function EventPdfDocument({ data }) {
                     {batches.length > 0 && (
                         <Section title="Upcoming batches & pickup points">
                             <View style={[s.tr, s.trHead]}>
-                                    <Text style={[s.th, s.colDate]}>Date</Text>
+                                    <Text style={[s.th, s.colDate]}>Pickup date</Text>
                                     <Text style={[s.th, s.colPickup]}>Pickup point</Text>
-                                    <Text style={[s.th, s.colTime]}>Pickup</Text>
+                                    <Text style={[s.th, s.colTime]}>Time</Text>
                                     <Text style={[s.th, s.colPrice]}>Price / person</Text>
                             </View>
                             {batches.map((row, index) => (
