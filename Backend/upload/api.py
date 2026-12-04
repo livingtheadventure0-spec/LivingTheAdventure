@@ -2,6 +2,7 @@
 
 import hashlib
 import logging
+import time
 import uuid
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from admin.service.access import require_area
 from database.database import get_db
 from upload.model import MediaAsset
 from upload.s3 import bucket, client, public_url, read_url
-from upload.webp import CACHE_CONTROL as WEBP_CACHE_CONTROL, remember_webp, to_webp, wants_webp, webp_key
+from upload.webp import CACHE_CONTROL as WEBP_CACHE_CONTROL, _plain_key, known_webp_keys, remember_webp, to_webp, wants_webp, webp_key
 
 logger = logging.getLogger(__name__)
 
@@ -334,3 +335,66 @@ async def upload_image(
         ) from exc
 
     return {"success": True, "reused": False, **serialize_asset(asset)}
+
+
+# --- One-off: WebP copies for photos uploaded before copies were made -------
+
+_CARD_PHOTO_FIELDS = ("cover_image_url", "poster_vertical_3_url", "poster_horizontal_1_url", "poster_horizontal_2_url")
+# Stop starting new photos after this long, so each call stays well inside the server's time limit.
+_BACKFILL_SECONDS = 8
+
+
+def _photo_keys(db: Session) -> list:
+    """Every event photo key: card photos first (they show on most pages), then galleries."""
+    from event.model.model import Event
+
+    events = db.query(Event).order_by(Event.id).all()
+    keys, seen = [], set()
+    for group in (
+        [getattr(e, f) for e in events for f in _CARD_PHOTO_FIELDS],
+        [url for e in events for url in (e.gallery_image_urls or [])],
+    ):
+        for url in group:
+            key = _plain_key(url)
+            if key and key not in seen and wants_webp(key):
+                seen.add(key)
+                keys.append(key)
+    return keys
+
+
+@router.post("/upload/webp-backfill")
+def webp_backfill(
+    start: int = 0,
+    admin_id: str = Depends(require_area("events")),
+    db: Session = Depends(get_db),
+):
+    """Make WebP copies of existing event photos, a few per call.
+
+    Call again with start=next until done is true. Originals are never changed.
+    """
+    keys = _photo_keys(db)
+    have = known_webp_keys()
+    began = time.monotonic()
+    results = []
+    index = max(start, 0)
+    while index < len(keys) and (not results or time.monotonic() - began < _BACKFILL_SECONDS):
+        key = keys[index]
+        index += 1
+        if webp_key(key) in have:
+            continue
+        try:
+            original = client().get_object(Bucket=bucket(), Key=key)["Body"].read()
+            copy = to_webp(original, method=4)
+            if copy is None:
+                results.append({"key": key, "original_kb": len(original) // 1024, "skipped": "not 20% smaller"})
+                continue
+            client().put_object(
+                Bucket=bucket(), Key=webp_key(key), Body=copy,
+                ContentType="image/webp", CacheControl=WEBP_CACHE_CONTROL,
+            )
+            remember_webp(webp_key(key))
+            results.append({"key": key, "original_kb": len(original) // 1024, "webp_kb": len(copy) // 1024})
+        except Exception as exc:  # noqa: BLE001 - one bad photo should not stop the rest
+            logger.exception("WebP backfill failed for %s", key)
+            results.append({"key": key, "error": str(exc)[:200]})
+    return {"total": len(keys), "next": index, "done": index >= len(keys), "results": results}

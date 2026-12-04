@@ -1,5 +1,6 @@
 import { useState } from "react";
 import API from "../api";
+import { photoToWebp, photoType } from "./photoToWebp";
 
 const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024;
 const SUPPORTED_IMAGE_TYPES = new Set([
@@ -7,10 +8,13 @@ const SUPPORTED_IMAGE_TYPES = new Set([
     "image/png",
     "image/webp",
     "image/gif",
+    // iPhone photos: turned into WebP (or JPG) in the browser before upload.
+    "image/heic",
+    "image/heif",
 ]);
 
-async function uploadGalleryImage(file, folder) {
-    const name = file.name.replace(/\.[^.]+$/, "");
+async function uploadGalleryImage(file, folder, originalName = file.name) {
+    const name = originalName.replace(/\.[^.]+$/, "");
     const request = new FormData();
 
     request.append("folder", folder);
@@ -54,6 +58,12 @@ async function uploadGalleryImage(file, folder) {
     return asset;
 }
 
+function formatSize(bytes) {
+    return bytes < 1024 * 1024
+        ? `${Math.round(bytes / 1024)} KB`
+        : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 function getUploadError(error) {
     if (error.response?.status === 404) {
         return "The deployed backend does not have the new upload routes yet.";
@@ -74,6 +84,7 @@ export default function GalleryUploadField({
     helperText,
 }) {
     const [isUploading, setIsUploading] = useState(false);
+    const [progress, setProgress] = useState("");
     const [errorMessage, setErrorMessage] = useState("");
     const [successMessage, setSuccessMessage] = useState("");
 
@@ -90,8 +101,11 @@ export default function GalleryUploadField({
 
         const uploadedUrls = [];
         const failures = [];
+        let bytesBefore = 0;
+        let bytesAfter = 0;
 
-        for (const file of files) {
+        for (const [position, file] of files.entries()) {
+            setProgress(`${position + 1} of ${files.length}…`);
             try {
                 if (
                     file.size === 0 ||
@@ -102,14 +116,17 @@ export default function GalleryUploadField({
                     );
                 }
 
-                if (!SUPPORTED_IMAGE_TYPES.has(file.type)) {
+                if (!SUPPORTED_IMAGE_TYPES.has(photoType(file))) {
                     throw new Error(
-                        "Supported formats are JPG, PNG, WebP, and GIF."
+                        "Supported formats are JPG, PNG, WebP, GIF and HEIC."
                     );
                 }
 
-                const asset = await uploadGalleryImage(file, folder);
+                const prepared = await photoToWebp(file, folder);
+                const asset = await uploadGalleryImage(prepared.file, folder, file.name);
                 uploadedUrls.push(asset.url);
+                bytesBefore += file.size;
+                bytesAfter += prepared.file.size;
             } catch (error) {
                 failures.push(`${file.name}: ${getUploadError(error)}`);
             }
@@ -117,8 +134,12 @@ export default function GalleryUploadField({
 
         if (uploadedUrls.length > 0) {
             onChange([...new Set([...values, ...uploadedUrls])]);
+            const saved =
+                bytesAfter < bytesBefore
+                    ? ` ${formatSize(bytesBefore)} → ${formatSize(bytesAfter)} (same picture size).`
+                    : "";
             setSuccessMessage(
-                `${uploadedUrls.length} image(s) uploaded successfully.`
+                `${uploadedUrls.length} image(s) uploaded successfully.${saved}`
             );
         }
 
@@ -127,6 +148,7 @@ export default function GalleryUploadField({
         }
 
         setIsUploading(false);
+        setProgress("");
         event.target.value = "";
     }
 
@@ -167,14 +189,14 @@ export default function GalleryUploadField({
                         className={`flex h-24 w-32 flex-col items-center justify-center rounded-lg border border-dashed border-[#0F172A]/25 bg-[#F3F6FB]/50 text-center transition hover:border-[#1E4FB4] ${isUploading ? "pointer-events-none opacity-60" : "cursor-pointer"}`}
                     >
                         <span className="text-sm font-semibold text-[#0F172A]">
-                            {isUploading ? "Uploading…" : "+ Add images"}
+                            {isUploading ? `Uploading ${progress}` : "+ Add images"}
                         </span>
                         <span className="mt-1 text-[11px] text-[#5B6475]">
                             Select multiple files
                         </span>
                         <input
                             type="file"
-                            accept="image/jpeg,image/png,image/webp,image/gif"
+                            accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif"
                             multiple
                             disabled={isUploading}
                             onChange={handleFilesChange}

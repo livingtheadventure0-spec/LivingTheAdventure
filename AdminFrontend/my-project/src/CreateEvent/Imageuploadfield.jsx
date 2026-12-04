@@ -1,7 +1,10 @@
 import { useRef, useState } from "react";
 import API from "../api";
+import { photoToWebp, photoType, WEBP_FOLDERS } from "./photoToWebp";
 
 const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024;
+// iPhone photos: turned into WebP (or JPG) in the browser before upload.
+const HEIC_TYPES = ",image/heic,image/heif,.heic,.heif";
 
 function formatFileSize(bytes) {
     if (bytes < 1024 * 1024) {
@@ -77,15 +80,19 @@ export default function ImageUploadField({
     folder,
     value,
     onChange,
-    accept = "image/jpeg,image/png,image/webp,image/gif",
+    accept,
     kind = "image",
     helperText,
 }) {
     const fileInputRef = useRef(null);
+    const isPhotoFolder = WEBP_FOLDERS.has(folder);
+    const acceptTypes =
+        accept ?? `image/jpeg,image/png,image/webp,image/gif${isPhotoFolder ? HEIC_TYPES : ""}`;
 
     const [name, setName] = useState("");
     const [tags, setTags] = useState("");
     const [isUploading, setIsUploading] = useState(false);
+    const [stage, setStage] = useState("");
     const [errorMessage, setErrorMessage] = useState("");
     const [successMessage, setSuccessMessage] = useState("");
 
@@ -105,7 +112,7 @@ export default function ImageUploadField({
             return;
         }
 
-        if (!file.type || file.type === "application/octet-stream") {
+        if (!photoType(file) || photoType(file) === "application/octet-stream") {
             setErrorMessage("The selected file type is not supported.");
             event.target.value = "";
             return;
@@ -118,8 +125,12 @@ export default function ImageUploadField({
         setIsUploading(true);
 
         try {
+            setStage("Optimizing…");
+            const prepared = await photoToWebp(file, folder);
+            setStage("Uploading…");
+
             const asset = await uploadFileToS3({
-                file,
+                file: prepared.file,
                 folder,
                 name: mediaName,
                 tags,
@@ -127,15 +138,19 @@ export default function ImageUploadField({
 
             onChange(asset.url);
 
+            const sizes = prepared.converted
+                ? `Saved as ${prepared.file.type === "image/webp" ? "WebP" : "JPG"}: ${formatFileSize(file.size)} → ${formatFileSize(prepared.file.size)}, same picture size.`
+                : `Uploaded ${formatFileSize(prepared.file.size)} to S3.`;
             setSuccessMessage(
                 asset.reused
                     ? "This file already exists. The existing asset was reused."
-                    : `Uploaded ${formatFileSize(file.size)} to S3.`
+                    : [sizes, prepared.note].filter(Boolean).join(" ")
             );
         } catch (error) {
             setErrorMessage(getErrorMessage(error));
         } finally {
             setIsUploading(false);
+            setStage("");
             event.target.value = "";
         }
     }
@@ -202,7 +217,7 @@ export default function ImageUploadField({
                         className={`inline-flex cursor-pointer items-center rounded-lg bg-[#0F3D91] px-3 py-2 text-sm font-medium text-white transition hover:bg-[#1E4FB4] ${isUploading ? "pointer-events-none opacity-50" : ""}`}
                     >
                         {isUploading
-                            ? "Uploading…"
+                            ? stage || "Uploading…"
                             : value
                               ? "Replace file"
                               : `Upload ${kind}`}
@@ -210,7 +225,7 @@ export default function ImageUploadField({
                         <input
                             ref={fileInputRef}
                             type="file"
-                            accept={accept}
+                            accept={acceptTypes}
                             disabled={isUploading}
                             onChange={handleFileChange}
                             className="hidden"
