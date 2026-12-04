@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import API from "../api";
 import { photoToWebp, photoType, WEBP_FOLDERS } from "./photoToWebp";
+import { videoFaststart } from "./videoFaststart";
 
 const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024;
 // iPhone photos: turned into WebP (or JPG) in the browser before upload.
@@ -75,6 +76,16 @@ async function uploadFileToS3({ file, folder, name, tags }) {
     return savedAsset;
 }
 
+// Videos keep their quality; the index is only moved to the front so they start sooner.
+async function prepareVideo(file) {
+    const { file: ready, changed } = await videoFaststart(file);
+    return {
+        file: ready,
+        converted: false,
+        note: changed ? "Arranged to start playing sooner on the website (same quality)." : "",
+    };
+}
+
 export default function ImageUploadField({
     label,
     folder,
@@ -125,8 +136,11 @@ export default function ImageUploadField({
         setIsUploading(true);
 
         try {
-            setStage("Optimizing…");
-            const prepared = await photoToWebp(file, folder);
+            setStage(kind === "video" ? "Preparing…" : "Optimizing…");
+            const prepared =
+                kind === "video"
+                    ? await prepareVideo(file)
+                    : await photoToWebp(file, folder);
             setStage("Uploading…");
 
             const asset = await uploadFileToS3({
