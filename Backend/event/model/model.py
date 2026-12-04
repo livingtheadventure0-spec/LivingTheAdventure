@@ -16,6 +16,7 @@ class Event(Base):
     adventure_activity_category = Column(String, nullable=True)
     # Website filter groups for adventures: any of "water", "land", "air".
     activity_types = Column(ARRAY(String), nullable=True)
+    filter_tags = Column(ARRAY(String), nullable=True)  # website filter options (event_filters)
     adventure_difficulty_level = Column(String, nullable=True)
     trek_difficulty_level = Column(String, nullable=True)
     peak_difficulty_level = Column(String, nullable=True)

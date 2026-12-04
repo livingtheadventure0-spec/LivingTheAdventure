@@ -24,11 +24,28 @@ def _clean_activity_types(value):
     return cleaned
 
 
+def _clean_filter_tags(value):
+    """Ids of website sub-filters (see event_filters); short strings, no duplicates."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        value = [value]
+    cleaned = []
+    for item in value:
+        key = str(item or "").strip()
+        if not key or len(key) > 40:
+            continue
+        if key not in cleaned:
+            cleaned.append(key)
+    return cleaned[:50]
+
+
 class EventBase(BaseModel):
     title: str
     event_type: str
     adventure_activity_category: Optional[str] = None
     activity_types: Optional[List[str]] = None
+    filter_tags: Optional[List[str]] = None
     adventure_difficulty_level: Optional[str] = None
     trek_difficulty_level: Optional[str] = None
     peak_difficulty_level: Optional[str] = None
@@ -72,6 +89,11 @@ class EventBase(BaseModel):
     @classmethod
     def validate_activity_types(cls, value):
         return _clean_activity_types(value)
+
+    @field_validator("filter_tags", mode="before")
+    @classmethod
+    def validate_filter_tags(cls, value):
+        return _clean_filter_tags(value)
 
 
 class EventCreate(EventBase):
@@ -83,6 +105,7 @@ class EventUpdate(BaseModel):
     event_type: Optional[str] = None
     adventure_activity_category: Optional[str] = None
     activity_types: Optional[List[str]] = None
+    filter_tags: Optional[List[str]] = None
     adventure_difficulty_level: Optional[str] = None
     trek_difficulty_level: Optional[str] = None
     peak_difficulty_level: Optional[str] = None
@@ -118,6 +141,11 @@ class EventUpdate(BaseModel):
     @classmethod
     def validate_activity_types(cls, value):
         return _clean_activity_types(value)
+
+    @field_validator("filter_tags", mode="before")
+    @classmethod
+    def validate_filter_tags(cls, value):
+        return _clean_filter_tags(value)
 
 
 class EventOut(EventBase):

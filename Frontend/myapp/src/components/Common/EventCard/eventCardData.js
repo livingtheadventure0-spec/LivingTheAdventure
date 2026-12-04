@@ -20,11 +20,13 @@ export async function fetchScheduleSummary() {
         const start = new Date(details.basic_details?.start_datetime);
         const end = new Date(details.basic_details?.end_datetime || details.basic_details?.start_datetime);
         if (Number.isNaN(start.getTime()) || end.getTime() < now) continue;
-        const entry = summary.get(schedule.event_id) || { next: null, price: null };
+        const entry = summary.get(schedule.event_id) || { next: null, price: null, cities: new Set() };
         if (!entry.next || start < entry.next) entry.next = start;
         for (const pickup of details.pickups || []) {
             const price = Number(pickup?.price_per_person);
             if (price > 0 && (entry.price === null || price < entry.price)) entry.price = price;
+            const city = String(pickup?.city_name || "").trim().toLowerCase();
+            if (city) entry.cities.add(city);
         }
         summary.set(schedule.event_id, entry);
     }

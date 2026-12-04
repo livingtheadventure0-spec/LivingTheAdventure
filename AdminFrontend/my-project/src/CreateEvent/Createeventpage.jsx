@@ -5,13 +5,8 @@ import Navbar from "../components/Navbar/NavBar";
 import ImageUploadField from "./Imageuploadfield";
 import GalleryUploadField from "./Galleryuploadfield";
 import TagListInput from "./Taglistinput";
+import WebsiteFiltersPicker from "./WebsiteFiltersPicker";
 
-// Groups used by the website's "Water sports / Land activities / Air sports" filter.
-const ACTIVITY_TYPE_OPTIONS = [
-    { value: "water", label: "Water sports", hint: "Rafting, kayaking, waterfall…" },
-    { value: "land", label: "Land activities", hint: "Climbing, rappelling, trekking…" },
-    { value: "air", label: "Air sports", hint: "Paragliding, zipline, bungee…" },
-];
 const DIFFICULTY_OPTIONS = ["Easy", "Moderate", "Difficult", "Strenuous", "Extreme"];
 const STATE_SUGGESTIONS = ["Upcoming", "Launched Now!", "In Progress", "Completed", "Sold Out"];
 const LABEL_SUGGESTIONS = [
@@ -42,6 +37,7 @@ const EMPTY_FORM = {
     event_type: "",
     adventure_activity_category: "",
     activity_types: [],
+    filter_tags: [],
     adventure_difficulty_level: "",
     trek_difficulty_level: "",
     peak_difficulty_level: "",
@@ -241,6 +237,7 @@ export default function CreateEventPage() {
                     excluded_services: event.excluded_services || [],
                     seo_tags: event.seo_tags || [],
                     activity_types: event.activity_types || [],
+                    filter_tags: event.filter_tags || [],
                     cover_image_url: event.cover_image_url || "",
                     poster_horizontal_1_url: event.poster_horizontal_1_url || "",
                     poster_horizontal_2_url: event.poster_horizontal_2_url || "",
@@ -270,14 +267,6 @@ export default function CreateEventPage() {
     const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
     const setList = (key) => (values) => setForm((f) => ({ ...f, [key]: values }));
     const setUrl = (key) => (url) => setForm((f) => ({ ...f, [key]: url }));
-    const toggleActivityType = (value) => setForm((f) => {
-        const current = f.activity_types || [];
-        return {
-            ...f,
-            activity_types: current.includes(value) ? current.filter((item) => item !== value) : [...current, value],
-        };
-    });
-
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError("");
@@ -520,31 +509,18 @@ export default function CreateEventPage() {
                                         className={inputClass}
                                     />
                                 </Field>
-                                <Field label="Activity group (Adventure page filter)" full hint="Pick one or more. If none is picked, the website guesses from the category and name.">
-                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="Activity type">
-                                        {ACTIVITY_TYPE_OPTIONS.map((option) => {
-                                            const checked = (form.activity_types || []).includes(option.value);
-                                            return (
-                                                <label
-                                                    key={option.value}
-                                                    className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors ${checked ? "border-[#1E4FB4] bg-[#EAF0FB]" : "border-[#E3E8F0] bg-white hover:border-[#1E4FB4]"}`}
-                                                >
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={checked}
-                                                        onChange={() => toggleActivityType(option.value)}
-                                                        className="mt-0.5 h-4 w-4 accent-[#1E4FB4]"
-                                                    />
-                                                    <span>
-                                                        <span className="block text-sm font-medium text-[#0F172A]">{option.label}</span>
-                                                        <span className="block text-xs text-[#5B6475]">{option.hint}</span>
-                                                    </span>
-                                                </label>
-                                            );
-                                        })}
-                                    </div>
-                                </Field>
                             </>
+                        )}
+
+                        {form.event_type && (
+                            <Field label="Website filters" full hint="Tick where this event should appear when visitors filter the page.">
+                                <WebsiteFiltersPicker
+                                    eventType={form.event_type}
+                                    filterTags={form.filter_tags}
+                                    activityTypes={form.activity_types}
+                                    onChange={(next) => setForm((f) => ({ ...f, ...next }))}
+                                />
+                            </Field>
                         )}
 
                         {form.event_type === "peak" && (

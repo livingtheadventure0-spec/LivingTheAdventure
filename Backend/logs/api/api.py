@@ -16,7 +16,7 @@ router = APIRouter(prefix="/logs", tags=["logs"])
 # Groups for the Logs page filter: action name prefixes.
 LOG_GROUPS = {
     "admins": ("ADMIN_",),
-    "events": ("EVENT_", "BEST_OF_THE_YEAR_", "UPCOMING_EVENT_", "TRIP_"),
+    "events": ("EVENT_", "BEST_OF_THE_YEAR_", "UPCOMING_EVENT_", "TRIP_", "FILTER_"),
     "banners": ("HERO_",),
     "payments": ("PAYMENT_",),
     "customers": ("USER_", "FAVOURITE_"),
