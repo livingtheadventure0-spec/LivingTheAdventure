@@ -1,6 +1,7 @@
 // Data helpers for the event card (status, price, next date, title tidy-up).
 import axios from "axios";
 import { apiUrl } from "../../../api/config.js";
+import { shared } from "../../../api/shared.js";
 
 // Booking status shown on each card, in the order the page lists them.
 export const STATUS = {
@@ -10,7 +11,11 @@ export const STATUS = {
     done: { label: "Completed", dot: "bg-neutral-500", rank: 3 },
 };
 
-export async function fetchScheduleSummary() {
+export function fetchScheduleSummary() {
+    return shared("schedule-summary", loadScheduleSummary);
+}
+
+async function loadScheduleSummary() {
     const { data } = await axios.get(apiUrl("/event-schedules/"), { params: { limit: 500 } });
     const now = Date.now();
     const summary = new Map();
