@@ -10,7 +10,6 @@ from __future__ import annotations
 import logging
 import time
 from io import BytesIO
-from urllib.parse import unquote, urlparse
 
 logger = logging.getLogger(__name__)
 
@@ -65,19 +64,9 @@ _known: dict = {"at": 0.0, "keys": set()}
 
 def _plain_key(url: str | None) -> str | None:
     """The S3 key behind a stored (unsigned) bucket URL, or None for other links."""
-    if not url:
-        return None
-    from upload.s3 import bucket
+    from upload.s3 import key_from_url
 
-    parsed = urlparse(str(url).split("?", 1)[0])
-    host = parsed.hostname or ""
-    path = unquote(parsed.path.lstrip("/"))
-    name = bucket()
-    if host.startswith(f"{name}.s3."):
-        return path or None
-    if host.startswith("s3.") and path.startswith(f"{name}/"):
-        return path[len(name) + 1:] or None
-    return None
+    return key_from_url(url)
 
 
 def known_webp_keys() -> set:
