@@ -79,6 +79,10 @@ function App() {
 
           <Route path="/auth" element={<Auth />} />
           <Route path="/signup" element={<Navigate to="/auth" replace />} />
+
+          {/* There is no separate "all events" page: the home page lists them */}
+          <Route path="/events" element={<Navigate to="/" replace />} />
+          <Route path="/event" element={<Navigate to="/" replace />} />
           <Route path="/profile" element={<Profile />} />
 
           {/* Legal & Info pages */}
