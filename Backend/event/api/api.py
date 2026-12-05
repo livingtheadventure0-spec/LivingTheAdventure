@@ -4,8 +4,7 @@ from sqlalchemy.orm import Session
 from typing import List
 from uuid import UUID
 from html import escape
-import os
-from urllib.parse import unquote, urlparse
+from urllib.parse import urlparse
 
 from app.cache import public_cache
 from database.database import get_db
@@ -17,7 +16,7 @@ import httpx
 
 from event.share_preview import build_share_text, event_structured_data, google_text, inject_head, make_preview_jpeg
 from schedule.model.model import EventSchedule
-from upload.s3 import bucket, client
+from upload.s3 import bucket, client, key_from_url
 
 from event.service.service import (
     get_events,
@@ -83,25 +82,10 @@ def _get_poster_object(event: Event):
     if not source_url:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event poster not found")
 
-    parsed = urlparse(str(source_url))
-    bucket_name = bucket()
-    region = os.environ.get("AWS_REGION", "")
-    allowed_hosts = {
-        f"{bucket_name}.s3.{region}.amazonaws.com",
-        f"{bucket_name}.s3.amazonaws.com",
-        f"s3.{region}.amazonaws.com",
-    }
-    if parsed.scheme != "https" or parsed.hostname not in allowed_hosts:
+    if urlparse(str(source_url)).scheme != "https":
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event poster is unavailable")
-
-    key_path = unquote(parsed.path.lstrip("/"))
-    if parsed.hostname == f"s3.{region}.amazonaws.com":
-        parts = key_path.split("/", 1)
-        if len(parts) != 2 or parts[0] != bucket_name:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event poster is unavailable")
-        key = parts[1]
-    else:
-        key = key_path
+    key = key_from_url(source_url)
+    bucket_name = bucket()
 
     if not key or key.split("/", 1)[0] not in {"cover", "poster"}:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event poster is unavailable")

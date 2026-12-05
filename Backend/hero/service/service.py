@@ -8,9 +8,8 @@ from hero.model.model import Hero
 from hero.schema.schema import HeroCreate, HeroOut, HeroUpdate
 import logging
 import time
-from urllib.parse import unquote, urlparse
 
-from upload.s3 import bucket, client, private_media_url
+from upload.s3 import bucket, client, key_from_url, private_media_url
 
 def get_heroes(db: Session, skip: int = 0, limit: int = 100) -> List[Hero]:
     return db.query(Hero).offset(skip).limit(limit).all()
@@ -121,15 +120,7 @@ def variant_url(url: Optional[str], suffix: str) -> Optional[str]:
 
 
 def _s3_key(url: str) -> Optional[str]:
-    parsed = urlparse(url)
-    host = parsed.hostname or ""
-    path = unquote(parsed.path.lstrip("/"))
-    name = bucket()
-    if host.startswith(f"{name}.s3."):
-        return path or None
-    if host.startswith("s3.") and path.startswith(f"{name}/"):
-        return path[len(name) + 1:] or None
-    return None
+    return key_from_url(url)
 
 
 def _exists_in_s3(url: Optional[str]) -> bool:

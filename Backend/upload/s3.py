@@ -124,39 +124,66 @@ def stable_read_url(key: str, expires_in: int) -> str:
     return request.url
 
 
+def _known_buckets() -> list[tuple[str, str]]:
+    """(bucket, region) pairs whose links we can serve: the current bucket first,
+    then any earlier buckets listed in AWS_S3_LEGACY_BUCKETS ("name:region,...").
+
+    Files were copied unchanged from earlier buckets, so a link saved in the
+    database with an old bucket address is served from the current bucket.
+    """
+    pairs = [(_bucket_name(), _region())]
+    for item in os.getenv("AWS_S3_LEGACY_BUCKETS", "").split(","):
+        name, _, region = item.strip().partition(":")
+        if name and region:
+            pairs.append((name.strip(), region.strip()))
+    return pairs
+
+
+def key_from_url(value: str | None) -> str | None:
+    """The file name (S3 key) behind a stored bucket link, or None for other links."""
+    if not value:
+        return None
+    from urllib.parse import unquote, urlparse
+
+    parsed = urlparse(str(value).split("?", 1)[0])
+    host = parsed.hostname or ""
+    path = unquote(parsed.path.lstrip("/"))
+    for name, region in _known_buckets():
+        if host in (f"{name}.s3.{region}.amazonaws.com", f"{name}.s3.amazonaws.com"):
+            return path or None
+        if host == f"s3.{region}.amazonaws.com" and path.startswith(f"{name}/"):
+            return path[len(name) + 1:] or None
+    return None
+
+
 def private_media_url(value: str | None, expires_in: int = 3300) -> str | None:
-    """Return a temporary, browser-cacheable read URL for this private S3 bucket.
+    """Return a browser-cacheable read URL for a file in our private bucket.
 
     Non-S3 URLs are preserved. Stored database values remain canonical URLs;
-    only API response values are signed.
+    only API response values are rewritten.
     """
     if not value:
         return value
 
-    from urllib.parse import unquote, urlparse
-
-    parsed = urlparse(str(value))
-    bucket_name = _bucket_name()
-    region = _region()
-    allowed_hosts = {
-        f"{bucket_name}.s3.{region}.amazonaws.com",
-        f"{bucket_name}.s3.amazonaws.com",
-        f"s3.{region}.amazonaws.com",
-    }
-
-    if parsed.hostname not in allowed_hosts:
-        return str(value)
-
-    path = unquote(parsed.path.lstrip("/"))
-    if parsed.hostname == f"s3.{region}.amazonaws.com":
-        parts = path.split("/", 1)
-        if len(parts) != 2 or parts[0] != bucket_name:
-            return str(value)
-        key = parts[1]
-    else:
-        key = path
-
+    key = key_from_url(value)
     if not key:
         return str(value)
 
+    cdn = media_cdn_url()
+    if cdn:
+        # CloudFront reads the private bucket for us; the link never changes.
+        return f"{cdn}/{quote(key, safe='/~')}"
+
     return stable_read_url(key, expires_in)
+
+
+def media_cdn_url() -> str:
+    """CloudFront address for website media (e.g. https://d123.cloudfront.net), or "".
+
+    When set, media links point at CloudFront (served from a city near the
+    visitor) instead of signed links straight to the bucket.
+    """
+    value = os.getenv("MEDIA_CDN_URL", "").strip().rstrip("/")
+    if value and "://" not in value:
+        value = f"https://{value}"
+    return value
