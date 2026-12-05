@@ -16,6 +16,7 @@ const PrivacyPolicyPage = lazy(() => import('./components/Legal/PrivacyPolicyPag
 const TermsConditions = lazy(() => import('./components/Legal/TermsConditions.jsx'));
 const RefundPolicy = lazy(() => import('./components/Legal/RefundPolicy.jsx'));
 const HelpCenter = lazy(() => import('./components/Legal/HelpCenter.jsx'));
+const NotFound = lazy(() => import('./components/Legal/NotFound.jsx'));
 
 function App() {
   return (
@@ -62,7 +63,7 @@ function App() {
           <Route path="/peek/launched" element={<ViewAll event_type="peak" state="Launched Now!" />} />
           <Route path="/peek/completed" element={<ViewAll event_type="peak" state="Completed" />} />
           <Route path="/peek/inprogress" element={<ViewAll event_type="peak" state="In Progress" />} />
-          <Route path="/pee k/launch" element={<ViewAll event_type="peak" state="Launch" />} />
+          <Route path="/peek/launch" element={<ViewAll event_type="peak" state="Launch" />} />
 
           <Route path="/special_event/upcoming" element={<ViewAll event_type="special_event" state="Upcoming" />} />
           <Route path="/special_event/launched" element={<ViewAll event_type="special_event" state="Launched Now!" />} />
@@ -87,6 +88,9 @@ function App() {
           <Route path="/terms-conditions" element={<TermsConditions />} />
           <Route path="/refund-policy" element={<RefundPolicy />} />
           <Route path="/help" element={<HelpCenter />} />
+
+          {/* Any other address shows a friendly "page not found" page */}
+          <Route path="*" element={<NotFound />} />
         </Routes>
         </Suspense>
       </Router>
