@@ -124,6 +124,11 @@ class Booking(Base):
     cancelled_by = Column(String, nullable=True)
     # "Rate your trip" email (see review_requests/): when it went out
     review_requested_at = Column(DateTime(timezone=False), nullable=True)
+    # "Finish your booking" email (see finish_booking/): when it went out
+    finish_reminded_at = Column(DateTime(timezone=False), nullable=True)
+    # WhatsApp confirmation (see whatsapp/): when tried, and "SENT" or the problem
+    whatsapp_sent_at = Column(DateTime(timezone=False), nullable=True)
+    whatsapp_status = Column(String, nullable=True)
 
     created_at = Column(
         DateTime(timezone=False),

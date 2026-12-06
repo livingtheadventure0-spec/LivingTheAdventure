@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, CalendarDays, Check, Clock, EyeOff, MessageCircle, Phone, RefreshCw, RotateCcw, Users } from "lucide-react";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
+import FinishEmailPanel from "./FinishEmailPanel";
 
 /**
  * Unpaid bookings follow-up.
@@ -42,9 +43,15 @@ function dateOnly(value) {
   return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
+// Server times have no time zone and are UTC (the database runs in UTC).
+function utc(value) {
+  const t = String(value);
+  return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? t : `${t}Z`);
+}
+
 function timeAgo(value) {
   if (!value) return "";
-  const then = new Date(value).getTime();
+  const then = utc(value).getTime();
   if (Number.isNaN(then)) return "";
   const minutes = Math.max(0, Math.round((Date.now() - then) / 60000));
   if (minutes < 60) return `${minutes} min ago`;
@@ -153,11 +160,14 @@ export default function UnpaidBookingsPage() {
       if (b.event_start_datetime && !Number.isNaN(start) && start < now) continue;
       const existing = byKey.get(key);
       if (!existing) {
-        byKey.set(key, { ...b, key, tries: 1 });
+        byKey.set(key, { ...b, key, tries: 1, emailedAt: b.finish_reminded_at || null });
       } else {
         existing.tries += 1;
+        const emailedAt = [existing.emailedAt, b.finish_reminded_at].filter(Boolean).sort().pop() || null;
         if (new Date(b.created_at || 0) > new Date(existing.created_at || 0)) {
-          byKey.set(key, { ...b, key, tries: existing.tries });
+          byKey.set(key, { ...b, key, tries: existing.tries, emailedAt });
+        } else {
+          existing.emailedAt = emailedAt;
         }
       }
     }
@@ -194,6 +204,8 @@ export default function UnpaidBookingsPage() {
         </div>
 
         {error && <div style={{ padding: 14, marginBottom: 18, background: C.redBg, border: `1px solid ${C.redBorder}`, borderRadius: 9, color: C.red, fontSize: 13 }}>{error}</div>}
+
+        <FinishEmailPanel reloadKey={reloadKey} />
 
         <div className="unpaid-stats" style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10, marginBottom: 18 }}>
           <Stat label="To contact" value={loading ? "—" : byTab.todo.length} />
@@ -270,6 +282,7 @@ function PersonCard({ person: p, mark, onMark }) {
           <Meta icon={Users}>{p.number_of_people} {p.number_of_people === 1 ? "person" : "people"}</Meta>
           <Meta icon={Clock}>{timeAgo(p.created_at)}{p.tries > 1 ? ` · ${p.tries} tries` : ""}</Meta>
           {String(p.payment_status).toUpperCase() === "FAILED" && <span style={{ color: C.red, fontWeight: 700 }}>Payment failed</span>}
+          {p.emailedAt && <span style={{ color: C.blue, fontWeight: 700 }}>Email sent {timeAgo(p.emailedAt)}</span>}
         </div>
         {mark && <div style={{ marginTop: 6, fontSize: 11, color: C.muted }}>Marked {mark.status} {timeAgo(mark.at)}</div>}
       </div>

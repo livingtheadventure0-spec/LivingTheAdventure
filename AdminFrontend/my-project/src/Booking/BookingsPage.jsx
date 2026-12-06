@@ -204,7 +204,7 @@ export default function BookingsPage() {
             <div className="booking-event-links" style={{display:"flex",gap:8,flexWrap:"wrap"}}>
               <button onClick={()=>exportCSV(group.bookings, `${String(event.event_title||"event").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}-bookings.csv`)} style={linkStyle}><Download size={13}/> Export event CSV</button>
               <button onClick={()=>setExpandedEvents(prev=>{const next=new Set(prev);next.has(group.key)?next.delete(group.key):next.add(group.key);return next})} style={linkStyle}><ChevronDown size={13}/>{expandedEvents.has(group.key)?"Hide bookings":"View bookings"}</button>
-              <a className="booking-link" href={`${window.location.origin}/admin/events/${event.event_internal_id}`} target="_blank" rel="noreferrer" style={linkStyle}>Go to event admin <ExternalLink size={13}/></a>
+              <a className="booking-link" href={`${window.location.origin}/admin/events/${event.event_id || event.event_internal_id}`} target="_blank" rel="noreferrer" style={linkStyle}>Go to event admin <ExternalLink size={13}/></a>
               <a className="booking-link" href={`${userSite}/eventDetails/${event.event_id}`} target="_blank" rel="noreferrer" style={linkStyle}>Go to user event <ExternalLink size={13}/></a>
             </div>
           </div>

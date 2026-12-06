@@ -6,6 +6,7 @@ import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
 import { AREAS } from "../access";
 import { clearSession } from "../session";
+import WhatsAppCard from "./WhatsAppCard";
 
 /**
  * Settings: the signed-in admin's account, change password, and quick links.
@@ -206,7 +207,7 @@ export default function SettingsPage() {
                     <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-[#1E4FB4]">Account</p>
                         <h1 className="mt-1 text-3xl font-serif text-[#0F172A]">Settings</h1>
-                        <p className="mt-1 text-sm text-[#5B6475]">Your admin account and password.</p>
+                        <p className="mt-1 text-sm text-[#5B6475]">Your admin account, password and WhatsApp confirmations.</p>
                     </div>
 
                     <Card icon={UserRound} title="Your account">
@@ -247,6 +248,8 @@ export default function SettingsPage() {
                     <Card icon={KeyRound} title="Change password" description="You need your current password to set a new one.">
                         <ChangePassword />
                     </Card>
+
+                    <WhatsAppCard />
 
                     <Card icon={ShieldCheck} title="Quick links" description="Other places you manage the business.">
                         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">

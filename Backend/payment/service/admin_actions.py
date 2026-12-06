@@ -271,4 +271,14 @@ def create_offline_booking(db: Session, payload, admin_id: str) -> dict:
         except Exception:  # noqa: BLE001 - the booking is saved either way
             emailed = False
 
-    return {**_status(booking, payment), "emailed": emailed}
+    whatsapped = None
+    if payload.send_email:  # "Send confirmation" also covers WhatsApp, when it's switched on
+        from payment.service.service import _confirmation_details
+        from whatsapp.service import send_confirmation as send_whatsapp
+
+        try:
+            whatsapped = send_whatsapp(db, booking, user.phone, _confirmation_details(booking, user, db))
+        except Exception:  # noqa: BLE001
+            whatsapped = False
+
+    return {**_status(booking, payment), "emailed": emailed, "whatsapped": whatsapped}
