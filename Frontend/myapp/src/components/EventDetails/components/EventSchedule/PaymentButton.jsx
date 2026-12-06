@@ -3,6 +3,7 @@ function PaymentButton({
     loading,
     ready,
     disabled,
+    label = "Proceed to Payment",
 }) {
 
     const isDisabled =
@@ -36,7 +37,7 @@ function PaymentButton({
                 ? "Processing..."
                 : !ready
                     ? "Loading Payment..."
-                    : "Proceed to Payment"
+                    : label
             }
 
         </button>

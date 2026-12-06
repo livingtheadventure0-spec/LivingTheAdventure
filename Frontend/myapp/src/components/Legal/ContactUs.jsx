@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FaEnvelope, FaPhone, FaMapMarkerAlt, FaCheckCircle } from "react-icons/fa";
+import { FaEnvelope, FaPhone, FaMapMarkerAlt, FaCheckCircle, FaInstagram } from "react-icons/fa";
 import { Link } from "react-router-dom";
 import { FaChevronRight } from "react-icons/fa";
 import Footer from "../Footer/Footer";
@@ -108,6 +108,19 @@ export default function ContactUs() {
                                         +91 93077 85807
                                     </a>
                                     <p className="text-xs text-gray-600 mt-0.5">Mon–Sat, 9 AM – 6 PM IST</p>
+                                </div>
+                            </div>
+
+                            <div className="flex items-start gap-3">
+                                <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center shrink-0 mt-0.5">
+                                    <FaInstagram className="text-gray-400 text-sm" />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-xs text-gray-500 uppercase tracking-wider mb-0.5">Instagram</p>
+                                    <a href="https://www.instagram.com/living__the__adventure/" target="_blank" rel="noopener noreferrer" className="block text-sm text-gray-300 [overflow-wrap:anywhere] hover:text-white transition-colors">
+                                        @living__the__adventure
+                                    </a>
+                                    <p className="text-xs text-gray-600 mt-0.5">Trip photos, reels and new dates</p>
                                 </div>
                             </div>
 

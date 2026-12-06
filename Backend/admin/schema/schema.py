@@ -3,6 +3,8 @@ from pydantic import BaseModel, EmailStr
 class AdminLoginRequest(BaseModel):
     email: EmailStr
     password: str
+    # "Remember me": stay signed in on this device for 30 days.
+    remember: bool = False
 
 
 class AdminResponse(BaseModel):

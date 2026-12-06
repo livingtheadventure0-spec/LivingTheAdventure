@@ -109,7 +109,7 @@ function DepartureCard({ d, now }) {
     return (
         <li>
             <Link
-                to={`/eventDetails/${d.event_page_id}`}
+                to={`/eventDetails/${d.event_page_id}?date=${d.schedule_id}`}
                 className="group flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition-colors hover:border-white/25 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:flex-row"
             >
                 {/* Photo with the date on it (top on phones, left on wider screens) */}
@@ -160,7 +160,7 @@ function DepartureCard({ d, now }) {
                             <p className="text-[11px] text-gray-500">per person</p>
                         </div>
                         <span className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors ${open && !full ? "bg-white text-black group-hover:bg-amber-300" : "border border-white/20 text-white group-hover:bg-white/10"}`}>
-                            {open && !full ? "Book now" : "View trip"}
+                            {open && !full ? "Book now" : full ? "Get notified" : "View trip"}
                             <FaArrowRight className="text-[11px]" aria-hidden="true" />
                         </span>
                     </div>

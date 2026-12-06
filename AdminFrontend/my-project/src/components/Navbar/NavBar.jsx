@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { CalendarCheck, CalendarClock, Inbox, CalendarDays, ChartColumn, ChevronDown, Compass, House, Images, LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShieldCheck, SlidersHorizontal, Star, TicketPercent, Users, X } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX, Inbox, CalendarDays, ChartColumn, ChevronDown, Compass, Search, House, Images, LayoutDashboard, LogOut, Menu, ScrollText, Settings, BellRing, ShieldCheck, SlidersHorizontal, Star, TicketPercent, Users, Wallet, X } from "lucide-react";
 import BrandLogo from "../BrandLogo";
 import NotificationBell from "./NotificationBell";
 import ThemeToggle from "../ThemeToggle";
+import SearchPalette from "./SearchPalette";
 import { areaForPath, clearMe, firstAllowedPath, useAccess } from "../../access";
+import { clearSession } from "../../session";
 
 /**
  * Admin menu: a white left sidebar on wide screens (fixed, 16rem wide; the page
@@ -19,29 +21,59 @@ const NAV_GROUPS = [
     {
         title: "Manage",
         links: [
-            { label: "Home", to: "/admin/home", icon: House },
-            { label: "Heroes", to: "/admin/heroes", icon: Images },
-            { label: "Bookings", to: "/admin/bookings", icon: CalendarCheck },
-            { label: "Unpaid follow-up", to: "/admin/bookings/unpaid", icon: CalendarClock },
-            { label: "Enquiries", to: "/admin/enquiries", icon: Inbox },
-            { label: "Coupon codes", to: "/admin/coupons", icon: TicketPercent },
-            { label: "Reviews", to: "/admin/reviews", icon: Star },
-            { label: "Trip calendar", to: "/admin/trips", icon: CalendarDays },
-            { label: "Customers", to: "/admin/users", icon: Users },
-            { label: "Website filters", to: "/admin/filters", icon: SlidersHorizontal },
-            { label: "Guides", to: "/admin/guides", icon: Compass },
-            { label: "Admins", to: "/admin/admins", icon: ShieldCheck },
+            { label: "Home", keywords: "website homepage content", to: "/admin/home", icon: House },
+            { label: "Heroes", keywords: "banner slider images photos videos homepage", to: "/admin/heroes", icon: Images },
+            { label: "Bookings", keywords: "orders payments tickets confirmed paid", to: "/admin/bookings", icon: CalendarCheck },
+            { label: "Unpaid follow-up", keywords: "pending payment failed abandoned", to: "/admin/bookings/unpaid", icon: CalendarClock },
+            { label: "Part payments", keywords: "advance balance due deposit pay later emi switch", to: "/admin/part-payments", icon: Wallet },
+            { label: "Cancel requests", keywords: "refund cancellation cancel", to: "/admin/cancel-requests", icon: CalendarX },
+            { label: "Enquiries", keywords: "contact messages leads questions", to: "/admin/enquiries", icon: Inbox },
+            { label: "Coupon codes", keywords: "discount promo offer voucher", to: "/admin/coupons", icon: TicketPercent },
+            { label: "Reviews", keywords: "ratings feedback testimonials stars", to: "/admin/reviews", icon: Star },
+            { label: "Seat waitlist", keywords: "full notify alerts waiting seats", to: "/admin/waitlist", icon: BellRing },
+            { label: "Trip calendar", keywords: "events schedules dates trips seats price pickup", to: "/admin/trips", icon: CalendarDays },
+            { label: "Customers", keywords: "users people accounts phone", to: "/admin/users", icon: Users },
+            { label: "Website filters", keywords: "categories tags filter", to: "/admin/filters", icon: SlidersHorizontal },
+            { label: "Guides", keywords: "leaders staff team", to: "/admin/guides", icon: Compass },
+            { label: "Admins", keywords: "roles permissions access team", to: "/admin/admins", icon: ShieldCheck },
         ],
     },
     {
         title: "Insights",
         links: [
-            { label: "Dashboard", to: "/admin/dashboard", icon: LayoutDashboard },
-            { label: "Analytics", to: "/admin/analytics", icon: ChartColumn },
-            { label: "Logs", to: "/admin/logs", icon: ScrollText },
+            { label: "Dashboard", keywords: "overview stats revenue", to: "/admin/dashboard", icon: LayoutDashboard },
+            { label: "Analytics", keywords: "visitors traffic charts reports", to: "/admin/analytics", icon: ChartColumn },
+            { label: "Logs", keywords: "history activity audit changes", to: "/admin/logs", icon: ScrollText },
         ],
     },
 ];
+
+const SETTINGS_LINK = { label: "Settings", keywords: "password account profile email", to: "/admin/settings", icon: Settings };
+
+// Only pages this admin may open.
+function visibleGroups(can) {
+    return NAV_GROUPS
+        .map((group) => ({ ...group, links: group.links.filter((link) => can(areaForPath(link.to))) }))
+        .filter((group) => group.links.length > 0);
+}
+
+function SearchButton({ onClick }) {
+    const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            aria-label="Search the admin"
+            className="flex w-full items-center gap-2.5 rounded-xl border border-[#E3E8F0] bg-[#F3F6FB] py-2.5 pl-3 pr-2.5 text-left text-sm text-[#6B7586] transition-colors hover:border-[#1E4FB4] hover:text-[#0F172A]"
+        >
+            <Search size={16} aria-hidden="true" />
+            <span className="flex-1">Search everything</span>
+            <kbd className="hidden rounded-md border border-[#E3E8F0] bg-white px-1.5 py-0.5 font-sans text-[11px] font-medium lg:block">
+                {isMac ? "⌘K" : "Ctrl K"}
+            </kbd>
+        </button>
+    );
+}
 
 function Brand({ home = "/admin/home", size = "md" }) {
     return (
@@ -76,11 +108,7 @@ function NavItem({ link, active, onClick }) {
     );
 }
 
-function NavLinks({ isActive, onNavigate, can }) {
-    // Only show pages this admin may open.
-    const groups = NAV_GROUPS
-        .map((group) => ({ ...group, links: group.links.filter((link) => can(areaForPath(link.to))) }))
-        .filter((group) => group.links.length > 0);
+function NavLinks({ isActive, onNavigate, groups }) {
     return (
         <nav className="flex flex-col gap-6" aria-label="Admin">
             {groups.map((group) => (
@@ -105,6 +133,28 @@ export default function Navbar() {
     const menuRef = useRef(null);
     const location = useLocation();
     const { me, can } = useAccess();
+    const [searchOpen, setSearchOpen] = useState(false);
+    const groups = visibleGroups(can);
+    const searchPages = [...groups.flatMap((g) => g.links), SETTINGS_LINK];
+
+    const openSearch = () => {
+        setMobileOpen(false);
+        setSearchOpen(true);
+    };
+
+    // Cmd/Ctrl+K (or "/" when not typing) opens the search.
+    useEffect(() => {
+        function onKey(e) {
+            const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+            if ((e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) || (e.key === "/" && !typing)) {
+                e.preventDefault();
+                setMobileOpen(false);
+                setSearchOpen((v) => !v);
+            }
+        }
+        document.addEventListener("keydown", onKey);
+        return () => document.removeEventListener("keydown", onKey);
+    }, []);
 
     const adminEmail = (() => {
         try {
@@ -127,7 +177,7 @@ export default function Navbar() {
 
     const handleLogout = () => {
         clearMe();
-        localStorage.clear();
+        clearSession();
         sessionStorage.clear();
 
         window.location.replace("/");
@@ -170,8 +220,11 @@ export default function Navbar() {
                 <div className="px-2">
                     <Brand home={me ? firstAllowedPath(me) : undefined} />
                 </div>
-                <div className="mt-8 flex-1 overflow-y-auto pr-1">
-                    <NavLinks isActive={isActive} can={can} />
+                <div className="mt-6">
+                    <SearchButton onClick={openSearch} />
+                </div>
+                <div className="mt-5 flex-1 overflow-y-auto pr-1">
+                    <NavLinks isActive={isActive} groups={groups} />
                 </div>
                 {footer}
             </aside>
@@ -194,6 +247,14 @@ export default function Navbar() {
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+                        <button
+                            type="button"
+                            onClick={openSearch}
+                            aria-label="Search the admin"
+                            className="flex h-10 w-10 items-center justify-center rounded-full text-[#0F172A] hover:bg-[#F3F6FB] lg:hidden"
+                        >
+                            <Search size={20} />
+                        </button>
                         <ThemeToggle />
                         {(can("bookings") || can("insights")) && <NotificationBell />}
 
@@ -278,14 +339,19 @@ export default function Navbar() {
                                     <X size={20} />
                                 </button>
                             </div>
-                            <div className="mt-7 flex-1 overflow-y-auto">
-                                <NavLinks isActive={isActive} can={can} onNavigate={() => setMobileOpen(false)} />
+                            <div className="mt-5">
+                                <SearchButton onClick={openSearch} />
+                            </div>
+                            <div className="mt-5 flex-1 overflow-y-auto">
+                                <NavLinks isActive={isActive} groups={groups} onNavigate={() => setMobileOpen(false)} />
                             </div>
                             {footer}
                         </motion.aside>
                     </>
                 )}
             </AnimatePresence>
+
+            {searchOpen && <SearchPalette pages={searchPages} onClose={() => setSearchOpen(false)} />}
         </>
     );
 }

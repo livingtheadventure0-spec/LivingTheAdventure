@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Search, RefreshCw, Download, CalendarDays, ExternalLink, MapPin, Users, CreditCard, ChevronDown } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
 import { AddOfflineBookingButton, BookingActionBar } from "./BookingActions";
@@ -56,7 +56,16 @@ export default function BookingsPage() {
   const [limit] = useState(50);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
+  // Opened from the admin search with ?q=...: start with that search.
+  const [searchParams] = useSearchParams();
+  const urlQ = searchParams.get("q") || "";
+  const [seenQ, setSeenQ] = useState(urlQ);
+  const [search, setSearch] = useState(urlQ);
+
+  if (seenQ !== urlQ) {
+    setSeenQ(urlQ);
+    setSearch(urlQ);
+  }
   const [statusFilter, setStatusFilter] = useState("All statuses");
   const [paymentFilter, setPaymentFilter] = useState("All payments");
   const [eventDate, setEventDate] = useState("");
@@ -86,6 +95,16 @@ export default function BookingsPage() {
   }, [limit, statusFilter, paymentFilter, eventDate]);
 
   useEffect(() => { loadBookings(1); }, [loadBookings]);
+
+  // Customers asking to cancel from their Profile (answered on the Cancel requests page).
+  const [waitingCancels, setWaitingCancels] = useState(0);
+  useEffect(() => {
+    let active = true;
+    API.get("/cancel-requests/admin", { params: { status: "PENDING" } })
+      .then(({ data }) => { if (active) setWaitingCancels(data?.counts?.PENDING || 0); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -149,6 +168,7 @@ export default function BookingsPage() {
       </div>
     </div>
 
+    {waitingCancels > 0 && <Link to="/admin/cancel-requests" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 16px", marginBottom: 18, background: C.redBg, border: `1px solid ${C.redBorder}`, borderRadius: 10, color: C.red, fontSize: 13, fontWeight: 700, textDecoration: "none" }}><span>{waitingCancels} {waitingCancels === 1 ? "customer is" : "customers are"} asking to cancel</span><span>Answer now →</span></Link>}
     {error && <div style={{ padding: 14, marginBottom: 18, background: C.redBg, border: `1px solid ${C.redBorder}`, borderRadius: 9, color: C.red, fontSize: 13 }}>{error}</div>}
 
     <div className="booking-stats" style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 12, marginBottom: 22 }}>
@@ -213,6 +233,7 @@ export default function BookingsPage() {
                 <span className="booking-row-amount">
                   <span style={{display:"block",fontSize:10,textTransform:"uppercase",letterSpacing:.7,color:C.muted,marginBottom:4}}>Amount</span>
                   <strong style={{fontSize:13,color:C.ink}}>{money(b.final_amount,b.currency)}</strong>
+                  {b.balance_due > 0 && <span style={{display:"block",fontSize:11,fontWeight:700,color:b.balance_overdue?C.red:"var(--bk-amber)",marginTop:3}}>{money(b.balance_due,b.currency)} {b.balance_overdue ? "overdue" : "still to pay"}</span>}
                 </span>
                 <span className="booking-row-pills" style={{display:"flex",gap:5,flexWrap:"wrap"}}><StatusPill value={b.booking_status}/><StatusPill value={b.payment_status}/>{b.source==="OFFLINE"&&<StatusPill value={b.payment_method||"OFFLINE"}/>}{b.attended===false&&<StatusPill value="NO-SHOW"/>}</span>
                 <ChevronDown className="booking-row-chevron" size={16} style={{color:C.muted,transform:expandedBookings.has(b.booking_id)?"rotate(180deg)":"rotate(0deg)",transition:"transform .15s"}}/>
@@ -228,6 +249,7 @@ export default function BookingsPage() {
                 <Detail label="Final amount" value={money(b.final_amount,b.currency)}/>
                 <Detail label="Amount paid" value={money(b.amount_paid,b.currency)}/>
                 <Detail label="Paid at" value={dateTime(b.paid_at)}/>
+                {b.payment_plan === "PART" && <Detail label="Part payment" value={b.balance_due > 0 ? `${money(b.balance_due,b.currency)} due by ${b.balance_due_by || "—"}` : `Fully paid${b.balance_method ? ` (balance: ${b.balance_method.toLowerCase().replace("_"," ")})` : ""}`}/>}
                 <Detail label="Payment method" value={b.payment_method || (b.razorpay_payment_id ? "Online (Razorpay)" : null)}/>
                 <Detail label="Price per person" value={money(b.price_per_person,b.currency)}/>
                 <Detail label="Subtotal" value={money(b.subtotal,b.currency)}/>

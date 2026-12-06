@@ -8,6 +8,8 @@ export const createPaymentOrder = async ({
     schedule_id,
     pickup_uuid,
     number_of_people,
+    coupon_code,
+    pay_mode,
     token,
 }) => {
 
@@ -20,6 +22,8 @@ export const createPaymentOrder = async ({
                 schedule_id,
                 pickup_uuid,
                 number_of_people,
+                ...(coupon_code ? { coupon_code } : {}),
+                ...(pay_mode === "PART" ? { pay_mode } : {}),
             },
             {
                 headers: {
@@ -97,5 +101,63 @@ export const verifyPayment = async ({
                 detail,
             }
         );
+    }
+};
+
+// Does this coupon code work for this booking? Returns the new price.
+export const checkCoupon = async ({ code, event_id, schedule_id, pickup_uuid, number_of_people, token }) => {
+    try {
+        const { data } = await axios.post(
+            apiUrl("/coupons/check"),
+            { code, event_id, schedule_id, pickup_uuid, number_of_people },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return data;
+    } catch (err) {
+        const detail = err?.response?.data?.detail;
+        throw new ApiError(
+            typeof detail === "string" ? detail : "Could not check this code. Please try again.",
+            { status: err?.response?.status, detail }
+        );
+    }
+};
+
+
+// ---------------------------------------------------------
+// Pay part now, rest later
+// ---------------------------------------------------------
+
+let partSettings = null;
+
+// Is part payment on, and how much is the advance? (asked once per visit)
+export const fetchPartSettings = () => {
+    if (!partSettings) {
+        partSettings = axios.get(apiUrl("/part-payment/settings"))
+            .then(({ data }) => data)
+            .catch(() => { partSettings = null; return { enabled: false }; });
+    }
+    return partSettings;
+};
+
+const balanceError = (err, fallback) => {
+    const detail = err?.response?.data?.detail;
+    return new ApiError(typeof detail === "string" ? detail : fallback, { status: err?.response?.status, detail });
+};
+
+export const createBalanceOrder = async ({ booking_id, token }) => {
+    try {
+        const { data } = await axios.post(apiUrl(`/part-payment/${booking_id}/order`), {}, { headers: { Authorization: `Bearer ${token}` } });
+        return data;
+    } catch (err) {
+        throw balanceError(err, "Couldn't start the payment. Please try again.");
+    }
+};
+
+export const verifyBalance = async ({ booking_id, token, ...body }) => {
+    try {
+        const { data } = await axios.post(apiUrl(`/part-payment/${booking_id}/verify`), body, { headers: { Authorization: `Bearer ${token}` } });
+        return data;
+    } catch (err) {
+        throw balanceError(err, "We couldn't confirm the payment. If money was taken, message us on WhatsApp.");
     }
 };

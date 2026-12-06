@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Check, ChevronDown, Copy, Pause, Pencil, Play, Plus, RefreshCw, Search, Shuffle, TicketPercent, Trash2, Users,
 } from "lucide-react";
@@ -87,7 +87,17 @@ export default function CouponsPage() {
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [tab, setTab] = useState("all");
-  const [search, setSearch] = useState("");
+  // Opened from the admin search with ?q=...: start with that search.
+  const [searchParams] = useSearchParams();
+  const urlQ = searchParams.get("q") || "";
+  const [seenQ, setSeenQ] = useState(urlQ);
+  const [search, setSearch] = useState(urlQ);
+
+  if (seenQ !== urlQ) {
+    setSeenQ(urlQ);
+    setSearch(urlQ);
+    if (urlQ) setTab("all");
+  }
   const [editing, setEditing] = useState(null); // null = closed, {} = new, coupon = edit
 
   useEffect(() => {

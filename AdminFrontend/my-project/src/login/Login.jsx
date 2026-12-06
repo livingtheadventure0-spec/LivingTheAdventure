@@ -4,6 +4,15 @@ import { Link } from "react-router-dom";
 import API from "../api";
 import { firstAllowedPath, loadMe } from "../access";
 import BrandLogo from "../components/BrandLogo";
+import { REMEMBER_KEY } from "../session";
+
+function rememberedEmail() {
+    try {
+        return localStorage.getItem(REMEMBER_KEY) || "";
+    } catch {
+        return "";
+    }
+}
 
 const EASE = [0.16, 1, 0.3, 1];
 
@@ -52,8 +61,10 @@ function EyeIcon({ open }) {
 }
 
 export default function Login() {
-    const [email, setEmail] = useState("");
+    const [email, setEmail] = useState(rememberedEmail);
     const [password, setPassword] = useState("");
+    // "Remember me": keep the email here and stay signed in for 30 days.
+    const [remember, setRemember] = useState(() => Boolean(rememberedEmail()));
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
@@ -64,10 +75,12 @@ export default function Login() {
         setLoading(true);
 
         try {
-            const res = await API.post("/admin/login", { email, password });
+            const res = await API.post("/admin/login", { email, password, remember });
 
             localStorage.setItem("admin_token", res.data.access_token);
             localStorage.setItem("admin_email", email);
+            if (remember) localStorage.setItem(REMEMBER_KEY, email.trim());
+            else localStorage.removeItem(REMEMBER_KEY);
 
             let landing = "/admin/home";
             try {
@@ -212,11 +225,28 @@ export default function Login() {
                                     <EyeIcon open={showPassword} />
                                 </button>
                             </div>
-                            <div className="mt-2 flex justify-end">
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                                <label htmlFor="remember" className="flex cursor-pointer select-none items-center gap-2.5 py-1 text-sm text-[#0F172A]">
+                                    <input
+                                        id="remember"
+                                        name="remember"
+                                        type="checkbox"
+                                        checked={remember}
+                                        onChange={(event) => setRemember(event.target.checked)}
+                                        aria-describedby="remember-help"
+                                        className="h-[18px] w-[18px] cursor-pointer rounded border-[#C9D2E0] accent-[#0F3D91]"
+                                    />
+                                    Remember me
+                                </label>
                                 <Link to="/forgot-password" className="text-sm font-medium text-[#1E4FB4] hover:underline">
                                     Forgot password or email?
                                 </Link>
                             </div>
+                            <p id="remember-help" className="mt-1 text-xs leading-5 text-[#5B6475]">
+                                {remember
+                                    ? "Stays signed in for 30 days and remembers your email. Your browser can save the password. Don't tick this on a shared computer."
+                                    : "Tick to stay signed in for 30 days on this device."}
+                            </p>
                         </motion.div>
 
                         <motion.button

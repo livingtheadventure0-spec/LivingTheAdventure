@@ -176,6 +176,10 @@ def update_existing_event_schedule(
             description=(f"Event schedule '{updated.id}' " "was updated successfully"),
         )
 
+        # Seats open again on a full date: email the people waiting for one.
+        from seat_alerts.api import notify_after_schedule_change
+        notify_after_schedule_change(db, updated)
+
         return updated
 
     except Exception:

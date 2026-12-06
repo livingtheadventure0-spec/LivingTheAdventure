@@ -77,3 +77,13 @@ class Payment(Base):
     refund_id = Column(String, nullable=True)
     refunded_amount = Column(Float, nullable=True)
     refunded_at = Column(DateTime(timezone=False), nullable=True)
+
+    # The second payment of a part-paid booking (see part_payment/).
+    # amount_paid above always holds the total paid so far.
+    balance_amount = Column(Float, nullable=True)
+    balance_order_id = Column(String, nullable=True)
+    balance_payment_id = Column(String, nullable=True)
+    balance_method = Column(String, nullable=True)  # ONLINE, CASH, UPI, BANK_TRANSFER, OTHER
+    balance_note = Column(String, nullable=True)
+    balance_paid_at = Column(DateTime(timezone=False), nullable=True)
+    balance_reminded_at = Column(DateTime(timezone=False), nullable=True)

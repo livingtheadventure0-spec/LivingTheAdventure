@@ -5,6 +5,7 @@ import { Check, ExternalLink, Eye, EyeOff, KeyRound, LogOut, ShieldCheck, UserRo
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
 import { AREAS } from "../access";
+import { clearSession } from "../session";
 
 /**
  * Settings: the signed-in admin's account, change password, and quick links.
@@ -192,7 +193,7 @@ export default function SettingsPage() {
     const email = account?.email || localStorage.getItem("admin_email") || "—";
 
     const logOut = () => {
-        localStorage.clear();
+        clearSession();
         sessionStorage.clear();
         window.location.replace("/");
     };

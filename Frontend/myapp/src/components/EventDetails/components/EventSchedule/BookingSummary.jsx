@@ -1,9 +1,11 @@
 import React from "react";
+import { money } from "../utils/pricing.js";
 
 function BookingSummary({
     pickup,
     numberOfPeople,
     pricing,
+    coupon,
 }) {
 
     if (!pickup) {
@@ -83,6 +85,16 @@ function BookingSummary({
                 )}
 
 
+                {coupon && (
+                    <div className="flex justify-between gap-4 text-green-400">
+                        <span>
+                            Code <span className="font-mono">{coupon.code}</span>
+                        </span>
+                        <span>-{money(coupon.coupon_discount)}</span>
+                    </div>
+                )}
+
+
                 <div className="
                     border-t
                     border-white/10
@@ -109,9 +121,10 @@ function BookingSummary({
                             font-bold
                             text-white
                         ">
-                            ₹
-                            {pricing.finalAmount.toLocaleString(
-                                "en-IN"
+                            {money(
+                                coupon
+                                    ? coupon.final_amount
+                                    : pricing.finalAmount
                             )}
                         </span>
 
