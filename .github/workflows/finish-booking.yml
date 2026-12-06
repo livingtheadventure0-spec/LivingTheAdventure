@@ -1,0 +1,20 @@
+# Every 15 minutes, ask the live API to send any due "Finish your booking"
+# emails. The API does nothing while the switch in admin is Off, emails each
+# person at most once, and ignores calls that come too close together.
+# (Vercel's free timer runs only once a day, too slow for this.)
+name: Finish-booking emails
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send due emails
+        run: curl -fsS --max-time 90 https://living-the-adventure.vercel.app/finish-booking/run
