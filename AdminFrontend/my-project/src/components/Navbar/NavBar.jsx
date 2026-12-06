@@ -6,6 +6,7 @@ import BrandLogo from "../BrandLogo";
 import NotificationBell from "./NotificationBell";
 import ThemeToggle from "../ThemeToggle";
 import SearchPalette from "./SearchPalette";
+import useMenuCounts from "./useMenuCounts";
 import { areaForPath, clearMe, firstAllowedPath, useAccess } from "../../access";
 import { clearSession } from "../../session";
 
@@ -17,33 +18,50 @@ import { clearSession } from "../../session";
 
 const EASE = [0.16, 1, 0.3, 1];
 
+// Grouped by how often the team uses them: daily work first, set-up pages last.
+// `badge` = key in GET /admin-search/counts (things waiting for the team).
 const NAV_GROUPS = [
     {
-        title: "Manage",
+        title: "Daily work",
         links: [
-            { label: "Home", keywords: "website homepage content", to: "/admin/home", icon: House },
-            { label: "Heroes", keywords: "banner slider images photos videos homepage", to: "/admin/heroes", icon: Images },
             { label: "Bookings", keywords: "orders payments tickets confirmed paid", to: "/admin/bookings", icon: CalendarCheck },
+            { label: "Trip calendar", keywords: "events schedules dates trips seats price pickup roster coordinator reminders", to: "/admin/trips", icon: CalendarDays },
+            { label: "Enquiries", keywords: "contact messages leads questions", to: "/admin/enquiries", icon: Inbox, badge: "enquiries" },
+            { label: "Cancel requests", keywords: "refund cancellation cancel", to: "/admin/cancel-requests", icon: CalendarX, badge: "cancel_requests", urgent: true },
             { label: "Unpaid follow-up", keywords: "pending payment failed abandoned", to: "/admin/bookings/unpaid", icon: CalendarClock },
-            { label: "Part payments", keywords: "advance balance due deposit pay later emi switch", to: "/admin/part-payments", icon: Wallet },
-            { label: "Cancel requests", keywords: "refund cancellation cancel", to: "/admin/cancel-requests", icon: CalendarX },
-            { label: "Enquiries", keywords: "contact messages leads questions", to: "/admin/enquiries", icon: Inbox },
-            { label: "Coupon codes", keywords: "discount promo offer voucher", to: "/admin/coupons", icon: TicketPercent },
-            { label: "Reviews", keywords: "ratings feedback testimonials stars", to: "/admin/reviews", icon: Star },
-            { label: "Seat waitlist", keywords: "full notify alerts waiting seats", to: "/admin/waitlist", icon: BellRing },
-            { label: "Trip calendar", keywords: "events schedules dates trips seats price pickup", to: "/admin/trips", icon: CalendarDays },
-            { label: "Customers", keywords: "users people accounts phone", to: "/admin/users", icon: Users },
-            { label: "Website filters", keywords: "categories tags filter", to: "/admin/filters", icon: SlidersHorizontal },
-            { label: "Guides", keywords: "leaders staff team", to: "/admin/guides", icon: Compass },
-            { label: "Admins", keywords: "roles permissions access team", to: "/admin/admins", icon: ShieldCheck },
+            { label: "Part payments", keywords: "advance balance due deposit pay later emi switch overdue", to: "/admin/part-payments", icon: Wallet, badge: "part_payments", urgent: true },
         ],
     },
     {
-        title: "Insights",
+        title: "Customers",
+        links: [
+            { label: "Customers", keywords: "users people accounts phone", to: "/admin/users", icon: Users },
+            { label: "Reviews", keywords: "ratings feedback testimonials stars rate your trip email review request", to: "/admin/reviews", icon: Star, badge: "reviews" },
+            { label: "Seat waitlist", keywords: "full notify alerts waiting seats", to: "/admin/waitlist", icon: BellRing },
+        ],
+    },
+    {
+        title: "Website",
+        links: [
+            { label: "Events", keywords: "home trips treks create edit new event prices dates", to: "/admin/home", icon: House },
+            { label: "Home banners", keywords: "heroes banner slider images photos videos homepage", to: "/admin/heroes", icon: Images },
+            { label: "Coupon codes", keywords: "discount promo offer voucher", to: "/admin/coupons", icon: TicketPercent },
+            { label: "Website filters", keywords: "categories tags filter", to: "/admin/filters", icon: SlidersHorizontal },
+        ],
+    },
+    {
+        title: "Reports",
         links: [
             { label: "Dashboard", keywords: "overview stats revenue", to: "/admin/dashboard", icon: LayoutDashboard },
             { label: "Analytics", keywords: "visitors traffic charts reports", to: "/admin/analytics", icon: ChartColumn },
             { label: "Logs", keywords: "history activity audit changes", to: "/admin/logs", icon: ScrollText },
+        ],
+    },
+    {
+        title: "Team",
+        links: [
+            { label: "Guides", keywords: "leaders staff team coordinators", to: "/admin/guides", icon: Compass },
+            { label: "Admins", keywords: "roles permissions access team", to: "/admin/admins", icon: ShieldCheck },
         ],
     },
 ];
@@ -83,7 +101,7 @@ function Brand({ home = "/admin/home", size = "md" }) {
     );
 }
 
-function NavItem({ link, active, onClick }) {
+function NavItem({ link, active, onClick, count = 0 }) {
     const Icon = link.icon;
     return (
         <Link
@@ -103,12 +121,20 @@ function NavItem({ link, active, onClick }) {
             >
                 <Icon size={18} strokeWidth={2} aria-hidden="true" />
             </span>
-            {link.label}
+            <span className="min-w-0 flex-1 truncate">{link.label}</span>
+            {count > 0 && (
+                <span
+                    className={`ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white ${link.urgent ? "bg-[#B42318]" : "bg-[#0F3D91]"}`}
+                    aria-label={`${count} waiting`}
+                >
+                    {count > 99 ? "99+" : count}
+                </span>
+            )}
         </Link>
     );
 }
 
-function NavLinks({ isActive, onNavigate, groups }) {
+function NavLinks({ isActive, onNavigate, groups, counts = {} }) {
     return (
         <nav className="flex flex-col gap-6" aria-label="Admin">
             {groups.map((group) => (
@@ -118,7 +144,7 @@ function NavLinks({ isActive, onNavigate, groups }) {
                     </p>
                     <div className="flex flex-col gap-1">
                         {group.links.map((link) => (
-                            <NavItem key={link.to} link={link} active={isActive(link.to)} onClick={onNavigate} />
+                            <NavItem key={link.to} link={link} active={isActive(link.to)} onClick={onNavigate} count={link.badge ? counts[link.badge] || 0 : 0} />
                         ))}
                     </div>
                 </div>
@@ -135,6 +161,7 @@ export default function Navbar() {
     const { me, can } = useAccess();
     const [searchOpen, setSearchOpen] = useState(false);
     const groups = visibleGroups(can);
+    const counts = useMenuCounts(location.pathname);
     const searchPages = [...groups.flatMap((g) => g.links), SETTINGS_LINK];
 
     const openSearch = () => {
@@ -224,7 +251,7 @@ export default function Navbar() {
                     <SearchButton onClick={openSearch} />
                 </div>
                 <div className="mt-5 flex-1 overflow-y-auto pr-1">
-                    <NavLinks isActive={isActive} groups={groups} />
+                    <NavLinks isActive={isActive} groups={groups} counts={counts} />
                 </div>
                 {footer}
             </aside>
@@ -343,7 +370,7 @@ export default function Navbar() {
                                 <SearchButton onClick={openSearch} />
                             </div>
                             <div className="mt-5 flex-1 overflow-y-auto">
-                                <NavLinks isActive={isActive} groups={groups} onNavigate={() => setMobileOpen(false)} />
+                                <NavLinks isActive={isActive} groups={groups} counts={counts} onNavigate={() => setMobileOpen(false)} />
                             </div>
                             {footer}
                         </motion.aside>

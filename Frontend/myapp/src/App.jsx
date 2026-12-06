@@ -18,6 +18,7 @@ const TermsConditions = lazy(() => import('./components/Legal/TermsConditions.js
 const RefundPolicy = lazy(() => import('./components/Legal/RefundPolicy.jsx'));
 const HelpCenter = lazy(() => import('./components/Legal/HelpCenter.jsx'));
 const NotFound = lazy(() => import('./components/Legal/NotFound.jsx'));
+const RateTrip = lazy(() => import('./components/Reviews/RateTrip.jsx'));
 
 function App() {
   return (
@@ -85,6 +86,7 @@ function App() {
           <Route path="/events" element={<Departures />} />
           <Route path="/event" element={<Navigate to="/events" replace />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/rate/:token" element={<RateTrip />} />
 
           {/* Legal & Info pages */}
           <Route path="/about" element={<AboutUs />} />

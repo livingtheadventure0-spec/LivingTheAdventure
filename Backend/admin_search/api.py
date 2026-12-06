@@ -197,3 +197,37 @@ def admin_search(
         "q": q,
         "groups": [{"key": k, "title": t, "items": items} for k, t, items in groups if items],
     }
+
+
+# ------------------------------------------------------------------
+# Menu badges: how many things are waiting for the team
+# ------------------------------------------------------------------
+
+
+@router.get("/counts")
+def menu_counts(admin_id: str = Depends(get_current_admin), db: Session = Depends(get_db)):
+    """Small numbers next to menu items. Only areas this admin has."""
+    from cancel_requests.model import CancelRequest
+    from part_payment.service import today_ist
+    from payment.model.Payment import Payment
+    from reviews.model import TripReview
+
+    areas = set(effective_permissions(load_admin(db, admin_id)))
+    out: dict[str, int] = {}
+    if "bookings" in areas:
+        out["enquiries"] = db.query(func.count(Enquiry.id)).filter(Enquiry.status == "NEW").scalar() or 0
+        out["cancel_requests"] = db.query(func.count(CancelRequest.id)).filter(CancelRequest.status == "PENDING").scalar() or 0
+        out["reviews"] = db.query(func.count(TripReview.id)).filter(TripReview.status == "PENDING").scalar() or 0
+        out["part_payments"] = (
+            db.query(func.count(Booking.id))
+            .join(Payment, Payment.booking_id == Booking.booking_id)
+            .filter(
+                Booking.payment_plan == "PART",
+                Booking.booking_status == "CONFIRMED",
+                Booking.balance_due_by < today_ist(),
+                Payment.balance_paid_at.is_(None),
+            )
+            .scalar()
+            or 0
+        )
+    return out

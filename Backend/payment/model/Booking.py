@@ -122,6 +122,8 @@ class Booking(Base):
     cancelled_at = Column(DateTime(timezone=False), nullable=True)
     cancel_reason = Column(String, nullable=True)
     cancelled_by = Column(String, nullable=True)
+    # "Rate your trip" email (see review_requests/): when it went out
+    review_requested_at = Column(DateTime(timezone=False), nullable=True)
 
     created_at = Column(
         DateTime(timezone=False),

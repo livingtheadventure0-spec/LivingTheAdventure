@@ -1,5 +1,7 @@
 {
-    "regions": ["hnd1"],
+    "regions": [
+        "hnd1"
+    ],
     "builds": [
         {
             "src": "api/index.py",
@@ -10,6 +12,12 @@
         {
             "src": "/(.*)",
             "dest": "api/index.py"
+        }
+    ],
+    "crons": [
+        {
+            "path": "/review-requests/cron",
+            "schedule": "30 4 * * *"
         }
     ]
 }
