@@ -28,6 +28,7 @@ import {
 
 import { useAuth } from "../../context/AuthContext.jsx";
 import { preferWebp } from "../Common/webp.js";
+import TripReviews from "../Reviews/TripReviews.jsx";
 
 
 function EventDetail() {
@@ -888,6 +889,9 @@ function EventDetail() {
             {/* Policies are intentionally placed after booking so guests can
                 review the essentials after seeing the booking options. */}
             <Policy event={event} />
+
+            {/* Approved traveller reviews and photos (hidden until there is one). */}
+            <TripReviews eventId={event.event_id} />
 
 
             {/* ================================================= */}

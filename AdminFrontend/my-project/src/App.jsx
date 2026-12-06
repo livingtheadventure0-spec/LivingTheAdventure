@@ -12,34 +12,44 @@ const pageFiles = {
   CreateEventPage: () => import("./CreateEvent/Createeventpage"),
   EventDetailPage: () => import("./EventPage/EventDetailPage"),
   DashboardPage: () => import("./Dashboard/Dashboard"),
-  ComingSoonPage: () => import("./components/ComingSoonPage"),
   AnalyticsPage: () => import("./Analytics/AnalyticsPage"),
   SettingsPage: () => import("./Settings/SettingsPage"),
   ForgotPassword: () => import("./login/ForgotPassword"),
   AdminsPage: () => import("./Admins/AdminsPage"),
   UsersListPage: () => import("./Users/UsersListPage"),
+  CustomerDetailPage: () => import("./Users/CustomerDetailPage"),
   HeroManagementPage: () => import("./Heroes/HeroManagementPage"),
   BookingsPage: () => import("./Booking/BookingsPage"),
+  UnpaidBookingsPage: () => import("./Booking/UnpaidBookingsPage"),
   LogsPage: () => import("./Logs/LogsPage"),
   TripsPage: () => import("./Trips/TripsPage"),
   FiltersPage: () => import("./Filters/FiltersPage"),
+  GuidesPage: () => import("./Guides/GuidesPage"),
+  EnquiriesPage: () => import("./Enquiries/EnquiriesPage"),
+  CouponsPage: () => import("./Coupons/CouponsPage"),
+  ReviewsPage: () => import("./Reviews/ReviewsPage"),
 };
 const HomeAnimation = lazy(pageFiles.HomeAnimation);
 const EventsListPage = lazy(pageFiles.EventsListPage);
 const CreateEventPage = lazy(pageFiles.CreateEventPage);
 const EventDetailPage = lazy(pageFiles.EventDetailPage);
 const DashboardPage = lazy(pageFiles.DashboardPage);
-const ComingSoonPage = lazy(pageFiles.ComingSoonPage);
 const AnalyticsPage = lazy(pageFiles.AnalyticsPage);
 const SettingsPage = lazy(pageFiles.SettingsPage);
 const ForgotPassword = lazy(pageFiles.ForgotPassword);
 const AdminsPage = lazy(pageFiles.AdminsPage);
 const UsersListPage = lazy(pageFiles.UsersListPage);
+const CustomerDetailPage = lazy(pageFiles.CustomerDetailPage);
 const HeroManagementPage = lazy(pageFiles.HeroManagementPage);
 const BookingsPage = lazy(pageFiles.BookingsPage);
+const UnpaidBookingsPage = lazy(pageFiles.UnpaidBookingsPage);
 const LogsPage = lazy(pageFiles.LogsPage);
 const TripsPage = lazy(pageFiles.TripsPage);
 const FiltersPage = lazy(pageFiles.FiltersPage);
+const GuidesPage = lazy(pageFiles.GuidesPage);
+const EnquiriesPage = lazy(pageFiles.EnquiriesPage);
+const CouponsPage = lazy(pageFiles.CouponsPage);
+const ReviewsPage = lazy(pageFiles.ReviewsPage);
 
 /** After sign-in, download every admin page's code while the browser is idle. */
 function PreloadPages() {
@@ -136,6 +146,30 @@ function App() {
           </ProtectedRoute>
         }
         />
+        <Route path="/admin/bookings/unpaid" element={
+          <ProtectedRoute>
+            <UnpaidBookingsPage />
+          </ProtectedRoute>
+        }
+        />
+        <Route path="/admin/enquiries" element={
+          <ProtectedRoute>
+            <EnquiriesPage />
+          </ProtectedRoute>
+        }
+        />
+        <Route path="/admin/reviews" element={
+          <ProtectedRoute>
+            <ReviewsPage />
+          </ProtectedRoute>
+        }
+        />
+        <Route path="/admin/coupons" element={
+          <ProtectedRoute>
+            <CouponsPage />
+          </ProtectedRoute>
+        }
+        />
         <Route path="/admin/trips" element={
           <ProtectedRoute>
             <TripsPage />
@@ -150,7 +184,7 @@ function App() {
         />
         <Route path="/admin/guides" element={
           <ProtectedRoute>
-            <ComingSoonPage pageName="Guides" />
+            <GuidesPage />
           </ProtectedRoute>
         }
         />
@@ -177,6 +211,13 @@ function App() {
         <Route path="/admin/users" element={
           <ProtectedRoute>
             <UsersListPage />
+          </ProtectedRoute>
+        }
+        />
+
+        <Route path="/admin/users/:userId" element={
+          <ProtectedRoute>
+            <CustomerDetailPage />
           </ProtectedRoute>
         }
         />

@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from authentication.api.api import router as auth_router
 from hero.api.api import router as hero_router
 from event.api.api import router as event_router
+from event.departures import router as departures_router
 from schedule.api.api import router as event_schedule_router
 from special.api.api import router as special_router
 from favourite.api.api import router as favourite_router
@@ -20,6 +21,16 @@ from logs.api.api import router as logs_router
 from logs.model.model import SystemLogs  # noqa: F401 - register audit log table
 from trips.model import TripSheet  # noqa: F401 - register trip sheet table
 from trips.api import router as trips_router
+from guides.api import router as guides_router
+from enquiries.model import Enquiry  # noqa: F401 - register enquiries table
+from enquiries.api import router as enquiries_router
+from customers.model import CustomerNote  # noqa: F401 - register customer_notes table
+from customers.api import router as customers_router
+from coupons.model import Coupon  # noqa: F401 - register coupons table
+from coupons.api import router as coupons_router
+from reviews.model import TripReview  # noqa: F401 - register trip_reviews table
+from reviews.api import router as reviews_router
+from trips.reminders import router as trip_reminders_router
 from event_filters.model import EventFilter  # noqa: F401 - register website filters table
 from event_filters.api import router as event_filters_router, seed_default_filters
 from app.sitemap import router as sitemap_router
@@ -31,6 +42,29 @@ Base.metadata.create_all(bind=engine)
 _COLUMN_UPGRADES = (
     "ALTER TABLE events ADD COLUMN IF NOT EXISTS activity_types VARCHAR[]",
     "ALTER TABLE events ADD COLUMN IF NOT EXISTS filter_tags VARCHAR[]",
+    # Admin booking actions: cancel / refund, offline bookings, attendance.
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS source VARCHAR",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS admin_note VARCHAR",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS attended BOOLEAN",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMP",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cancel_reason VARCHAR",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cancelled_by VARCHAR",
+    "ALTER TABLE payments ADD COLUMN IF NOT EXISTS refund_id VARCHAR",
+    "ALTER TABLE payments ADD COLUMN IF NOT EXISTS refunded_amount DOUBLE PRECISION",
+    "ALTER TABLE payments ADD COLUMN IF NOT EXISTS refunded_at TIMESTAMP",
+    # Coupon codes typed at checkout (see coupons/).
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS coupon_code VARCHAR",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS coupon_discount DOUBLE PRECISION",
+    "CREATE INDEX IF NOT EXISTS ix_bookings_coupon_code ON bookings (coupon_code)",
+    # Trip reminders: when each traveller was emailed the pre-departure details.
+    "ALTER TABLE trip_sheets ADD COLUMN IF NOT EXISTS emailed_booking_ids JSON",
+    # Guides page: extra details on the saved trip coordinators.
+    "ALTER TABLE trip_coordinators ADD COLUMN IF NOT EXISTS role VARCHAR",
+    "ALTER TABLE trip_coordinators ADD COLUMN IF NOT EXISTS email VARCHAR",
+    "ALTER TABLE trip_coordinators ADD COLUMN IF NOT EXISTS certifications TEXT",
+    "ALTER TABLE trip_coordinators ADD COLUMN IF NOT EXISTS emergency_contact VARCHAR",
+    "ALTER TABLE trip_coordinators ADD COLUMN IF NOT EXISTS notes TEXT",
+    "ALTER TABLE trip_coordinators ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE",
     # Multiple admins with limited access (see admin/service/access.py).
     "ALTER TABLE admins ADD COLUMN IF NOT EXISTS name VARCHAR",
     "ALTER TABLE admins ADD COLUMN IF NOT EXISTS role VARCHAR NOT NULL DEFAULT 'admin'",
@@ -87,6 +121,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(admin_router)
 app.include_router(hero_router)
+app.include_router(departures_router)  # before event_router, so /events/departures isn't read as an event id
 app.include_router(event_router)
 app.include_router(event_schedule_router)
 app.include_router(special_router)
@@ -96,6 +131,12 @@ app.include_router(metadata_router)
 app.include_router(payment_router)
 app.include_router(logs_router)
 app.include_router(trips_router)
+app.include_router(guides_router)
+app.include_router(enquiries_router)
+app.include_router(customers_router)
+app.include_router(coupons_router)
+app.include_router(reviews_router)
+app.include_router(trip_reminders_router)
 app.include_router(sitemap_router)
 app.include_router(event_filters_router)
 

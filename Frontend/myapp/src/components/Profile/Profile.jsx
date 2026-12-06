@@ -13,6 +13,7 @@ import { API_BASE_URL, apiUrl } from "../../api/config.js";
 import { getApiErrorMessage } from "../../api/errors.js";
 import { fetchMe, updateProfile } from "./Profileapi.js";
 import { fetchFavourites } from "../../api/favourites.js";
+import ReviewButton from "../Reviews/ReviewButton.jsx";
 import { downloadBookingTicket, isConfirmedBooking, money, WHATSAPP_NUMBER } from "../../utils/bookingTicket.js";
 
 const inputClass =
@@ -596,6 +597,7 @@ const PAYMENT_TONE = {
     FAILED: "bg-red-400",
     CANCELLED: "bg-red-400",
     REFUNDED: "bg-sky-400",
+    PARTIALLY_REFUNDED: "bg-sky-400",
 };
 
 const prettyStatus = (value, fallback) => {
@@ -768,6 +770,7 @@ function BookingActions({ booking, past }) {
                 </p>
             )}
             <div className="flex flex-wrap gap-2">
+                {past && confirmed && <ReviewButton booking={booking} />}
                 {confirmed && (
                     <button
                         type="button"

@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ChevronRight } from "lucide-react";
 import { motion } from "framer-motion";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
@@ -32,109 +34,6 @@ function initialOf(user) {
     return name === "—" ? "?" : name.charAt(0).toUpperCase();
 }
 
-/* ---------- Icons ---------- */
-
-function DotsIcon() {
-    return (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="5" r="1.4" />
-            <circle cx="12" cy="12" r="1.4" />
-            <circle cx="12" cy="19" r="1.4" />
-        </svg>
-    );
-}
-function BlockIcon() {
-    return (
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <circle cx="12" cy="12" r="9" />
-            <path d="m5.5 5.5 13 13" />
-        </svg>
-    );
-}
-function TrashIcon() {
-    return (
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" />
-        </svg>
-    );
-}
-function ViewIcon() {
-    return (
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z" />
-            <circle cx="12" cy="12" r="3" />
-        </svg>
-    );
-}
-
-/* ---------- Row action menu ---------- */
-
-function RowMenu({ user, onView, onBlock, onDelete }) {
-    const [open, setOpen] = useState(false);
-    const ref = useRef(null);
-
-    useEffect(() => {
-        function handleClick(e) {
-            if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-        }
-        document.addEventListener("mousedown", handleClick);
-        return () => document.removeEventListener("mousedown", handleClick);
-    }, []);
-
-    return (
-        <div className="relative" ref={ref}>
-            <button
-                onClick={(e) => {
-                    e.stopPropagation();
-                    setOpen((v) => !v);
-                }}
-                className="h-8 w-8 flex items-center justify-center rounded-xl text-[#5B6475] hover:text-[#0F172A] hover:bg-[#0F3D91]/5 transition-colors"
-                aria-label="More actions"
-            >
-                <DotsIcon />
-            </button>
-
-            {open && (
-                <motion.div
-                    initial={{ opacity: 0, y: -4, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 0.15, ease: EASE }}
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute right-0 mt-1 w-44 rounded-xl bg-white border border-[#0F172A]/10 shadow-xl overflow-hidden z-20"
-                >
-                    <button
-                        onClick={() => {
-                            setOpen(false);
-                            onView(user);
-                        }}
-                        className="w-full flex items-center gap-2.5 text-left px-3.5 py-2.5 text-sm text-[#0F172A] hover:bg-[#0F3D91]/5 transition-colors"
-                    >
-                        <ViewIcon /> View details
-                    </button>
-                    <button
-                        onClick={() => {
-                            setOpen(false);
-                            onBlock(user);
-                        }}
-                        className="w-full flex items-center gap-2.5 text-left px-3.5 py-2.5 text-sm text-[#1E4FB4] hover:bg-[#1E4FB4]/5 transition-colors"
-                    >
-                        <BlockIcon /> {user.is_active ? "Block user" : "Unblock user"}
-                    </button>
-                    <button
-                        onClick={() => {
-                            setOpen(false);
-                            onDelete(user);
-                        }}
-                        className="w-full flex items-center gap-2.5 text-left px-3.5 py-2.5 text-sm text-[#C2362F] hover:bg-[#C2362F]/5 transition-colors"
-                    >
-                        <TrashIcon /> Delete user
-                    </button>
-                </motion.div>
-            )}
-        </div>
-    );
-}
-
 /* ---------- Page ---------- */
 
 export default function UsersListPage() {
@@ -143,8 +42,19 @@ export default function UsersListPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
+    const navigate = useNavigate();
     const [search, setSearch] = useState("");
+    const [query, setQuery] = useState("");
     const [page, setPage] = useState(1);
+
+    // Search all customers (not just this page), a moment after typing stops.
+    useEffect(() => {
+        const t = setTimeout(() => {
+            setQuery(search.trim());
+            setPage(1);
+        }, 350);
+        return () => clearTimeout(t);
+    }, [search]);
     const [pageSize, setPageSize] = useState(20);
 
     useEffect(() => {
@@ -155,7 +65,7 @@ export default function UsersListPage() {
             try {
                 const res = await API.get("/auth/users", {
                     headers: getAuthHeaders(),
-                    params: { page, limit: pageSize },
+                    params: { page, limit: pageSize, ...(query ? { search: query } : {}) },
                 });
                 if (!cancelled) {
                     setUsers(res.data?.users || []);
@@ -176,33 +86,15 @@ export default function UsersListPage() {
         return () => {
             cancelled = true;
         };
-    }, [page, pageSize]);
+    }, [page, pageSize, query]);
 
-    // Client-side filter within the current page (search doesn't hit the API)
-    const filtered = users.filter((u) => {
-        const q = search.trim().toLowerCase();
-        if (!q) return true;
-        const hay = `${fullName(u)} ${u.phone || ""} ${u.email || ""}`.toLowerCase();
-        return hay.includes(q);
-    });
+    const filtered = users;
 
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
     const resetFilters = () => setSearch("");
 
-    /* ---- Stubbed action handlers — wire up real logic here later ---- */
-    const handleView = (user) => {
-        console.log("View user", user.user_id);
-        // TODO: navigate(`/admin/customers/${user.user_id}`)
-    };
-    const handleBlock = (user) => {
-        console.log(user.is_active ? "Block user" : "Unblock user", user.user_id);
-        // TODO: call PATCH /auth/users/:id/status then refresh list
-    };
-    const handleDelete = (user) => {
-        console.log("Delete user", user.user_id);
-        // TODO: confirm dialog + DELETE /auth/users/:id then refresh list
-    };
+    const openCustomer = (user) => navigate(`/admin/users/${user.user_id}`);
 
     return (
         <div className="min-h-screen bg-[#F3F6FB]">
@@ -215,7 +107,7 @@ export default function UsersListPage() {
                         <p className="text-[11px] font-medium tracking-[0.3em] text-[#1E4FB4] uppercase mb-1">
                             Basecamp
                         </p>
-                        <h1 className="text-3xl font-serif text-[#0F172A]">Users</h1>
+                        <h1 className="text-3xl font-serif text-[#0F172A]">Customers</h1>
                     </div>
                     <p className="text-sm text-[#5B6475]">{total} total</p>
                 </div>
@@ -238,7 +130,8 @@ export default function UsersListPage() {
                         <input
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Search by name or phone (current page)"
+                            placeholder="Search name, phone or email"
+                            style={{ fontSize: 16 }}
                             className="w-full bg-white border border-[#0F172A]/12 rounded-xl pl-9 pr-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#5B6475]/50 outline-none focus:border-[#1E4FB4] transition-colors"
                         />
                     </div>
@@ -257,10 +150,17 @@ export default function UsersListPage() {
                     ))}
                     {!loading && error && <p className="rounded-2xl bg-white px-4 py-8 text-center text-sm text-[#C2362F]">{error}</p>}
                     {!loading && !error && filtered.length === 0 && (
-                        <p className="rounded-2xl bg-white px-4 py-8 text-center text-sm text-[#5B6475]">No users match this search.</p>
+                        <p className="rounded-2xl bg-white px-4 py-8 text-center text-sm text-[#5B6475]">No customers match this search.</p>
                     )}
                     {!loading && !error && filtered.map((user) => (
-                        <div key={user.user_id} className="rounded-2xl border border-[#0F172A]/8 bg-white p-4">
+                        <div
+                            key={user.user_id}
+                            role="link"
+                            tabIndex={0}
+                            onClick={() => openCustomer(user)}
+                            onKeyDown={(e) => { if (e.key === "Enter") openCustomer(user); }}
+                            className="cursor-pointer rounded-2xl border border-[#0F172A]/8 bg-white p-4 active:scale-[0.99] transition-transform"
+                        >
                             <div className="flex items-start gap-3">
                                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0F3D91]/[0.06] text-sm font-medium text-[#0F172A]/70">
                                     {initialOf(user)}
@@ -268,11 +168,11 @@ export default function UsersListPage() {
                                 <div className="min-w-0 flex-1">
                                     <p className="truncate font-medium text-[#0F172A]">{fullName(user)}</p>
                                     {user.phone ? (
-                                        <a href={`tel:${user.phone}`} className="block text-sm text-[#1E4FB4]">{user.phone}</a>
+                                        <a href={`tel:${user.phone}`} onClick={(e) => e.stopPropagation()} className="block text-sm text-[#1E4FB4]">{user.phone}</a>
                                     ) : <p className="text-sm text-[#5B6475]/60">No phone</p>}
                                     {user.email && <p className="truncate text-xs text-[#5B6475]">{user.email}</p>}
                                 </div>
-                                <RowMenu user={user} onView={handleView} onBlock={handleBlock} onDelete={handleDelete} />
+                                <ChevronRight size={18} className="mt-2.5 shrink-0 text-[#5B6475]" />
                             </div>
                             <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#0F172A]/6 pt-3 text-xs">
                                 <span className={`rounded-full px-2.5 py-0.5 font-medium ${user.is_active ? "bg-[#15803D]/10 text-[#15803D]" : "bg-[#C2362F]/[0.08] text-[#C2362F]"}`}>
@@ -323,7 +223,7 @@ export default function UsersListPage() {
                                 {!loading && !error && filtered.length === 0 && (
                                     <tr>
                                         <td colSpan={7} className="px-5 py-10 text-center text-[#5B6475]">
-                                            No users match this search.
+                                            No customers match this search.
                                         </td>
                                     </tr>
                                 )}
@@ -336,7 +236,8 @@ export default function UsersListPage() {
                                             initial={{ opacity: 0 }}
                                             animate={{ opacity: 1 }}
                                             transition={{ duration: 0.25, ease: EASE, delay: i * 0.02 }}
-                                            className="border-b border-[#0F172A]/6 last:border-0 hover:bg-[#1E4FB4]/[0.04] transition-colors"
+                                            onClick={() => openCustomer(user)}
+                                            className="cursor-pointer border-b border-[#0F172A]/6 last:border-0 hover:bg-[#1E4FB4]/[0.04] transition-colors"
                                         >
                                             <td className="px-5 py-3.5">
                                                 <div className="flex items-center gap-3">
@@ -380,12 +281,7 @@ export default function UsersListPage() {
                                                 {fmtDate(user.created_at)}
                                             </td>
                                             <td className="px-5 py-3.5 text-right w-20">
-                                                <RowMenu
-                                                    user={user}
-                                                    onView={handleView}
-                                                    onBlock={handleBlock}
-                                                    onDelete={handleDelete}
-                                                />
+                                                <ChevronRight size={18} className="ml-auto text-[#5B6475]" aria-label="Open customer" />
                                             </td>
                                         </motion.tr>
                                     ))}

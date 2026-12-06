@@ -72,3 +72,8 @@ class Payment(Base):
         DateTime(timezone=False),
         nullable=True,
     )
+
+    # Razorpay refund made from the admin (full or part of amount_paid)
+    refund_id = Column(String, nullable=True)
+    refunded_amount = Column(Float, nullable=True)
+    refunded_at = Column(DateTime(timezone=False), nullable=True)

@@ -8,6 +8,7 @@ import { AuthProvider } from './context/AuthContext.jsx';
 // Pages other than Home are downloaded only when visited.
 const EventDetail = lazy(() => import('./components/EventDetails/EventDetail.jsx'));
 const ViewAll = lazy(() => import('./components/View/ViewAll.jsx'));
+const Departures = lazy(() => import('./components/View/Departures.jsx'));
 const Auth = lazy(() => import('./Authentication/Auth.jsx'));
 const Profile = lazy(() => import('./components/Profile/Profile.jsx'));
 const AboutUs = lazy(() => import('./components/Legal/AboutUs.jsx'));
@@ -81,8 +82,8 @@ function App() {
           <Route path="/signup" element={<Navigate to="/auth" replace />} />
 
           {/* There is no separate "all events" page: the home page lists them */}
-          <Route path="/events" element={<Navigate to="/" replace />} />
-          <Route path="/event" element={<Navigate to="/" replace />} />
+          <Route path="/events" element={<Departures />} />
+          <Route path="/event" element={<Navigate to="/events" replace />} />
           <Route path="/profile" element={<Profile />} />
 
           {/* Legal & Info pages */}

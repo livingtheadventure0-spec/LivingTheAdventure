@@ -6,6 +6,7 @@ from sqlalchemy import (
     String,
     Float,
     DateTime,
+    Boolean,
 )
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.sql import func
@@ -87,6 +88,10 @@ class Booking(Base):
         nullable=True,
     )
 
+    # Coupon code typed at checkout (see coupons/), taken off after the group discount.
+    coupon_code = Column(String, nullable=True, index=True)
+    coupon_discount = Column(Float, nullable=True)
+
     final_amount = Column(
         Float,
         nullable=False,
@@ -103,6 +108,14 @@ class Booking(Base):
         default="PENDING",
         nullable=False,
     )
+
+    # Admin actions (see payment/service/admin_actions.py)
+    source = Column(String, nullable=True)  # None/ONLINE = website, OFFLINE = added by an admin
+    admin_note = Column(String, nullable=True)
+    attended = Column(Boolean, nullable=True)  # None = not marked yet
+    cancelled_at = Column(DateTime(timezone=False), nullable=True)
+    cancel_reason = Column(String, nullable=True)
+    cancelled_by = Column(String, nullable=True)
 
     created_at = Column(
         DateTime(timezone=False),

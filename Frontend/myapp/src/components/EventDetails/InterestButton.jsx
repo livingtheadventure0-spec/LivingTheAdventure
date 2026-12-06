@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { FaCheckCircle, FaRegBell, FaSpinner } from "react-icons/fa";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { fetchMe } from "../Profile/Profileapi.js";
+import { API_BASE_URL } from "../../api/config.js";
 
 const WEB3FORMS_ACCESS_KEY = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || "fee7630b-38b1-43bf-8ddc-81ca027ba964";
 
@@ -74,11 +75,6 @@ export default function InterestButton({ event }) {
 
         if (submitted || submitting) return;
 
-        if (!WEB3FORMS_ACCESS_KEY) {
-            setError("We couldn't connect to the interest form right now. Please try again in a moment.");
-            return;
-        }
-
         setSubmitting(true);
 
         try {
@@ -107,14 +103,23 @@ export default function InterestButton({ event }) {
             payload.append("event_state", event.state || "");
             payload.append("message", `A logged-in user is interested in this launched event.\\nEvent: ${event.title || "Adventure event"}\\nEvent ID: ${eventId}\\nName: ${name}\\nPhone: ${phone}\\nEmail: ${user.email || currentProfile?.email || "Not provided"}`);
 
-            const response = await fetch("https://api.web3forms.com/submit", {
-                method: "POST",
-                body: payload,
-            });
-            const result = await response.json();
+            // Saved in the admin's Enquiries inbox, and emailed as before.
+            // Either one working is enough.
+            const [saved, emailed] = await Promise.allSettled([
+                fetch(`${API_BASE_URL}/enquiries/interest`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                    body: JSON.stringify({ event_id: String(event.event_id || eventId) }),
+                }).then((r) => { if (!r.ok) throw new Error("not saved"); }),
+                WEB3FORMS_ACCESS_KEY
+                    ? fetch("https://api.web3forms.com/submit", { method: "POST", body: payload })
+                        .then((r) => r.json())
+                        .then((result) => { if (!result.success) throw new Error(result.message || "not sent"); })
+                    : Promise.reject(new Error("no email key")),
+            ]);
 
-            if (!response.ok || !result.success) {
-                throw new Error(result.message || "We couldn't register your interest. Please try again.");
+            if (saved.status === "rejected" && emailed.status === "rejected") {
+                throw new Error("We couldn't register your interest. Please try again.");
             }
 
             localStorage.setItem(storageKey(user.uid, eventId), "submitted");

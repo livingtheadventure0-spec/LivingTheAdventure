@@ -273,7 +273,7 @@ export default function AnalyticsPage() {
         const unpaid = inPeriod.filter(isUnpaid);
         const revenue = paid.reduce((s, b) => s + money(b), 0);
         const travellers = paid.reduce((s, b) => s + people(b), 0);
-        const discounts = paid.reduce((s, b) => s + (Number(b.discount_amount) || 0), 0);
+        const discounts = paid.reduce((s, b) => s + (Number(b.discount_amount) || 0) + (Number(b.coupon_discount) || 0), 0);
 
         const byEvent = new Map();
         for (const b of paid) {

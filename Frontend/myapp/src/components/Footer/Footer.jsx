@@ -41,6 +41,7 @@ const footerSections = [
     {
         title: "Explore",
         links: [
+            { label: "Upcoming dates", to: "/events" },
             { label: "Help Center", to: "/help" },
             { label: "Share Feedback", to: "/contact-us" },
         ],

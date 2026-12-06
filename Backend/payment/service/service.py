@@ -15,6 +15,7 @@ from payment.razorpay_client import get_razorpay_client, get_razorpay_key_id
 from upload.s3 import private_media_url
 
 from payment.service.booking_email import send_booking_confirmation
+from coupons.service import check_coupon
 
 from payment.utils.utils import (
     find_pickup,
@@ -174,6 +175,25 @@ def create_payment_order(
     )
 
     # ---------------------------------------------------------
+    # 10b. Coupon code (taken off after the group discount)
+    # ---------------------------------------------------------
+
+    coupon_code = None
+    coupon_discount = None
+
+    if (getattr(payload, "coupon_code", None) or "").strip():
+        coupon, coupon_discount = check_coupon(
+            db,
+            payload.coupon_code,
+            event_id=payload.event_id,
+            people=payload.number_of_people,
+            amount=final_amount,
+            user_id=user.user_id,
+        )
+        coupon_code = coupon.code
+        final_amount = round(final_amount - coupon_discount, 2)
+
+    # ---------------------------------------------------------
     # 11. Create Booking
     # ---------------------------------------------------------
 
@@ -190,6 +210,8 @@ def create_payment_order(
         discount_scope=(discount.get("scope") if discount else None),
         discount_value=(float(discount.get("value", 0)) if discount else None),
         discount_amount=discount_amount,
+        coupon_code=coupon_code,
+        coupon_discount=coupon_discount,
         final_amount=final_amount,
         currency="INR",
         booking_status="PENDING",
@@ -473,6 +495,8 @@ def _confirmation_details(booking, user, db: Session) -> dict:
         "subtotal": booking.subtotal,
         "discount_label": booking.discount_label,
         "discount_amount": booking.discount_amount,
+        "coupon_code": booking.coupon_code,
+        "coupon_discount": booking.coupon_discount,
         "final_amount": booking.final_amount,
         "currency": booking.currency,
         "first_name": user.first_name,
@@ -579,8 +603,15 @@ def get_all_bookings(
         Booking.created_at.desc(),
     ).offset(offset).limit(limit).all()
 
+    # One query for the remaining payment fields of this page.
+    payments_by_booking = {
+        p.booking_id: p
+        for p in db.query(Payment).filter(Payment.booking_id.in_([r[0].booking_id for r in rows])).all()
+    } if rows else {}
+
     bookings = []
     for booking, payment_status_value, razorpay_order_id, razorpay_payment_id, event, user, schedule in rows:
+        payment_row = payments_by_booking.get(booking.booking_id)
         schedule_data = (schedule.schedule_data if schedule else {}) or {}
         basic = schedule_data.get("basic_details", {}) or {}
         pickup = next(
@@ -617,27 +648,26 @@ def get_all_bookings(
             "discount_scope": booking.discount_scope,
             "discount_value": booking.discount_value,
             "discount_amount": booking.discount_amount,
+            "coupon_code": booking.coupon_code,
+            "coupon_discount": booking.coupon_discount,
             "final_amount": booking.final_amount,
             "currency": booking.currency,
             "booking_status": booking.booking_status,
             "payment_status": payment_status_value or "UNKNOWN",
             "razorpay_order_id": razorpay_order_id,
             "razorpay_payment_id": razorpay_payment_id,
-            "payment_method": (
-                db.query(Payment.payment_method)
-                .filter(Payment.booking_id == booking.booking_id)
-                .scalar()
-            ),
-            "amount_paid": (
-                db.query(Payment.amount_paid)
-                .filter(Payment.booking_id == booking.booking_id)
-                .scalar()
-            ),
-            "paid_at": (
-                db.query(Payment.paid_at)
-                .filter(Payment.booking_id == booking.booking_id)
-                .scalar()
-            ),
+            "payment_method": payment_row.payment_method if payment_row else None,
+            "amount_paid": payment_row.amount_paid if payment_row else None,
+            "paid_at": payment_row.paid_at if payment_row else None,
+            "refund_id": payment_row.refund_id if payment_row else None,
+            "refunded_amount": payment_row.refunded_amount if payment_row else None,
+            "refunded_at": payment_row.refunded_at if payment_row else None,
+            "source": booking.source,
+            "admin_note": booking.admin_note,
+            "attended": booking.attended,
+            "cancelled_at": booking.cancelled_at,
+            "cancel_reason": booking.cancel_reason,
+            "cancelled_by": booking.cancelled_by,
             "created_at": booking.created_at,
             "updated_at": booking.updated_at,
         })
@@ -684,6 +714,8 @@ def get_my_bookings(decoded: dict, db: Session):
             "price_per_person": booking.price_per_person,
             "subtotal": booking.subtotal,
             "discount_amount": booking.discount_amount,
+            "coupon_code": booking.coupon_code,
+            "coupon_discount": booking.coupon_discount,
             "final_amount": booking.final_amount,
             "currency": booking.currency,
             "booking_status": booking.booking_status,
