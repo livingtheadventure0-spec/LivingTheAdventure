@@ -6,6 +6,8 @@ Website (signed-in customer):
     POST /reviews                   write or edit the review for one of my past, paid bookings
 Website (anyone):
     GET  /reviews/event/{event_id}  approved reviews, average stars and traveller photos
+Website (private link from the "Rate your trip" email, see review_requests/):
+    GET  /reviews/link/{token}, POST /reviews/link/{token}, POST /reviews/link/{token}/photos
 Admin (area "bookings" or "customers"):
     GET  /reviews/admin, PATCH /reviews/admin/{id}   approve / hide / reply
 """
@@ -126,6 +128,10 @@ async def upload_photo(
     db: Session = Depends(get_db),
 ):
     user = get_current_user(decoded, db)
+    return await _store_photo(file, user)
+
+
+async def _store_photo(file: UploadFile, user: User) -> dict:
     if file.content_type not in PHOTO_TYPES:
         raise HTTPException(status_code=415, detail="Please choose a JPG, PNG or WebP photo.")
     data = await file.read(MAX_PHOTO_BYTES + 1)
@@ -153,8 +159,7 @@ async def upload_photo(
     return {"key": key, "webp_key": webp, "url": private_media_url(public_url(key))}
 
 
-def _eligible_booking(db: Session, user: User, booking_id) -> tuple[Booking, Optional[EventSchedule]]:
-    booking = db.query(Booking).filter(Booking.booking_id == booking_id, Booking.user_id == user.user_id).first()
+def _check_booking(db: Session, booking: Optional[Booking]) -> tuple[Booking, Optional[EventSchedule]]:
     if not booking:
         raise HTTPException(status_code=404, detail="Booking not found.")
     if booking.booking_status != "CONFIRMED":
@@ -169,6 +174,11 @@ def _eligible_booking(db: Session, user: User, booking_id) -> tuple[Booking, Opt
     return booking, schedule
 
 
+def _eligible_booking(db: Session, user: User, booking_id) -> tuple[Booking, Optional[EventSchedule]]:
+    booking = db.query(Booking).filter(Booking.booking_id == booking_id, Booking.user_id == user.user_id).first()
+    return _check_booking(db, booking)
+
+
 @router.get("/mine")
 def my_reviews(decoded=Depends(firebase_auth_dep), db: Session = Depends(get_db)):
     user = get_current_user(decoded, db)
@@ -180,7 +190,10 @@ def my_reviews(decoded=Depends(firebase_auth_dep), db: Session = Depends(get_db)
 def save_review(payload: ReviewIn, decoded=Depends(firebase_auth_dep), db: Session = Depends(get_db)):
     user = get_current_user(decoded, db)
     booking, schedule = _eligible_booking(db, user, payload.booking_id)
+    return _save(db, user, booking, schedule, payload)
 
+
+def _save(db: Session, user: User, booking: Booking, schedule: Optional[EventSchedule], payload: "ReviewIn | LinkReviewIn") -> dict:
     # Only photos this customer uploaded (their own folder) can be attached.
     own = f"reviews/{user.user_id.hex}/"
     photos = []
@@ -215,6 +228,68 @@ def save_review(payload: ReviewIn, decoded=Depends(firebase_auth_dep), db: Sessi
     db.commit()
     db.refresh(review)
     return _review_dict(review, private=True)
+
+
+# ------------------------------------------------------------------
+# Private link from the "Rate your trip" email (no sign-in needed)
+# ------------------------------------------------------------------
+
+
+class LinkReviewIn(BaseModel):
+    rating: int = Field(..., ge=1, le=5)
+    text: Optional[str] = Field(None, max_length=2000)
+    photos: list[PhotoIn] = Field(default_factory=list, max_length=MAX_PHOTOS)
+
+
+def _from_link(db: Session, token: str) -> tuple[Booking, User]:
+    from review_requests.service import read_token  # here, to keep imports one-way
+
+    booking_id = read_token(token)
+    booking = db.query(Booking).filter(Booking.booking_id == booking_id).first() if booking_id else None
+    user = db.query(User).filter(User.user_id == booking.user_id).first() if booking else None
+    if not booking or not user:
+        raise HTTPException(status_code=404, detail="This review link isn't valid. Please sign in and rate the trip from your Profile.")
+    return booking, user
+
+
+@router.get("/link/{token}")
+def link_info(token: str, db: Session = Depends(get_db)):
+    booking, user = _from_link(db, token)
+    event = db.query(Event).filter(Event.event_id == booking.event_id).first()
+    schedule = db.query(EventSchedule).filter(EventSchedule.schedule_id == booking.schedule_id).first()
+    basic = ((schedule.schedule_data if schedule else {}) or {}).get("basic_details") or {}
+    problem = None
+    try:
+        _check_booking(db, booking)
+    except HTTPException as exc:
+        problem = exc.detail
+    review = db.query(TripReview).filter(TripReview.booking_id == booking.booking_id).first()
+    image = private_media_url(event.cover_image_url) if event and event.cover_image_url else None
+    return {
+        "booking_id": str(booking.booking_id),
+        "first_name": ((user.first_name or "").strip().split(" ")[0] or None),
+        "event_title": event.title if event else "Your trip",
+        "event_page_id": event.id if event else None,
+        "event_image": image,
+        "start_datetime": basic.get("start_datetime"),
+        "end_datetime": basic.get("end_datetime"),
+        "problem": problem,
+        "review": _review_dict(review, private=True) if review else None,
+    }
+
+
+@router.post("/link/{token}/photos")
+async def link_photo(token: str, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    booking, user = _from_link(db, token)
+    _check_booking(db, booking)
+    return await _store_photo(file, user)
+
+
+@router.post("/link/{token}")
+def link_save(token: str, payload: LinkReviewIn, db: Session = Depends(get_db)):
+    booking, user = _from_link(db, token)
+    booking, schedule = _check_booking(db, booking)
+    return _save(db, user, booking, schedule, payload)
 
 
 @router.get("/event/{event_id}", dependencies=[Depends(public_cache)])

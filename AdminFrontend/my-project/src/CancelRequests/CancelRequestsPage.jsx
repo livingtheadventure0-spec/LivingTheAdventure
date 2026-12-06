@@ -50,7 +50,12 @@ export default function CancelRequestsPage() {
   useEffect(() => {
     let cancelled = false;
     API.get("/cancel-requests/admin")
-      .then(({ data: d }) => { if (!cancelled) { setData(d); setError(""); } })
+      .then(({ data: d }) => {
+        if (cancelled) return;
+        // An unexpected answer must not blank the page.
+        setData({ ...(d && typeof d === "object" && !Array.isArray(d) ? d : {}), requests: Array.isArray(d?.requests) ? d.requests : [], counts: d?.counts || {} });
+        setError("");
+      })
       .catch((err) => { if (!cancelled) setError(errorText(err, "Couldn't load cancel requests.")); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };

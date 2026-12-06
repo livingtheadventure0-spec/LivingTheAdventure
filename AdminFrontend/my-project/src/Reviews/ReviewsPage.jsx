@@ -4,6 +4,7 @@ import { Check, EyeOff, MessageSquareReply, Phone, RefreshCw, Search, Star } fro
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
 import { btn, errorText, inputStyle } from "../components/adminUi";
+import ReviewEmailsPanel from "./ReviewEmailsPanel";
 
 /**
  * Reviews customers write for trips they went on (website Profile → "Rate this trip").
@@ -55,7 +56,12 @@ export default function ReviewsPage() {
   useEffect(() => {
     let cancelled = false;
     API.get("/reviews/admin")
-      .then(({ data: d }) => { if (!cancelled) { setData(d); setError(""); } })
+      .then(({ data: d }) => {
+        if (cancelled) return;
+        // An unexpected answer must not blank the page.
+        setData({ reviews: Array.isArray(d?.reviews) ? d.reviews : [], counts: d?.counts || {}, average: d?.average ?? null });
+        setError("");
+      })
       .catch((err) => { if (!cancelled) setError(errorText(err, "Couldn't load reviews.")); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
@@ -110,6 +116,8 @@ export default function ReviewsPage() {
         </div>
 
         {error && <div style={{ padding: 14, marginBottom: 16, background: C.redBg, border: `1px solid ${C.redBorder}`, borderRadius: 10, color: C.red, fontSize: 13 }}>{error}</div>}
+
+        <ReviewEmailsPanel />
 
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 16 }}>
           <div role="tablist" className="rv-tabs" style={{ display: "flex", gap: 6 }}>

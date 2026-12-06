@@ -54,3 +54,25 @@ export async function uploadReviewPhoto(user, file) {
     const { data } = await axios.post(apiUrl("/reviews/photos"), form, { headers: await auth(user) });
     return data; // { key, webp_key, url }
 }
+
+// ---- Private link from the "Rate your trip" email (no sign-in) ----
+
+const linkPath = (token) => `/reviews/link/${encodeURIComponent(token)}`;
+
+export async function fetchLinkReview(token) {
+    const { data } = await axios.get(apiUrl(linkPath(token)));
+    return data; // { booking_id, first_name, event_title, event_image, start_datetime, end_datetime, problem, review }
+}
+
+export async function saveLinkReview(token, body) {
+    const { data } = await axios.post(apiUrl(linkPath(token)), body);
+    return data;
+}
+
+export async function uploadLinkPhoto(token, file) {
+    const ready = await shrink(file);
+    const form = new FormData();
+    form.append("file", ready);
+    const { data } = await axios.post(apiUrl(`${linkPath(token)}/photos`), form);
+    return data;
+}
