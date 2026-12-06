@@ -22,7 +22,7 @@ const inputClass =
 
 const QUICK_LINKS = [
     { label: "Live website", href: "https://www.livingtheadventure.in", note: "What customers see" },
-    { label: "Google Search Console", href: "https://search.google.com/search-console", note: "How the site shows on Google" },
+    { label: "Google Search Console", href: "https://search.google.com/search-console?resource_id=https%3A%2F%2Fwww.livingtheadventure.in%2F&authuser=livingtheadventure369%40gmail.com", note: "How the site shows on Google" },
     { label: "Razorpay dashboard", href: "https://dashboard.razorpay.com", note: "Payments and refunds" },
 ];
 
