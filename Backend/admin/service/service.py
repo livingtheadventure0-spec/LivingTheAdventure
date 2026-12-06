@@ -21,9 +21,13 @@ def verify_password(password: str, hashed: str):
     return pwd_context.verify(password, hashed)
 
 
-def create_access_token(data: dict):
+REMEMBER_ME_HOURS = 24 * 30  # "Remember me" on the sign-in page
+
+
+def create_access_token(data: dict, remember: bool = False):
     to_encode = data.copy()
-    expire = datetime.utcnow() + timedelta(hours=ADMIN_ACCESS_TOKEN_EXPIRE_HOURS)
+    hours = max(ADMIN_ACCESS_TOKEN_EXPIRE_HOURS, REMEMBER_ME_HOURS) if remember else ADMIN_ACCESS_TOKEN_EXPIRE_HOURS
+    expire = datetime.utcnow() + timedelta(hours=hours)
 
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, ADMIN_SECRET_KEY, algorithm=ADMIN_ALGORITHM)

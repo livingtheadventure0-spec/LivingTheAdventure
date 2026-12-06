@@ -14,6 +14,8 @@ import { getApiErrorMessage } from "../../api/errors.js";
 import { fetchMe, updateProfile } from "./Profileapi.js";
 import { fetchFavourites } from "../../api/favourites.js";
 import ReviewButton from "../Reviews/ReviewButton.jsx";
+import CancelRequest from "../CancelRequest/CancelRequest.jsx";
+import BalancePanel from "../PartPayment/BalancePanel.jsx";
 import { downloadBookingTicket, isConfirmedBooking, money, WHATSAPP_NUMBER } from "../../utils/bookingTicket.js";
 
 const inputClass =
@@ -680,6 +682,9 @@ function BookingCards({ bookings, past }) {
                             <div className="shrink-0 text-right">
                                 <p className="text-[10px] uppercase tracking-wider text-gray-500">{past ? "Paid" : "Total"}</p>
                                 <p className="text-xl font-semibold text-white">{formatAmount(booking.final_amount, booking.currency)}</p>
+                                {Number(booking.balance_due) > 0 && (
+                                    <p className="mt-0.5 text-[11px] text-amber-200">{formatAmount(booking.amount_paid, booking.currency)} paid</p>
+                                )}
                             </div>
                         </div>
 
@@ -717,6 +722,8 @@ function BookingCards({ bookings, past }) {
                             <CopyReference id={booking.booking_id} />
                         </div>
 
+                        {!past && <BalancePanel booking={booking} />}
+
                         <BookingActions booking={booking} past={past} />
                     </div>
                 </article>
@@ -737,7 +744,8 @@ const actionClass =
 
 function BookingActions({ booking, past }) {
     const [ticketState, setTicketState] = useState("idle");
-    const confirmed = isConfirmedBooking(booking);
+    const cancelled = String(booking.booking_status).toUpperCase() === "CANCELLED";
+    const confirmed = !cancelled && isConfirmedBooking(booking);
     const pickup = [booking.pickup_point, booking.pickup_city].filter(Boolean).join(", ");
     const mapsUrl = pickup
         ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pickup)}`
@@ -764,7 +772,7 @@ function BookingActions({ booking, past }) {
 
     return (
         <div className="mt-4 border-t border-white/10 pt-4">
-            {!confirmed && !past && (
+            {!confirmed && !cancelled && !past && (
                 <p className="mb-3 text-xs leading-relaxed text-gray-500">
                     Your ticket will be ready once the payment is confirmed. Paid but still pending? Message us on WhatsApp.
                 </p>
@@ -784,7 +792,7 @@ function BookingActions({ booking, past }) {
                         {ticketState === "loading" ? "Preparing…" : ticketState === "error" ? "Try again" : "Download ticket"}
                     </button>
                 )}
-                {mapsUrl && !past && (
+                {mapsUrl && !past && !cancelled && (
                     <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className={actionClass}>
                         <FaDirections className="text-[12px]" /> Pickup directions
                     </a>
@@ -798,6 +806,12 @@ function BookingActions({ booking, past }) {
                     </Link>
                 )}
             </div>
+            {!past && (
+                <CancelRequest
+                    booking={booking}
+                    cancellable={String(booking.booking_status).toUpperCase() === "CONFIRMED"}
+                />
+            )}
         </div>
     );
 }

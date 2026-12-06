@@ -7,6 +7,7 @@ from sqlalchemy import (
     Float,
     DateTime,
     Boolean,
+    Date,
 )
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.sql import func
@@ -91,6 +92,11 @@ class Booking(Base):
     # Coupon code typed at checkout (see coupons/), taken off after the group discount.
     coupon_code = Column(String, nullable=True, index=True)
     coupon_discount = Column(Float, nullable=True)
+
+    # Pay part now, rest later (see part_payment/). FULL (or empty) = paid in one go.
+    payment_plan = Column(String, nullable=True)
+    advance_amount = Column(Float, nullable=True)
+    balance_due_by = Column(Date, nullable=True)
 
     final_amount = Column(
         Float,

@@ -16,6 +16,8 @@ from upload.s3 import private_media_url
 
 from payment.service.booking_email import send_booking_confirmation
 from coupons.service import check_coupon
+from part_payment.service import balance_info, get_settings as get_part_settings, plan_for
+from datetime import date
 
 from payment.utils.utils import (
     find_pickup,
@@ -194,6 +196,25 @@ def create_payment_order(
         final_amount = round(final_amount - coupon_discount, 2)
 
     # ---------------------------------------------------------
+    # 10c. Pay part now, rest later
+    # ---------------------------------------------------------
+
+    plan = None
+    if getattr(payload, "pay_mode", "FULL") == "PART":
+        plan = plan_for(
+            get_part_settings(db),
+            (schedule_data.get("basic_details") or {}).get("start_datetime"),
+            final_amount,
+            payload.number_of_people,
+        )
+        if not plan:
+            raise HTTPException(
+                status_code=400,
+                detail="Paying part now isn't available for this booking. Please pay in full.",
+            )
+    pay_now = plan["advance"] if plan else final_amount
+
+    # ---------------------------------------------------------
     # 11. Create Booking
     # ---------------------------------------------------------
 
@@ -215,6 +236,9 @@ def create_payment_order(
         final_amount=final_amount,
         currency="INR",
         booking_status="PENDING",
+        payment_plan="PART" if plan else "FULL",
+        advance_amount=plan["advance"] if plan else None,
+        balance_due_by=date.fromisoformat(plan["due_by"]) if plan else None,
     )
 
     db.add(booking)
@@ -224,7 +248,7 @@ def create_payment_order(
     # 12. Create Razorpay order
     # ---------------------------------------------------------
 
-    amount_in_paise = int(round(final_amount * 100))
+    amount_in_paise = int(round(pay_now * 100))
 
     if amount_in_paise < 100:
         db.rollback()
@@ -260,7 +284,7 @@ def create_payment_order(
     payment = Payment(
         booking_id=booking.booking_id,
         razorpay_order_id=razorpay_order["id"],
-        amount_paid=final_amount,
+        amount_paid=pay_now,
         payment_status="PENDING",
     )
 
@@ -298,6 +322,8 @@ def create_payment_order(
         "currency": "INR",
         "number_of_people": booking.number_of_people,
         "final_amount": booking.final_amount,
+        "payment_plan": booking.payment_plan,
+        "pay_now": pay_now,
     }
 
 
@@ -403,7 +429,9 @@ def verify_payment(
             detail="Unable to confirm payment status with Razorpay. Please retry.",
         ) from exc
 
-    expected_amount_paise = int(round(float(booking.final_amount) * 100))
+    # A part-paid booking pays only the advance here; the rest comes later.
+    first_amount = booking.advance_amount if booking.payment_plan == "PART" and booking.advance_amount else booking.final_amount
+    expected_amount_paise = int(round(float(first_amount) * 100))
 
     if (
         razorpay_payment.get("order_id") != payment.razorpay_order_id
@@ -498,6 +526,9 @@ def _confirmation_details(booking, user, db: Session) -> dict:
         "coupon_code": booking.coupon_code,
         "coupon_discount": booking.coupon_discount,
         "final_amount": booking.final_amount,
+        "payment_plan": booking.payment_plan,
+        "advance_amount": booking.advance_amount,
+        "balance_due_by": booking.balance_due_by.isoformat() if booking.balance_due_by else None,
         "currency": booking.currency,
         "first_name": user.first_name,
         "email": user.email,
@@ -662,6 +693,7 @@ def get_all_bookings(
             "refund_id": payment_row.refund_id if payment_row else None,
             "refunded_amount": payment_row.refunded_amount if payment_row else None,
             "refunded_at": payment_row.refunded_at if payment_row else None,
+            **balance_info(booking, payment_row),
             "source": booking.source,
             "admin_note": booking.admin_note,
             "attended": booking.attended,
@@ -679,7 +711,7 @@ def get_my_bookings(decoded: dict, db: Session):
     user = get_current_user(decoded, db)
 
     rows = (
-        db.query(Booking, Payment.payment_status, Event, EventSchedule)
+        db.query(Booking, Payment, Event, EventSchedule)
         .outerjoin(Payment, Payment.booking_id == Booking.booking_id)
         .outerjoin(Event, Event.event_id == Booking.event_id)
         .outerjoin(EventSchedule, EventSchedule.schedule_id == Booking.schedule_id)
@@ -689,7 +721,8 @@ def get_my_bookings(decoded: dict, db: Session):
     )
 
     results = []
-    for booking, payment_status, event, schedule in rows:
+    for booking, payment_row, event, schedule in rows:
+        payment_status = payment_row.payment_status if payment_row else None
         schedule_data = (schedule.schedule_data if schedule else {}) or {}
         basic = schedule_data.get("basic_details", {}) or {}
         pickups = schedule_data.get("pickups", []) or []
@@ -720,6 +753,8 @@ def get_my_bookings(decoded: dict, db: Session):
             "currency": booking.currency,
             "booking_status": booking.booking_status,
             "payment_status": payment_status or "UNKNOWN",
+            "amount_paid": payment_row.amount_paid if payment_row and payment_status == "SUCCESS" else None,
+            **balance_info(booking, payment_row),
             "created_at": booking.created_at.isoformat() if booking.created_at else None,
         })
 

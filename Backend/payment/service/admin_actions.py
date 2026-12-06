@@ -33,6 +33,18 @@ def _booking_and_payment(db: Session, booking_id: str):
     return booking, payment
 
 
+def online_parts(booking: Booking, payment: Payment) -> list[tuple[str, float]]:
+    """The Razorpay payments of a booking, balance first: [(payment id, amount)]."""
+    parts = []
+    total = float(payment.amount_paid or 0)
+    if payment.balance_payment_id and payment.balance_amount:
+        parts.append((payment.balance_payment_id, float(payment.balance_amount)))
+    if payment.razorpay_payment_id:
+        first = total - float(payment.balance_amount or 0) if payment.balance_paid_at else total
+        parts.append((payment.razorpay_payment_id, round(first, 2)))
+    return parts
+
+
 def _status(booking: Booking, payment: Payment | None) -> dict:
     return {
         "booking_id": str(booking.booking_id),
@@ -64,31 +76,58 @@ def cancel_booking(db: Session, booking_id: str, admin_id: str, reason: str | No
     if refund_amount > 0:
         if not payment or payment.payment_status != "SUCCESS":
             raise HTTPException(status_code=400, detail="Only a paid booking can be refunded.")
-        if not payment.razorpay_payment_id:
-            raise HTTPException(
-                status_code=400,
-                detail="This booking wasn't paid online, so it can't be refunded through Razorpay. Return the money yourself and cancel without a refund.",
-            )
         already = float(payment.refunded_amount or 0)
         refundable = round(float(payment.amount_paid or 0) - already, 2)
         if refund_amount > refundable:
             raise HTTPException(status_code=400, detail=f"You can refund at most ₹{refundable:,.2f}.")
 
-        try:
-            refund = get_razorpay_client().payment.refund(
-                payment.razorpay_payment_id,
-                {
-                    "amount": int(round(refund_amount * 100)),
-                    "notes": {"booking_id": str(booking.booking_id), "reason": (reason or "")[:200]},
-                },
+        parts = online_parts(booking, payment)  # [(razorpay payment id, amount)], balance first
+        online_left = round(sum(a for _, a in parts) - already, 2)
+        if not parts:
+            raise HTTPException(
+                status_code=400,
+                detail="This booking wasn't paid online, so it can't be refunded through Razorpay. Return the money yourself and cancel without a refund.",
             )
-        except HTTPException:
-            raise
+        if refund_amount > online_left + 0.005:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Only ₹{max(online_left, 0):,.2f} can go back through Razorpay; the rest was paid by cash or UPI. Refund ₹{max(online_left, 0):,.2f} here and return the rest yourself.",
+            )
+
+        # Take the refund from the balance payment first, then the advance.
+        done, ids, remaining, used = 0.0, [], refund_amount, already
+        try:
+            for pay_id, amount in parts:
+                from_this_before = min(used, amount)
+                used -= from_this_before
+                take = round(min(amount - from_this_before, remaining), 2)
+                if take <= 0:
+                    continue
+                refund = get_razorpay_client().payment.refund(
+                    pay_id,
+                    {
+                        "amount": int(round(take * 100)),
+                        "notes": {"booking_id": str(booking.booking_id), "reason": (reason or "")[:200]},
+                    },
+                )
+                ids.append(refund.get("id"))
+                done = round(done + take, 2)
+                remaining = round(remaining - take, 2)
+                if remaining <= 0:
+                    break
         except Exception as exc:  # noqa: BLE001 - show Razorpay's message to the admin
+            if done > 0:
+                # Part of the money already went back: save that so nobody refunds it twice.
+                payment.refund_id = ",".join(x for x in [payment.refund_id, *ids] if x)
+                payment.refunded_amount = round(already + done, 2)
+                payment.refunded_at = datetime.utcnow()
+                payment.payment_status = "PARTIALLY_REFUNDED"
+                db.commit()
+                raise HTTPException(status_code=502, detail=f"₹{done:,.2f} was refunded, but Razorpay didn't accept the rest: {exc}. The booking is not cancelled yet.") from exc
             raise HTTPException(status_code=502, detail=f"Razorpay didn't accept the refund: {exc}") from exc
 
-        payment.refund_id = refund.get("id")
-        payment.refunded_amount = round(already + refund_amount, 2)
+        payment.refund_id = ",".join(x for x in [payment.refund_id, *ids] if x)
+        payment.refunded_amount = round(already + done, 2)
         payment.refunded_at = datetime.utcnow()
         full = payment.refunded_amount >= float(payment.amount_paid or 0) - 0.005
         payment.payment_status = "REFUNDED" if full else "PARTIALLY_REFUNDED"

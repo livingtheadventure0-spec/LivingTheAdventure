@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { BellRing, CheckCircle2, ExternalLink, Inbox, Mail, MessageCircle, Phone, RefreshCw, Search, StickyNote } from "lucide-react";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
@@ -67,8 +68,17 @@ export default function EnquiriesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
-  const [tab, setTab] = useState("NEW");
-  const [search, setSearch] = useState("");
+  // Opened from the admin search with ?q=...: show all tabs with that search.
+  const [searchParams] = useSearchParams();
+  const urlQ = searchParams.get("q") || "";
+  const [seenQ, setSeenQ] = useState(urlQ);
+  const [tab, setTab] = useState(urlQ ? "ALL" : "NEW");
+  const [search, setSearch] = useState(urlQ);
+  if (seenQ !== urlQ) {
+    setSeenQ(urlQ);
+    setSearch(urlQ);
+    if (urlQ) setTab("ALL");
+  }
 
   useEffect(() => {
     let cancelled = false;

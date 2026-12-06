@@ -28,6 +28,9 @@ const pageFiles = {
   EnquiriesPage: () => import("./Enquiries/EnquiriesPage"),
   CouponsPage: () => import("./Coupons/CouponsPage"),
   ReviewsPage: () => import("./Reviews/ReviewsPage"),
+  WaitlistPage: () => import("./Waitlist/WaitlistPage"),
+  PartPaymentsPage: () => import("./PartPayments/PartPaymentsPage"),
+  CancelRequestsPage: () => import("./CancelRequests/CancelRequestsPage"),
 };
 const HomeAnimation = lazy(pageFiles.HomeAnimation);
 const EventsListPage = lazy(pageFiles.EventsListPage);
@@ -50,6 +53,9 @@ const GuidesPage = lazy(pageFiles.GuidesPage);
 const EnquiriesPage = lazy(pageFiles.EnquiriesPage);
 const CouponsPage = lazy(pageFiles.CouponsPage);
 const ReviewsPage = lazy(pageFiles.ReviewsPage);
+const WaitlistPage = lazy(pageFiles.WaitlistPage);
+const PartPaymentsPage = lazy(pageFiles.PartPaymentsPage);
+const CancelRequestsPage = lazy(pageFiles.CancelRequestsPage);
 
 /** After sign-in, download every admin page's code while the browser is idle. */
 function PreloadPages() {
@@ -161,6 +167,24 @@ function App() {
         <Route path="/admin/reviews" element={
           <ProtectedRoute>
             <ReviewsPage />
+          </ProtectedRoute>
+        }
+        />
+        <Route path="/admin/waitlist" element={
+          <ProtectedRoute>
+            <WaitlistPage />
+          </ProtectedRoute>
+        }
+        />
+        <Route path="/admin/part-payments" element={
+          <ProtectedRoute>
+            <PartPaymentsPage />
+          </ProtectedRoute>
+        }
+        />
+        <Route path="/admin/cancel-requests" element={
+          <ProtectedRoute>
+            <CancelRequestsPage />
           </ProtectedRoute>
         }
         />

@@ -14,6 +14,8 @@ function usePayment({
     numberOfPeople,
     navigate,
     contactEmail,
+    couponCode,
+    payMode = "FULL",
 }) {
 
     const [loading, setLoading] =
@@ -205,6 +207,12 @@ function usePayment({
                     number_of_people:
                         numberOfPeople,
 
+                    coupon_code:
+                        couponCode || undefined,
+
+                    pay_mode:
+                        payMode,
+
                     token,
                 });
 
@@ -237,7 +245,9 @@ function usePayment({
                     "Living The Adventure",
 
                 description:
-                    event.title,
+                    order.payment_plan === "PART"
+                        ? `${event.title} (advance)`
+                        : event.title,
 
                 order_id:
                     order.razorpay_order_id,
@@ -299,10 +309,15 @@ function usePayment({
                                 "SUCCESS"
                             ) {
 
+                                const restLine =
+                                    order.payment_plan === "PART"
+                                        ? ` Pay the rest (₹${(Number(order.final_amount) - Number(order.pay_now)).toLocaleString("en-IN")}) from your Profile before the due date.`
+                                        : "";
+
                                 alert(
-                                    contactEmail
+                                    (contactEmail
                                         ? `Payment successful! Your booking is confirmed. A confirmation email is on its way to ${contactEmail}.`
-                                        : "Payment successful! Your booking is confirmed."
+                                        : "Payment successful! Your booking is confirmed.") + restLine
                                 );
 
                                 /*

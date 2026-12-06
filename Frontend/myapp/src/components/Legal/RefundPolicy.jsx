@@ -95,7 +95,9 @@ const sections = [
         content: (
             <>
                 <p>
-                    To request a cancellation and refund, please contact us at{" "}
+                    To cancel, open <a href="/profile" className="text-gray-300 underline hover:text-white">My Profile</a>, find the booking
+                    and tap <strong className="text-gray-300">Cancel booking</strong>. It shows what you'd get back before you send the request.
+                    You can also write to us at{" "}
                     <a href="mailto:info@livingtheadventure.in" className="text-gray-300 underline hover:text-white">info@livingtheadventure.in</a>{" "}
                     with your booking reference number.
                 </p>

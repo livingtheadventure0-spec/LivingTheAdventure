@@ -95,7 +95,7 @@ def admin_login(payload: AdminLoginRequest, request: Request, db: Session = Depe
 
     try:
         recovery.clear_login_failures(db, payload.email)
-        token = create_access_token({"admin_id": admin.admin_id})
+        token = create_access_token({"admin_id": admin.admin_id}, remember=payload.remember)
 
         create_user_action_log(
             db=db,

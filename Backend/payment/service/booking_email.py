@@ -57,6 +57,13 @@ def format_datetime(value, fallback="To be confirmed"):
     return f"{dt.strftime('%a')}, {dt.day} {dt.strftime('%b %Y')}, {hour}:{dt.strftime('%M %p')}"
 
 
+def _due_date(value) -> str:
+    try:
+        return datetime.fromisoformat(str(value)).strftime("%a, %d %b %Y")
+    except (TypeError, ValueError):
+        return "before the trip"
+
+
 def format_money(amount, currency="INR"):
     try:
         value = float(amount or 0)
@@ -123,6 +130,18 @@ def build_booking_email(details: dict) -> tuple[str, str, str]:
         price_rows.append((f"Code {details.get('coupon_code') or ''}".strip(), f"- {format_money(details['coupon_discount'], currency)}"))
     total = format_money(details.get("final_amount"), currency)
 
+    # Pay part now, rest later: say what was paid and what's left.
+    part = details.get("payment_plan") == "PART" and float(details.get("advance_amount") or 0) > 0
+    total_label = "Trip total" if part else "Total paid"
+    part_rows = []
+    balance_line = ""
+    if part:
+        advance = float(details["advance_amount"])
+        balance = max(float(details.get("final_amount") or 0) - advance, 0)
+        due_text = _due_date(details.get("balance_due_by"))
+        part_rows = [("Paid now", format_money(advance, currency)), (f"Balance due by {due_text}", format_money(balance, currency))]
+        balance_line = f"Please pay the balance of {format_money(balance, currency)} by {due_text} from your profile ({profile_url})."
+
     subject = f"Booking confirmed: {title} ({short_ref})"
 
     # ---------------- plain text ----------------
@@ -140,7 +159,9 @@ def build_booking_email(details: dict) -> tuple[str, str, str]:
     ]
     lines += [f"{label}: {value}" for label, value in price_rows]
     lines += [
-        f"Total paid: {total}",
+        f"{total_label}: {total}",
+        *[f"{label}: {value}" for label, value in part_rows],
+        *(["", balance_line] if balance_line else []),
         "",
         "Before you go:",
         "- Reach the pickup point 15 minutes before the pickup time.",
@@ -223,10 +244,12 @@ def build_booking_email(details: dict) -> tuple[str, str, str]:
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;border-radius:10px;padding:14px 16px;">
       {''.join(money_row(label, value) for label, value in price_rows)}
       <tr>
-        <td style="padding:10px 0 2px;border-top:1px solid #e4e4e7;font-size:15px;font-weight:700;color:#111111;">Total paid</td>
+        <td style="padding:10px 0 2px;border-top:1px solid #e4e4e7;font-size:15px;font-weight:700;color:#111111;">{total_label}</td>
         <td style="padding:10px 0 2px;border-top:1px solid #e4e4e7;font-size:20px;font-weight:700;color:#111111;text-align:right;">{html.escape(total)}</td>
       </tr>
+      {''.join(money_row(label, value) for label, value in part_rows)}
     </table>
+    {f'<p style="margin:12px 0 0;padding:10px 12px;background:#fff7e6;border-radius:8px;font-size:13px;line-height:1.5;color:#7a4b00;">{html.escape(balance_line.split(" from your profile")[0])} from <a href="{profile_url}" style="color:#7a4b00;font-weight:700;">your profile</a>.</p>' if balance_line else ''}
     <p style="margin:12px 0 0;font-size:12px;color:#71717a;">Booking reference: <span style="font-family:Menlo,Consolas,monospace;color:#111111;">{html.escape(reference)}</span></p>
   </td></tr>
   <tr><td style="padding:22px 28px 4px;">{''.join(buttons)}</td></tr>

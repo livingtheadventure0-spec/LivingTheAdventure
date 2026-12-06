@@ -4,6 +4,7 @@ import { jwtDecode } from "jwt-decode";
 import { Lock } from "lucide-react";
 import Navbar from "./Navbar/NavBar";
 import { areaForPath, firstAllowedPath, useAccess } from "../access";
+import { clearSession } from "../session";
 
 /** While a page's code arrives, the menu bar stays in place (no blank screen). */
 function PageOpening() {
@@ -71,12 +72,12 @@ export default function ProtectedRoute({ children }) {
         return <Navigate to="/" replace />;
     }
     if (state === "expired") {
-        localStorage.clear();
+        clearSession();
         alert("Session expired. Please login again.");
         return <Navigate to="/" replace />;
     }
     if (state === "invalid") {
-        localStorage.clear();
+        clearSession();
         alert("Invalid session. Please login again.");
         return <Navigate to="/login" replace />;
     }

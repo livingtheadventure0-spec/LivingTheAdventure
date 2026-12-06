@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import {
-    FaFacebookF,
-    FaXTwitter,
+    FaInstagram,
     FaWhatsapp,
     FaPhone,
     FaLocationDot,
@@ -14,6 +13,8 @@ const PHONE_NUMBER = "+919307785807";
 const DISPLAY_PHONE = "+91 93077 85807";
 const WHATSAPP_URL = "https://wa.me/919307785807";
 const EMAIL = "info@livingtheadventure.in";
+const INSTAGRAM_URL = "https://www.instagram.com/living__the__adventure/";
+const INSTAGRAM_HANDLE = "@living__the__adventure";
 
 const ADDRESS =
     "Benkar Nagar, Dhayari, Pune, Khadewadi, Maharashtra 411041, India";
@@ -74,23 +75,13 @@ const Footer = () => {
 
                         <div className="mt-4 flex items-center gap-2.5">
                             <a
-                                href="https://www.facebook.com/"
+                                href={INSTAGRAM_URL}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                aria-label="Facebook"
+                                aria-label="Follow Living The Adventure on Instagram"
                                 className={socialLinkClass}
                             >
-                                <FaFacebookF aria-hidden="true" />
-                            </a>
-
-                            <a
-                                href="https://x.com/"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label="X"
-                                className={socialLinkClass}
-                            >
-                                <FaXTwitter aria-hidden="true" />
+                                <FaInstagram aria-hidden="true" className="text-base" />
                             </a>
 
                             <a
@@ -101,6 +92,15 @@ const Footer = () => {
                                 className={socialLinkClass}
                             >
                                 <FaWhatsapp aria-hidden="true" className="text-base" />
+                            </a>
+
+                            <a
+                                href={INSTAGRAM_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="ml-1 min-w-0 truncate text-xs text-gray-400 underline-offset-4 transition-colors hover:text-white hover:underline sm:text-sm"
+                            >
+                                {INSTAGRAM_HANDLE}
                             </a>
                         </div>
                     </section>

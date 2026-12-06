@@ -74,6 +74,13 @@ export async function downloadBookingTicket(booking) {
     const payment = [];
     if (Number(booking.price_per_person) > 0) payment.push([{ amount: money(booking.price_per_person, currency), text: ` x ${people} ${people === 1 ? "person" : "people"}` }, money(booking.subtotal || booking.price_per_person * people, currency)]);
     if (Number(booking.discount_amount) > 0) payment.push([{ text: "Discount" }, `- ${money(booking.discount_amount, currency)}`]);
+    // Pay part now, rest later: show what's paid and what's left.
+    if (Number(booking.balance_due) > 0) {
+        const due = new Date(`${booking.balance_due_by}T00:00:00`);
+        const dueText = Number.isNaN(due.getTime()) ? "before the trip" : due.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+        payment.push([{ text: "Paid so far" }, money(booking.amount_paid, currency)]);
+        payment.push([{ text: `Balance due by ${dueText}` }, money(booking.balance_due, currency)]);
+    }
 
     const pickup = [clean(booking.pickup_point), clean(booking.pickup_city)].filter(Boolean).join(", ");
     const title = clean(booking.event_title) || "Adventure event";

@@ -1,5 +1,6 @@
 import axios from "axios";
 import { jwtDecode } from "jwt-decode";
+import { clearSession } from "./session";
 
 // Running on this computer: go through the local server (vite.config.js),
 // because the backend only accepts browser requests from known sites.
@@ -32,7 +33,7 @@ API.interceptors.request.use(
 
         // Check if token is expired
         if (decoded.exp * 1000 < Date.now()) {
-          localStorage.clear();
+          clearSession();
           window.location.replace("/");
           return Promise.reject(new Error("Token expired"));
         }
@@ -42,7 +43,7 @@ API.interceptors.request.use(
         // OR if your backend expects Bearer:
         // config.headers.Authorization = `Bearer ${token}`;
       } catch (err) {
-        localStorage.clear();
+        clearSession();
         window.location.replace("/");
         return Promise.reject(new Error("Invalid token"));
       }
@@ -60,7 +61,7 @@ API.interceptors.response.use(
     // A wrong password on the sign-in page is a 401 too: show the message, don't reload.
     const isLogin = (error.config?.url || "").includes("/admin/login");
     if (error.response?.status === 401 && !isLogin) {
-      localStorage.clear();
+      clearSession();
       sessionStorage.clear();
       window.location.replace("/");
     }

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import Spinner from "../Spinner/Spinner.jsx";
 
@@ -63,6 +63,20 @@ function EventDetail() {
 
     const [eventSchedule, setEventSchedule] = useState(null);
     const [eventSchedules, setEventSchedules] = useState([]);
+
+    // ?date=<schedule id> (from "Upcoming dates" or a "Seats are open" email) picks that date.
+    const [searchParams] = useSearchParams();
+    const wantedDate = searchParams.get("date");
+    const scrolledToDate = useRef(false);
+
+    useEffect(() => {
+        if (!wantedDate || scrolledToDate.current || eventSchedule?.schedule_id !== wantedDate) return undefined;
+        scrolledToDate.current = true;
+        const timer = setTimeout(() => {
+            document.getElementById("event-booking-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 350);
+        return () => clearTimeout(timer);
+    }, [wantedDate, eventSchedule?.schedule_id]);
 
     const [loadingEvent, setLoadingEvent] =
         useState(true);
@@ -233,7 +247,10 @@ function EventDetail() {
 
                 setEventSchedules(schedules);
                 setEventSchedule((current) =>
-                    schedules.find((item) => item.schedule_id === current?.schedule_id) || schedules[0] || null
+                    schedules.find((item) => item.schedule_id === current?.schedule_id)
+                    || schedules.find((item) => item.schedule_id === wantedDate)
+                    || schedules[0]
+                    || null
                 );
 
 
@@ -270,6 +287,7 @@ function EventDetail() {
 
         };
 
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ?date= only picks the first date shown
     }, [event?.event_id]);
 
 
@@ -350,6 +368,10 @@ function EventDetail() {
 
     const capacityPricing =
         scheduleData.capacity_pricing || {};
+
+    // The team sets seats in admin; 0 = this date is full (booking form becomes "Notify me").
+    const selectedSeats = capacityPricing?.seats_available;
+    const selectedFull = selectedSeats !== null && selectedSeats !== undefined && selectedSeats !== "" && Number(selectedSeats) <= 0;
 
 
     // =========================================================
@@ -733,7 +755,7 @@ function EventDetail() {
 
                             <>
 
-                                <div className="rounded-xl border border-neutral-700 bg-neutral-900 p-4 sm:flex sm:items-start sm:gap-3">
+                                {!selectedFull && <div className="rounded-xl border border-neutral-700 bg-neutral-900 p-4 sm:flex sm:items-start sm:gap-3">
                                     <div className="mb-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-neutral-600 bg-neutral-800 text-white sm:mb-0" aria-hidden="true">
                                         <span className="text-lg font-bold">!</span>
                                     </div>
@@ -744,7 +766,7 @@ function EventDetail() {
                                             Your booking is confirmed only after the backend verifies the payment and its captured status.
                                         </p>
                                     </div>
-                                </div>
+                                </div>}
 
                                 <ScheduleHeader
 
@@ -789,6 +811,8 @@ function EventDetail() {
                                                 const start = new Date(details.start_datetime);
                                                 const end = new Date(details.end_datetime);
                                                 const selected = item.schedule_id === eventSchedule?.schedule_id;
+                                                const seatsRaw = item.schedule_data?.capacity_pricing?.seats_available;
+                                                const dateFull = seatsRaw !== null && seatsRaw !== undefined && seatsRaw !== "" && Number(seatsRaw) <= 0;
 
                                                 return (
                                                     <button
@@ -808,7 +832,9 @@ function EventDetail() {
                                                         <span className="min-w-0">
                                                             <span className="block text-sm font-medium text-white">{start.toLocaleDateString("en-IN", { weekday: "long" })}</span>
                                                             <span className="mt-0.5 block text-xs text-neutral-400">
-                                                                {Math.max(1, Math.round((end - start) / 86400000))} day{Math.max(1, Math.round((end - start) / 86400000)) === 1 ? "" : "s"}
+                                                                {dateFull
+                                                                    ? <span className="font-medium text-neutral-300">Full · get notified</span>
+                                                                    : <>{Math.max(1, Math.round((end - start) / 86400000))} day{Math.max(1, Math.round((end - start) / 86400000)) === 1 ? "" : "s"}</>}
                                                             </span>
                                                         </span>
                                                         {selected && <span className="ml-auto h-2 w-2 shrink-0 rounded-full bg-amber-300" aria-hidden="true" />}
@@ -841,6 +867,8 @@ function EventDetail() {
                                     navigate={
                                         navigate
                                     }
+
+                                    otherDates={eventSchedules.length > 1}
 
                                 />
 
@@ -973,7 +1001,7 @@ function EventDetail() {
                                 onClick={() => document.getElementById("event-booking-section")?.scrollIntoView({ behavior: "smooth", block: "start" })}
                                 className="shrink-0 rounded-full bg-white px-5 py-3 text-sm font-semibold text-black transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black sm:min-w-40 sm:px-8"
                             >
-                                Book Now
+                                {selectedFull ? <><span className="sm:hidden">Notify me</span><span className="hidden sm:inline">Get notified</span></> : "Book Now"}
                             </button>
                         </div>
                     </div>

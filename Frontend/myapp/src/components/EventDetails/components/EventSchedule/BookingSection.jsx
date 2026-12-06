@@ -11,11 +11,15 @@ import { getApiErrorMessage } from "../../../../api/errors.js";
 import PickupPoints from "./PickupPoints.jsx";
 import ParticipantSelector from "./ParticipantSelector.jsx";
 import BookingSummary from "./BookingSummary.jsx";
+import CouponBox from "./CouponBox.jsx";
+import PayPlanChoice from "./PayPlanChoice.jsx";
 import PaymentButton from "./PaymentButton.jsx";
 
-import { calculateDiscount } from "../utils/pricing.js";
+import { calculateDiscount, money, partPlan } from "../utils/pricing.js";
+import { fetchPartSettings } from "../utils/payment.js";
 
 import usePayment from "../../hooks/usePayment.js";
+import SeatAlertCard from "../../../SeatAlerts/SeatAlertCard.jsx";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -25,6 +29,7 @@ function BookingSection({
     schedule,
     user,
     navigate,
+    otherDates = false,
 }) {
 
     const [
@@ -37,6 +42,21 @@ function BookingSection({
         numberOfPeople,
         setNumberOfPeople
     ] = useState(1);
+
+
+    // Coupon the server accepted: { code, offer, coupon_discount, final_amount, ... }
+    const [coupon, setCoupon] = useState(null);
+
+
+    // Pay part now, rest later (only when the team has it on in admin).
+    const [partSettings, setPartSettings] = useState(null);
+    const [payChoice, setPayChoice] = useState("FULL");
+
+    useEffect(() => {
+        let mounted = true;
+        fetchPartSettings().then((data) => { if (mounted) setPartSettings(data); });
+        return () => { mounted = false; };
+    }, []);
 
 
     // Email for the booking confirmation (saved to the profile).
@@ -73,16 +93,20 @@ function BookingSection({
             ?.capacity_pricing;
 
 
+    // Seats are set by the team in admin; 0 means this date is full.
+    const seatsValue = Number(capacity?.seats_available);
+    const seatsKnown = capacity?.seats_available !== null && capacity?.seats_available !== undefined && capacity?.seats_available !== "" && Number.isFinite(seatsValue);
+    const isFull = seatsKnown && seatsValue <= 0;
+
     const maxParticipants =
-        Math.min(
+        Math.max(1, Math.min(
             event?.max_participants_allowed ||
             20,
 
-            capacity?.seats_available ||
-            20,
+            seatsKnown ? seatsValue : 20,
 
             20
-        );
+        ));
 
 
     // =====================================================
@@ -103,6 +127,18 @@ function BookingSection({
             numberOfPeople,
         ]
     );
+
+
+    const total = coupon ? coupon.final_amount : pricing.finalAmount;
+
+    const plan = useMemo(
+        () => selectedPickup
+            ? partPlan(partSettings, schedule?.schedule_data?.basic_details?.start_datetime, total, numberOfPeople)
+            : null,
+        [partSettings, schedule, total, numberOfPeople, selectedPickup]
+    );
+
+    const payMode = plan ? payChoice : "FULL";
 
 
     // =====================================================
@@ -130,6 +166,11 @@ function BookingSection({
 
         contactEmail:
             email.trim().toLowerCase(),
+
+        couponCode:
+            coupon?.code,
+
+        payMode,
     });
 
 
@@ -193,6 +234,18 @@ function BookingSection({
     // RENDER
     // =====================================================
 
+    if (isFull) {
+        return (
+            <SeatAlertCard
+                schedule={schedule}
+                user={user}
+                defaultEmail={savedEmail}
+                otherDates={otherDates}
+                navigate={navigate}
+            />
+        );
+    }
+
     return (
         <div className="space-y-10">
 
@@ -238,20 +291,50 @@ function BookingSection({
             />
 
 
-            {/* SUMMARY */}
+            <div className="space-y-5">
+                {/* SUMMARY */}
 
-            <BookingSummary
-                pickup={
-                    selectedPickup
-                }
+                <BookingSummary
+                    pickup={
+                        selectedPickup
+                    }
 
-                numberOfPeople={
-                    numberOfPeople
-                }
+                    numberOfPeople={
+                        numberOfPeople
+                    }
 
-                pricing={
-                    pricing
-                }
+                    pricing={
+                        pricing
+                    }
+
+                    coupon={
+                        coupon
+                    }
+                />
+
+
+                {/* COUPON */}
+
+                <CouponBox
+                    user={user}
+                    event={event}
+                    schedule={schedule}
+                    pickup={selectedPickup}
+                    people={numberOfPeople}
+                    coupon={coupon}
+                    onChange={setCoupon}
+                />
+            </div>
+
+
+            {/* FULL OR PART PAYMENT */}
+
+            <PayPlanChoice
+                total={total}
+                plan={plan}
+                value={payMode}
+                onChange={setPayChoice}
+                people={numberOfPeople}
             />
 
 
@@ -320,6 +403,12 @@ function BookingSection({
 
                 disabled={
                     !selectedPickup
+                }
+
+                label={
+                    payMode === "PART"
+                        ? `Pay ${money(plan.advance)} now`
+                        : "Proceed to Payment"
                 }
             />
 

@@ -1,6 +1,6 @@
 from pydantic import BaseModel, UUID4, Field, ConfigDict
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 from uuid import UUID
 
 
@@ -10,6 +10,8 @@ class CreateOrderRequest(BaseModel):
     pickup_uuid: str
     number_of_people: int = Field(gt=0, le=20)
     coupon_code: Optional[str] = Field(None, max_length=40)
+    # FULL = pay everything now; PART = pay the advance now, the rest later.
+    pay_mode: Literal["FULL", "PART"] = "FULL"
 
 
 class CreateOrderResponse(BaseModel):
@@ -20,6 +22,8 @@ class CreateOrderResponse(BaseModel):
     currency: str
     number_of_people: int
     final_amount: float
+    payment_plan: Optional[str] = None
+    pay_now: Optional[float] = None
 
 
 class VerifyPaymentRequest(BaseModel):
