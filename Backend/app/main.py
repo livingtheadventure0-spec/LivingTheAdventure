@@ -44,6 +44,7 @@ from part_payment.api import router as part_payment_router
 from review_requests.api import router as review_requests_router
 from finish_booking.api import router as finish_booking_router
 from whatsapp.api import router as whatsapp_router
+from receipts.api import router as receipts_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -143,6 +144,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],  # Allow all HTTP methods
     allow_headers=["*"],  # Allow all headers
+    expose_headers=["Content-Disposition"],  # so downloads (receipts) keep their file name
 )
 
 # Routers
@@ -174,6 +176,7 @@ app.include_router(part_payment_router)
 app.include_router(review_requests_router)
 app.include_router(finish_booking_router)
 app.include_router(whatsapp_router)
+app.include_router(receipts_router)
 
 
 @app.get("/")
