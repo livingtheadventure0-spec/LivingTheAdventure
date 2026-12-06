@@ -6,7 +6,7 @@ import {
     FaExclamationTriangle, FaPhone, FaEnvelope, FaUser,
     FaSignOutAlt, FaSave, FaTimes, FaCalendarAlt, FaHistory,
     FaMapMarkerAlt, FaLock, FaCopy, FaCheck, FaArrowRight, FaUsers,
-    FaDownload, FaDirections, FaWhatsapp, FaExternalLinkAlt, FaClock
+    FaDownload, FaDirections, FaWhatsapp, FaExternalLinkAlt, FaClock, FaFileInvoice
 } from "react-icons/fa";
 import axios from "axios";
 import { API_BASE_URL, apiUrl } from "../../api/config.js";
@@ -17,6 +17,7 @@ import ReviewButton from "../Reviews/ReviewButton.jsx";
 import CancelRequest from "../CancelRequest/CancelRequest.jsx";
 import BalancePanel from "../PartPayment/BalancePanel.jsx";
 import { downloadBookingTicket, isConfirmedBooking, money, WHATSAPP_NUMBER } from "../../utils/bookingTicket.js";
+import { downloadReceipt, hasReceipt } from "../../utils/bookingReceipt.js";
 
 const inputClass =
     "w-full rounded-lg border border-white/15 bg-black px-4 py-2.5 text-sm text-white outline-none transition-colors placeholder:text-gray-600 focus:border-white/50";
@@ -743,7 +744,10 @@ const actionClass =
     "inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-3.5 py-2 text-xs font-medium text-gray-200 transition-colors hover:border-white/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-60";
 
 function BookingActions({ booking, past }) {
+    const { user } = useAuth();
     const [ticketState, setTicketState] = useState("idle");
+    const [receiptState, setReceiptState] = useState("idle");
+    const [receiptError, setReceiptError] = useState("");
     const cancelled = String(booking.booking_status).toUpperCase() === "CANCELLED";
     const confirmed = !cancelled && isConfirmedBooking(booking);
     const pickup = [booking.pickup_point, booking.pickup_city].filter(Boolean).join(", ");
@@ -770,6 +774,19 @@ function BookingActions({ booking, past }) {
         }
     };
 
+    const handleReceipt = async () => {
+        setReceiptState("loading");
+        setReceiptError("");
+        try {
+            await downloadReceipt(user, booking.booking_id);
+            setReceiptState("idle");
+        } catch (err) {
+            setReceiptState("error");
+            setReceiptError(err.message || "Couldn't get the receipt.");
+        }
+    };
+    const showReceipt = hasReceipt(booking);
+
     return (
         <div className="mt-4 border-t border-white/10 pt-4">
             {!confirmed && !cancelled && !past && (
@@ -792,6 +809,14 @@ function BookingActions({ booking, past }) {
                         {ticketState === "loading" ? "Preparing…" : ticketState === "error" ? "Try again" : "Download ticket"}
                     </button>
                 )}
+                {showReceipt && (
+                    <button type="button" onClick={handleReceipt} disabled={receiptState === "loading"} className={actionClass}>
+                        {receiptState === "loading"
+                            ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+                            : <FaFileInvoice className="text-[11px]" />}
+                        {receiptState === "loading" ? "Preparing…" : receiptState === "error" ? "Try again" : "Receipt"}
+                    </button>
+                )}
                 {mapsUrl && !past && !cancelled && (
                     <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className={actionClass}>
                         <FaDirections className="text-[12px]" /> Pickup directions
@@ -806,6 +831,7 @@ function BookingActions({ booking, past }) {
                     </Link>
                 )}
             </div>
+            {receiptError && <p role="alert" className="mt-2 text-xs text-red-400">{receiptError}</p>}
             {!past && (
                 <CancelRequest
                     booking={booking}

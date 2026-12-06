@@ -41,7 +41,7 @@ const FAQ_CATEGORIES = [
             },
             {
                 q: "Will I get an invoice / receipt?",
-                a: "Yes, a payment receipt is sent to your registered email address after a successful booking.",
+                a: "Yes. Your booking confirmation is emailed to you, and you can download a payment receipt (PDF) any time from Profile → Bookings → Receipt.",
             },
         ],
     },

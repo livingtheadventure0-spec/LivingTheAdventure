@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Ban, Check, Plus, RotateCcw, UserX } from "lucide-react";
+import { Ban, Check, FileText, Plus, RotateCcw, UserX } from "lucide-react";
 import API from "../api";
 import { Dialog, Field } from "../components/AdminDialog";
 import { btn, errorText, inputStyle, labelStyle } from "../components/adminUi";
@@ -9,7 +9,30 @@ import { btn, errorText, inputStyle, labelStyle } from "../components/adminUi";
  *  - cancel a booking, optionally refunding (part of) a Razorpay payment
  *  - mark whether the traveller turned up
  *  - add a booking the customer paid by cash / UPI / bank transfer
+ *  - download the payment receipt PDF (Backend/receipts)
  */
+
+const PAID = ["SUCCESS", "REFUNDED", "PARTIALLY_REFUNDED"];
+
+async function downloadReceipt(bookingId) {
+  try {
+    const res = await API.get(`/receipts/admin/${bookingId}`, { responseType: "blob" });
+    const name = /filename="([^"]+)"/.exec(res.headers?.["content-disposition"] || "")?.[1] || `Receipt-${String(bookingId).slice(0, 8)}.pdf`;
+    const url = URL.createObjectURL(res.data);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (err) {
+    // Errors come back as a Blob because of responseType: read the message out of it.
+    let detail = "";
+    try { detail = JSON.parse(await err?.response?.data?.text?.())?.detail || ""; } catch { /* not JSON */ }
+    throw new Error(typeof detail === "string" && detail ? detail : errorText(err, "Couldn't get the receipt."), { cause: err });
+  }
+}
 
 const C = {
   card: "var(--bk-card)", navy: "var(--bk-navy)", ink: "var(--bk-ink)", border: "var(--bk-border)",
@@ -38,6 +61,19 @@ export function BookingActionBar({ booking: b, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const status = String(b.booking_status || "").toUpperCase();
+  const [receiptBusy, setReceiptBusy] = useState(false);
+
+  const receipt = async () => {
+    setReceiptBusy(true);
+    setError("");
+    try {
+      await downloadReceipt(b.booking_id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setReceiptBusy(false);
+    }
+  };
 
   const mark = async (attended) => {
     setBusy(true);
@@ -70,6 +106,9 @@ export function BookingActionBar({ booking: b, onChanged }) {
           </>
         )}
         <span data-spacer style={{ flex: 1 }} />
+        {PAID.includes(String(b.payment_status || "").toUpperCase()) && (
+          <button disabled={receiptBusy} onClick={receipt} style={btn()}><FileText size={13} /> {receiptBusy ? "Preparing…" : "Receipt"}</button>
+        )}
         {status !== "CANCELLED" && (
           <button onClick={() => setCancelOpen(true)} style={btn("danger")}><Ban size={13} /> Cancel booking</button>
         )}
