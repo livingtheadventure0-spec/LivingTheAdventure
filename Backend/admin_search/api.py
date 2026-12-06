@@ -131,7 +131,7 @@ def search_trips(db: Session, q: str) -> list[dict]:
         "id": str(e.id),
         "title": _title(e.title),
         "subtitle": " · ".join(x for x in (_title(e.event_type), (e.status or "").lower() or None) if x),
-        "to": f"/admin/events/{e.id}",
+        "to": f"/admin/events/{e.event_id}",  # the event page reads the long ID
     } for e in events]
 
 

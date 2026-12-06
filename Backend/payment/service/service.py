@@ -484,10 +484,18 @@ def verify_payment(
     # 8. Confirmation email (never blocks or breaks the booking)
     # ---------------------------------------------------------
 
+    details = None
     try:
-        send_booking_confirmation(_confirmation_details(booking, user, db))
+        details = _confirmation_details(booking, user, db)
+        send_booking_confirmation(details)
     except Exception:  # noqa: BLE001
         pass
+
+    # WhatsApp confirmation too, if it's switched on (never breaks the booking)
+    if details:
+        from whatsapp.service import send_confirmation as send_whatsapp
+
+        send_whatsapp(db, booking, user.phone, details)
 
     return {
         "success": True,
@@ -695,6 +703,7 @@ def get_all_bookings(
             "refunded_at": payment_row.refunded_at if payment_row else None,
             **balance_info(booking, payment_row),
             "source": booking.source,
+            "finish_reminded_at": booking.finish_reminded_at,
             "admin_note": booking.admin_note,
             "attended": booking.attended,
             "cancelled_at": booking.cancelled_at,

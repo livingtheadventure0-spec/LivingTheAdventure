@@ -42,6 +42,8 @@ from admin_search.api import router as admin_search_router
 from part_payment.model import SiteSetting  # noqa: F401 - register site_settings table
 from part_payment.api import router as part_payment_router
 from review_requests.api import router as review_requests_router
+from finish_booking.api import router as finish_booking_router
+from whatsapp.api import router as whatsapp_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -70,6 +72,11 @@ _COLUMN_UPGRADES = (
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS balance_due_by DATE",
     # "Rate your trip" email (see review_requests/).
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS review_requested_at TIMESTAMP",
+    # "Finish your booking" email (see finish_booking/).
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS finish_reminded_at TIMESTAMP",
+    # WhatsApp booking confirmations (see whatsapp/).
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS whatsapp_sent_at TIMESTAMP",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS whatsapp_status VARCHAR",
     "ALTER TABLE payments ADD COLUMN IF NOT EXISTS balance_amount DOUBLE PRECISION",
     "ALTER TABLE payments ADD COLUMN IF NOT EXISTS balance_order_id VARCHAR",
     "ALTER TABLE payments ADD COLUMN IF NOT EXISTS balance_payment_id VARCHAR",
@@ -165,6 +172,8 @@ app.include_router(event_filters_router)
 app.include_router(admin_search_router)
 app.include_router(part_payment_router)
 app.include_router(review_requests_router)
+app.include_router(finish_booking_router)
+app.include_router(whatsapp_router)
 
 
 @app.get("/")

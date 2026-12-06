@@ -190,12 +190,20 @@ export default function EventDetailPage() {
             setLoading(true);
             setError("");
             try {
-                const res = await API.get(`/events/by-uuid/${eventId}`);
-                if (!cancelled) setEvent(res.data);
+                // Older links use the short event number (e.g. /admin/events/16):
+                // look it up, then switch the address to the event's long ID.
+                const byNumber = /^\d+$/.test(String(eventId));
+                const res = await API.get(byNumber ? `/events/${eventId}` : `/events/by-uuid/${eventId}`);
+                if (cancelled) return;
+                if (byNumber && res.data?.event_id) {
+                    navigate(`/admin/events/${res.data.event_id}`, { replace: true });
+                    return;
+                }
+                setEvent(res.data);
             } catch (err) {
                 if (!cancelled) {
                     setError(
-                        err.response?.status === 404
+                        [404, 422].includes(err.response?.status)
                             ? "This event doesn't exist or was removed."
                             : err.response?.data?.message ||
                             "Couldn't load this event. Try refreshing the page."
@@ -209,7 +217,7 @@ export default function EventDetailPage() {
         return () => {
             cancelled = true;
         };
-    }, [eventId]);
+    }, [eventId, navigate]);
 
     const handleDeleteEvent = async () => {
         const title = event?.title || "this event";
