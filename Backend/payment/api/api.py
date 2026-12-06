@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -11,6 +13,14 @@ from payment.schema.schema import (
     VerifyPaymentRequest,
     PaymentDetailsResponse,
     AdminBookingListResponse,
+    AdminCancelRequest,
+    AdminAttendanceRequest,
+    AdminOfflineBookingRequest,
+)
+from payment.service.admin_actions import (
+    cancel_booking,
+    set_attendance,
+    create_offline_booking,
 )
 
 from payment.service.service import (
@@ -186,6 +196,49 @@ def list_all_bookings(
         payment_status=payment_status,
         event_date=event_date,
     )
+
+
+# ============================================================
+# ADMIN - BOOKING ACTIONS
+# ============================================================
+
+
+@router.post("/admin/offline-booking")
+def admin_offline_booking(
+    payload: AdminOfflineBookingRequest,
+    db: Session = Depends(get_db),
+    admin_id: str = Depends(require_area("bookings")),
+):
+    """Add a booking the customer paid for by cash, UPI or bank transfer."""
+    return create_offline_booking(db=db, payload=payload, admin_id=admin_id)
+
+
+@router.post("/admin/{booking_id}/cancel")
+def admin_cancel_booking(
+    booking_id: UUID,
+    payload: AdminCancelRequest,
+    db: Session = Depends(get_db),
+    admin_id: str = Depends(require_area("bookings")),
+):
+    """Cancel a booking, optionally refunding (part of) a Razorpay payment."""
+    return cancel_booking(
+        db=db,
+        booking_id=str(booking_id),
+        admin_id=admin_id,
+        reason=payload.reason,
+        refund_amount=payload.refund_amount,
+    )
+
+
+@router.post("/admin/{booking_id}/attendance")
+def admin_set_attendance(
+    booking_id: UUID,
+    payload: AdminAttendanceRequest,
+    db: Session = Depends(get_db),
+    admin_id: str = Depends(require_area("bookings")),
+):
+    """Mark whether the traveller turned up (null clears the mark)."""
+    return set_attendance(db=db, booking_id=str(booking_id), attended=payload.attended)
 
 
 # ============================================================

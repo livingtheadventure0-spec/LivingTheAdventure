@@ -118,8 +118,15 @@ export default function NotificationBell() {
         function handleClick(e) {
             if (ref.current && !ref.current.contains(e.target)) setOpen(false);
         }
+        function handleKey(e) {
+            if (e.key === "Escape") setOpen(false);
+        }
         document.addEventListener("mousedown", handleClick);
-        return () => document.removeEventListener("mousedown", handleClick);
+        document.addEventListener("keydown", handleKey);
+        return () => {
+            document.removeEventListener("mousedown", handleClick);
+            document.removeEventListener("keydown", handleKey);
+        };
     }, []);
 
     const unread = items.filter((i) => i.when > seenAt);

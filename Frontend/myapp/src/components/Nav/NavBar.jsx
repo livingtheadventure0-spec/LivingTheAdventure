@@ -15,7 +15,8 @@ import {
     FaSearch,
     FaTimes,
     FaArrowRight,
-    FaMapMarkerAlt
+    FaMapMarkerAlt,
+    FaRegCalendarAlt
 } from 'react-icons/fa';
 import { FiDownload } from 'react-icons/fi';
 import { apiUrl } from '../../api/config.js';
@@ -327,7 +328,11 @@ function NavBar() {
 
                     <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search adventures" title="Search" className="block rounded-full text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-300">
                         <NavLink icon={<FaSearch className="h-5 w-5 sm:h-[21px] sm:w-[21px]" />} label="Search" />
-                    </button>                    <Link to="/trips" aria-label="Tours" className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80">
+                    </button>
+                    <Link to="/events" aria-label="Upcoming dates" className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80">
+                        <NavLink icon={<FaRegCalendarAlt className="h-5 w-5 sm:h-[21px] sm:w-[21px]" />} label="Upcoming dates" />
+                    </Link>
+                    <Link to="/trips" aria-label="Tours" className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80">
                         <NavLink icon={<FaSuitcaseRolling className="h-5 w-5 sm:h-[21px] sm:w-[21px]" />} label="Tours" />
                     </Link>
                     <Link to="/treks" aria-label="Treks" className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80">

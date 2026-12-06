@@ -10,12 +10,14 @@ import {
     coordinatorReady, departureMessage, downloadRoster, fmtDayTime, fmtTime, groupByPickup, missingDetails, parseDate,
     printTripSheet, tripDates, whatsappLink,
 } from "./tripText";
+import { EmailReminderBar, RemindersDue } from "./Reminders";
 
 /**
  * Trip calendar: every departure (event date) in a month. Open one to see who is
  * going by pickup point, fill in the trip details (coordinator, vehicle…),
  * download the roster and send the pre-departure message on WhatsApp.
- * Backend: GET /trips/calendar, GET /trips/{id}, PUT /trips/{id}/sheet, POST /trips/{id}/notified.
+ * Backend: GET /trips/calendar, GET /trips/{id}, PUT /trips/{id}/sheet, POST /trips/{id}/notified,
+ * and /trip-reminders (see Reminders.jsx).
  */
 
 const EASE = [0.16, 1, 0.3, 1];
@@ -258,7 +260,7 @@ function TripDetailsForm({ trip, onSaved }) {
     );
 }
 
-function PeopleList({ trip, onToggleSent, onOpenDetails }) {
+function PeopleList({ trip, scheduleId, onToggleSent, onOpenDetails, onEmailed }) {
     const canSend = coordinatorReady(trip);
     const going = trip.roster.filter((r) => r.going);
     const unpaid = trip.roster.filter((r) => !r.going);
@@ -285,8 +287,9 @@ function PeopleList({ trip, onToggleSent, onOpenDetails }) {
                 </div>
             )}
             {going.length > 0 && (
-                <p className="text-xs text-[#5B6475]">Message sent to {sentCount} of {going.length} bookings. Tap <b>WhatsApp</b> to open a ready message, then tick it as sent.</p>
+                <p className="text-xs text-[#5B6475]">WhatsApp sent to {sentCount} of {going.length} bookings. Tap <b>WhatsApp</b> to open a ready message, then tick it as sent.</p>
             )}
+            <EmailReminderBar trip={trip} scheduleId={scheduleId} canSend={canSend} onEmailed={onEmailed} />
 
             {groupByPickup(trip, going).map((g) => {
                 const total = g.rows.reduce((sum, r) => sum + (r.people || 0), 0);
@@ -309,9 +312,11 @@ function PeopleList({ trip, onToggleSent, onOpenDetails }) {
                         <ul className="divide-y divide-[#EBEFF5]">
                             {g.rows.map((r) => (
                                 <li key={r.booking_id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-                                    <div className="min-w-0 flex-1">
+                                    <div className="min-w-0 flex-1 basis-[15rem]">
                                         <p className="truncate text-sm font-medium text-[#0F172A]">{r.name} <span className="font-normal text-[#5B6475]">× {r.people}</span></p>
-                                        <p className="text-xs text-[#5B6475]">{r.phone ? <a href={`tel:${r.phone}`} className="hover:underline">{r.phone}</a> : "No phone"}{r.email ? ` · ${r.email}` : ""}</p>
+                                        <p className="truncate text-xs text-[#5B6475]">{r.phone ? <a href={`tel:${r.phone}`} className="hover:underline">{r.phone}</a> : "No phone"}</p>
+                                        {r.email && <p className="truncate text-xs text-[#5B6475]">{r.email}</p>}
+                                        {r.emailed_at && <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#15803D]"><Check size={12} />Emailed {fmtDayTime(r.emailed_at)}</p>}
                                     </div>
                                     <div className="flex items-center gap-2">
                                         {r.phone && !canSend && (
@@ -419,9 +424,15 @@ function TripPanel({ scheduleId, onClose, onChanged }) {
         setTrip((t) => ({ ...t, roster: t.roster.map((r) => (r.booking_id === row.booking_id ? { ...r, notified: next } : r)) }));
         try {
             await API.post(`/trips/${scheduleId}/notified`, { booking_id: row.booking_id, notified: next });
+            onChanged();
         } catch {
             setTrip((t) => ({ ...t, roster: t.roster.map((r) => (r.booking_id === row.booking_id ? { ...r, notified: !next } : r)) }));
         }
+    };
+
+    const emailed = (map) => {
+        setTrip((t) => ({ ...t, roster: t.roster.map((r) => ({ ...r, emailed_at: map[r.booking_id] || r.emailed_at })) }));
+        onChanged();
     };
 
     const saved = (data) => {
@@ -488,7 +499,7 @@ function TripPanel({ scheduleId, onClose, onChanged }) {
                         </div>
 
                         <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
-                            {tab === "people" && <PeopleList trip={trip} onToggleSent={toggleSent} onOpenDetails={() => setTab("details")} />}
+                            {tab === "people" && <PeopleList trip={trip} scheduleId={scheduleId} onToggleSent={toggleSent} onOpenDetails={() => setTab("details")} onEmailed={emailed} />}
                             {tab === "details" && <TripDetailsForm key={trip.sheet.updated_at || "new"} trip={trip} onSaved={saved} />}
                             {tab === "message" && <GroupMessage trip={trip} onOpenDetails={() => setTab("details")} />}
                         </div>
@@ -559,6 +570,8 @@ export default function TripsPage() {
                         <button type="button" onClick={() => { const d = new Date(); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); }} className="rounded-xl border border-[#E3E8F0] bg-white px-3 py-2.5 text-sm font-medium hover:bg-[#F8FAFD]">Today</button>
                     </div>
                 </div>
+
+                <RemindersDue refreshKey={refreshTick} onOpen={setOpenId} />
 
                 <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#5B6475]">
                     <span><b className="text-[#0F172A]">{departures.length}</b> departures</span>

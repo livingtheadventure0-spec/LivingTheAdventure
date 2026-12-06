@@ -9,6 +9,7 @@ class CreateOrderRequest(BaseModel):
     schedule_id: UUID4
     pickup_uuid: str
     number_of_people: int = Field(gt=0, le=20)
+    coupon_code: Optional[str] = Field(None, max_length=40)
 
 
 class CreateOrderResponse(BaseModel):
@@ -69,6 +70,8 @@ class AdminBookingOut(BaseModel):
     discount_scope: Optional[str] = None
     discount_value: Optional[float] = None
     discount_amount: Optional[float] = None
+    coupon_code: Optional[str] = None
+    coupon_discount: Optional[float] = None
 
     final_amount: float
     amount_paid: Optional[float] = None
@@ -82,10 +85,44 @@ class AdminBookingOut(BaseModel):
     razorpay_payment_id: Optional[str] = None
     paid_at: Optional[datetime] = None
 
+    refund_id: Optional[str] = None
+    refunded_amount: Optional[float] = None
+    refunded_at: Optional[datetime] = None
+
+    source: Optional[str] = None
+    admin_note: Optional[str] = None
+    attended: Optional[bool] = None
+    cancelled_at: Optional[datetime] = None
+    cancel_reason: Optional[str] = None
+    cancelled_by: Optional[str] = None
+
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AdminCancelRequest(BaseModel):
+    reason: Optional[str] = None
+    refund_amount: float = 0
+
+
+class AdminAttendanceRequest(BaseModel):
+    attended: Optional[bool] = None
+
+
+class AdminOfflineBookingRequest(BaseModel):
+    event_id: UUID
+    schedule_id: UUID
+    pickup_uuid: str
+    number_of_people: int
+    name: str
+    phone: str
+    email: Optional[str] = None
+    amount_paid: float
+    payment_method: str
+    note: Optional[str] = None
+    send_email: bool = False
 
 
 class AdminBookingListResponse(BaseModel):

@@ -3,9 +3,10 @@ import { FaEnvelope, FaPhone, FaMapMarkerAlt, FaCheckCircle } from "react-icons/
 import { Link } from "react-router-dom";
 import { FaChevronRight } from "react-icons/fa";
 import Footer from "../Footer/Footer";
+import { API_BASE_URL } from "../../api/config.js";
 
 export default function ContactUs() {
-    const [form, setForm] = useState({ name: "", email: "", phone: "", subject: "", message: "" });
+    const [form, setForm] = useState({ name: "", email: "", phone: "", subject: "", message: "", website: "" });
     const [sent, setSent] = useState(false);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState("");
@@ -28,28 +29,34 @@ export default function ContactUs() {
         formData.append("subject", form.subject || "Contact Form");
         formData.append("message", form.message);
 
-        try {
-            const response = await fetch("https://api.web3forms.com/submit", {
+        // Saved in the admin's Enquiries inbox, and emailed as before.
+        // Either one working is enough.
+        const [saved, emailed] = await Promise.allSettled([
+            fetch(`${API_BASE_URL}/enquiries/contact`, {
                 method: "POST",
-                body: formData,
-            });
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(form),
+            }).then(async (r) => {
+                if (!r.ok) {
+                    const body = await r.json().catch(() => ({}));
+                    throw new Error(typeof body.detail === "string" ? body.detail : "not saved");
+                }
+            }),
+            form.website
+                ? Promise.reject(new Error("skipped"))
+                : fetch("https://api.web3forms.com/submit", { method: "POST", body: formData })
+                    .then((r) => r.json())
+                    .then((data) => { if (!data.success) throw new Error(data.message || "Something went wrong."); }),
+        ]);
 
-            const data = await response.json();
-
-            if (data.success) {
-                setSent(true);
-                setForm({
-                    name: "",
-                    email: "",
-                    phone: "",
-                    subject: "",
-                    message: "",
-                });
-            } else {
-                setError(data.message || "Something went wrong.");
+        try {
+            if (saved.status === "rejected" && emailed.status === "rejected") {
+                throw new Error(saved.reason?.message !== "not saved" ? saved.reason.message : emailed.reason?.message || "Network error. Please try again.");
             }
-        } catch (error) {
-            setError("Network error. Please try again.");
+            setSent(true);
+            setForm({ name: "", email: "", phone: "", subject: "", message: "", website: "" });
+        } catch (err) {
+            setError(err.message || "Network error. Please try again.");
         } finally {
             setSending(false);
         }
@@ -152,6 +159,10 @@ export default function ContactUs() {
                                 </div>
                             ) : (
                                 <form onSubmit={handleSubmit} className="p-6 space-y-4">
+                                    {/* Hidden from people; spam bots fill it in and get ignored. */}
+                                    <input type="text" name="website" value={form.website} onChange={handleChange}
+                                        tabIndex={-1} autoComplete="off" aria-hidden="true"
+                                        style={{ position: "absolute", left: "-10000px", width: 1, height: 1, opacity: 0 }} />
                                     <div className="grid sm:grid-cols-2 gap-4">
                                         <div>
                                             <label className="block text-xs text-gray-500 uppercase tracking-wider mb-1.5">Full Name *</label>

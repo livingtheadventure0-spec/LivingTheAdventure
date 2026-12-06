@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, Integer, JSON, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Integer, JSON, String, Text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.sql import func
 
@@ -31,6 +31,8 @@ class TripSheet(Base):
     pickup_notes = Column(JSON, nullable=True)
     # booking_ids already sent the pre-departure message
     notified_booking_ids = Column(JSON, nullable=True)
+    # {booking_id: "2026-12-20T10:15:00"}: when the reminder email went out
+    emailed_booking_ids = Column(JSON, nullable=True)
 
     updated_by = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -47,5 +49,13 @@ class TripCoordinator(Base):
     name = Column(String, nullable=False)
     phone = Column(String, nullable=False)
     phone_key = Column(String, unique=True, nullable=False, index=True)  # digits only, last 10
+
+    # Guides page (guides/api.py): the full team roster builds on this list.
+    role = Column(String, nullable=True)  # e.g. "Trek leader", "Guide", "Coordinator"
+    email = Column(String, nullable=True)
+    certifications = Column(Text, nullable=True)  # e.g. "BMC (HMI), Wilderness first aid"
+    emergency_contact = Column(String, nullable=True)
+    notes = Column(Text, nullable=True)
+    is_active = Column(Boolean, nullable=True, default=True)  # None counts as active
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     last_used_at = Column(DateTime(timezone=True), server_default=func.now())

@@ -12,6 +12,7 @@ import {
     FaTimes,
     FaThLarge,
     FaChevronRight,
+    FaRegCalendarAlt,
 } from 'react-icons/fa';
 import { FiDownload } from 'react-icons/fi';
 import { isInstalled, openInstallDialog } from '../../utils/installApp.js';
@@ -24,6 +25,7 @@ const TABS = [
 ];
 
 const MORE = [
+    { href: '/events', label: 'Upcoming dates', hint: 'Every trip date, soonest first', Icon: FaRegCalendarAlt },
     { href: '/peak-expedition', label: 'Peak Expedition', hint: 'Summit climbs and expeditions', Icon: FaMountain },
     { href: '/park-development-design', label: 'Park Development', hint: 'Adventure park design and build', Icon: FaTree },
 ];

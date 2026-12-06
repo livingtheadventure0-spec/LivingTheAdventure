@@ -88,6 +88,7 @@ def _sheet_dict(sheet: Optional[TripSheet]) -> dict:
     data = {field: getattr(sheet, field) if sheet else None for field in SHEET_FIELDS}
     data["pickup_notes"] = (sheet.pickup_notes if sheet else None) or {}
     data["notified_booking_ids"] = (sheet.notified_booking_ids if sheet else None) or []
+    data["emailed_booking_ids"] = (sheet.emailed_booking_ids if sheet else None) or {}
     data["updated_at"] = sheet.updated_at if sheet else None
     data["updated_by"] = sheet.updated_by if sheet else None
     data["ready"] = bool(sheet and sheet.coordinator_name and sheet.coordinator_phone)
@@ -225,6 +226,7 @@ def _departure_detail(db: Session, schedule_id: str) -> dict:
         .all()
     )
     notified = set(detail["sheet"]["notified_booking_ids"])
+    emailed = detail["sheet"]["emailed_booking_ids"]
     roster = []
     for booking, user, payment_status, amount_paid in rows:
         status_ = (booking.booking_status or "").upper()
@@ -244,6 +246,7 @@ def _departure_detail(db: Session, schedule_id: str) -> dict:
             "amount_paid": amount_paid,
             "booked_at": booking.created_at,
             "notified": str(booking.booking_id) in notified,
+            "emailed_at": emailed.get(str(booking.booking_id)),
         })
     detail["roster"] = roster
     detail["people"] = sum(r["people"] or 0 for r in roster if r["going"])
@@ -270,8 +273,13 @@ def _remember_coordinator(db: Session, name: Optional[str], phone: Optional[str]
 
 @router.get("/coordinators")
 def list_coordinators(db: Session = Depends(get_db), _: str = Depends(require_area("bookings"))):
-    rows = db.query(TripCoordinator).order_by(TripCoordinator.last_used_at.desc(), TripCoordinator.name).all()
-    return {"coordinators": [{"id": r.id, "name": r.name, "phone": r.phone} for r in rows]}
+    rows = (
+        db.query(TripCoordinator)
+        .filter(TripCoordinator.is_active.isnot(False))  # guides turned off on the Guides page
+        .order_by(TripCoordinator.last_used_at.desc(), TripCoordinator.name)
+        .all()
+    )
+    return {"coordinators": [{"id": r.id, "name": r.name, "phone": r.phone, "role": r.role} for r in rows]}
 
 
 @router.delete("/coordinators/{coordinator_id}")

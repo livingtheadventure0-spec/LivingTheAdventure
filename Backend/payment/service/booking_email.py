@@ -119,6 +119,8 @@ def build_booking_email(details: dict) -> tuple[str, str, str]:
     if float(details.get("discount_amount") or 0) > 0:
         label = details.get("discount_label") or "Discount"
         price_rows.append((label, f"- {format_money(details['discount_amount'], currency)}"))
+    if float(details.get("coupon_discount") or 0) > 0:
+        price_rows.append((f"Code {details.get('coupon_code') or ''}".strip(), f"- {format_money(details['coupon_discount'], currency)}"))
     total = format_money(details.get("final_amount"), currency)
 
     subject = f"Booking confirmed: {title} ({short_ref})"

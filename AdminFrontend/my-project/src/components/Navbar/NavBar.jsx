@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { CalendarCheck, CalendarDays, ChartColumn, ChevronDown, Compass, House, Images, LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShieldCheck, SlidersHorizontal, Users, X } from "lucide-react";
+import { CalendarCheck, CalendarClock, Inbox, CalendarDays, ChartColumn, ChevronDown, Compass, House, Images, LayoutDashboard, LogOut, Menu, ScrollText, Settings, ShieldCheck, SlidersHorizontal, Star, TicketPercent, Users, X } from "lucide-react";
 import BrandLogo from "../BrandLogo";
 import NotificationBell from "./NotificationBell";
 import ThemeToggle from "../ThemeToggle";
@@ -22,8 +22,12 @@ const NAV_GROUPS = [
             { label: "Home", to: "/admin/home", icon: House },
             { label: "Heroes", to: "/admin/heroes", icon: Images },
             { label: "Bookings", to: "/admin/bookings", icon: CalendarCheck },
+            { label: "Unpaid follow-up", to: "/admin/bookings/unpaid", icon: CalendarClock },
+            { label: "Enquiries", to: "/admin/enquiries", icon: Inbox },
+            { label: "Coupon codes", to: "/admin/coupons", icon: TicketPercent },
+            { label: "Reviews", to: "/admin/reviews", icon: Star },
             { label: "Trip calendar", to: "/admin/trips", icon: CalendarDays },
-            { label: "Users", to: "/admin/users", icon: Users },
+            { label: "Customers", to: "/admin/users", icon: Users },
             { label: "Website filters", to: "/admin/filters", icon: SlidersHorizontal },
             { label: "Guides", to: "/admin/guides", icon: Compass },
             { label: "Admins", to: "/admin/admins", icon: ShieldCheck },
@@ -129,7 +133,14 @@ export default function Navbar() {
         window.location.replace("/");
     };
 
-    const isActive = (to) => location.pathname.startsWith(to);
+    // A link is active on its own pages, unless a more specific link matches
+    // (so "Bookings" isn't highlighted on "Unpaid follow-up").
+    const isActive = (to) => {
+        const path = location.pathname;
+        if (!path.startsWith(to)) return false;
+        return !NAV_GROUPS.some((group) => group.links.some((link) =>
+            link.to !== to && link.to.startsWith(to) && path.startsWith(link.to)));
+    };
 
     const footer = (
         <div className="flex flex-col gap-1 border-t border-[#E3E8F0] pt-4">
