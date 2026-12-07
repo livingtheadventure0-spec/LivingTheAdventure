@@ -24,6 +24,7 @@ AREAS = {
     "customers": "Customer accounts",
     "insights": "Dashboard and analytics",
     "logs": "Activity logs",
+    "mailbox": "Office mailbox (info@ email)",
 }
 
 

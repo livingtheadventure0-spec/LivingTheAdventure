@@ -230,4 +230,27 @@ def menu_counts(admin_id: str = Depends(get_current_admin), db: Session = Depend
             .scalar()
             or 0
         )
+    if "mailbox" in areas:
+        unread = _mailbox_unread()
+        if unread is not None:
+            out["mailbox"] = unread
     return out
+
+
+_mail_unread = {"at": 0.0, "value": None}
+
+
+def _mailbox_unread():
+    """Unread info@ emails, checked at most once a minute (the mail server is slow)."""
+    import time
+    from office_mail import service as mail
+    if not mail.configured():
+        return None
+    if time.time() - _mail_unread["at"] < 60:
+        return _mail_unread["value"]
+    _mail_unread["at"] = time.time()
+    try:
+        _mail_unread["value"] = mail.unread_count()
+    except Exception:
+        pass  # keep the last number; the menu must never fail because of email
+    return _mail_unread["value"]

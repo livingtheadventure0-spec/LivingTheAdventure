@@ -10,6 +10,7 @@ export const AREAS = [
     { key: "customers", label: "Customers", hint: "Customer accounts list" },
     { key: "insights", label: "Insights", hint: "Dashboard and Analytics" },
     { key: "logs", label: "Logs", hint: "Who did what in the admin" },
+    { key: "mailbox", label: "Mailbox", hint: "Read and reply to info@ email" },
 ];
 
 /** Which area each admin page needs. "super" = super admin only, null = everyone. */
@@ -21,6 +22,7 @@ export function areaForPath(pathname) {
     if (pathname.startsWith("/admin/users")) return "customers";
     if (pathname.startsWith("/admin/dashboard") || pathname.startsWith("/admin/analytics")) return "insights";
     if (pathname.startsWith("/admin/logs")) return "logs";
+    if (pathname.startsWith("/admin/mailbox")) return "mailbox";
     return null;
 }
 
@@ -33,6 +35,7 @@ const LANDING = [
     ["/admin/heroes", "heroes"],
     ["/admin/users", "customers"],
     ["/admin/logs", "logs"],
+    ["/admin/mailbox", "mailbox"],
 ];
 
 export function makeCan(me) {
