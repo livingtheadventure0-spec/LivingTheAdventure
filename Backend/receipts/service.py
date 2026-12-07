@@ -242,20 +242,29 @@ def build_pdf(data: dict) -> bytes:
     W = pdf.epw
     L = pdf.l_margin
 
-    # Header: logo + business on the left, title on the right.
+    # Header: the website's logo (infinity mark + name) and address on the left, title on the right.
     top = pdf.get_y()
-    logo = os.path.join(HERE, "logo.png")
-    if os.path.exists(logo):
-        pdf.image(logo, x=L, y=top, w=30)
-    pdf.set_xy(L + 34, top + 1)
-    pdf.set_font("Noto", "B", 11)
-    pdf.set_text_color(*INK)
-    pdf.cell(80, 5.5, _clean(b["business_name"]), new_x="LEFT", new_y="NEXT")
+    mark = os.path.join(HERE, "brand-mark.svg")
+    if os.path.exists(mark):
+        pdf.image(mark, x=L, y=top, w=14, h=14)
+    pdf.set_xy(L + 17, top + 1.2)
+    pdf.set_font("Noto", "B", 15)
+    pdf.set_text_color(11, 36, 99)  # #0B2463
+    pdf.cell(60, 6.5, "Living", new_x="LEFT", new_y="NEXT")
+    pdf.set_font("Noto", "", 9.5)
+    pdf.set_text_color(30, 79, 180)  # #1E4FB4
+    pdf.cell(60, 5, "the Adventure", new_x="LEFT", new_y="NEXT")
+    pdf.set_xy(L, top + 17)
+    name = _clean(b["business_name"])
+    if name and name.lower() != "living the adventure":
+        pdf.set_font("Noto", "B", 9)
+        pdf.set_text_color(*INK)
+        pdf.cell(100, 4.5, name, new_x="LEFT", new_y="NEXT")
     pdf.set_font("Noto", "", 8)
     pdf.set_text_color(*BODY)
-    pdf.multi_cell(78, 4, _clean(b["address"]), new_x="LEFT", new_y="NEXT")
+    pdf.multi_cell(100, 4, _clean(b["address"]), new_x="LEFT", new_y="NEXT")
     if b["gstin"]:
-        pdf.cell(78, 4, f"GSTIN: {_clean(b['gstin'])}", new_x="LEFT", new_y="NEXT")
+        pdf.cell(100, 4, f"GSTIN: {_clean(b['gstin'])}", new_x="LEFT", new_y="NEXT")
     left_bottom = pdf.get_y()
 
     pdf.set_xy(L + W - 70, top)
