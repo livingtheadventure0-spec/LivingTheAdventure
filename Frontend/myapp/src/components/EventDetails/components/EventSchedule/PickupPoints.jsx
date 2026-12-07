@@ -1,6 +1,5 @@
 import {
     MdOutlineAccessTime,
-    MdOutlineCurrencyRupee,
     MdOutlineLocationOn
 } from "react-icons/md";
 
@@ -13,6 +12,18 @@ function dayBefore(pickupValue, eventStart) {
     const s = new Date(eventStart);
     if (Number.isNaN(p.getTime()) || Number.isNaN(s.getTime())) return false;
     return new Date(p.getFullYear(), p.getMonth(), p.getDate()) < new Date(s.getFullYear(), s.getMonth(), s.getDate());
+}
+
+function pickupDate(value) {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return "To be confirmed";
+    return d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+}
+
+function pickupTime(value) {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
 }
 
 function PickupPoints({
@@ -113,43 +124,31 @@ function PickupPoints({
                             </p>
 
 
-                            <div className="
-                                flex
-                                justify-between
-                                mt-4
-                                text-gray-300
-                                text-sm
-                            ">
+                            <div className="mt-4 flex items-start justify-between gap-4 rounded-xl border border-white/10 bg-black/20 p-3">
 
-                                <span className="
-                                    flex
-                                    items-center
-                                    gap-2
-                                ">
-                                    <MdOutlineAccessTime />
-
-                                    {new Date(pickup.pickup_datetime).toLocaleString("en-IN", {
-                                        weekday: "short", day: "2-digit", month: "short", year: "numeric",
-                                        hour: "2-digit", minute: "2-digit",
-                                    })}
+                                <div className="min-w-0">
+                                    <p className="text-[10px] uppercase tracking-wider text-gray-500">Pickup time</p>
+                                    <p className="mt-1 flex items-center gap-1.5 text-sm text-white">
+                                        <MdOutlineAccessTime className="shrink-0 text-gray-400" />
+                                        {pickupDate(pickup.pickup_datetime)}
+                                    </p>
+                                    <p className="mt-0.5 pl-5 text-sm text-gray-300">
+                                        {pickupTime(pickup.pickup_datetime)}
+                                    </p>
                                     {dayBefore(pickup.pickup_datetime, eventStart) && (
-                                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                                        <span className="mt-2 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
                                             Night before the trip
                                         </span>
                                     )}
-                                </span>
+                                </div>
 
-
-                                <span className="
-                                    flex
-                                    items-center
-                                    gap-1
-                                ">
-                                    <MdOutlineCurrencyRupee />
-
-                                    {pickup.price_per_person}
-                                    /person
-                                </span>
+                                <div className="shrink-0 text-right">
+                                    <p className="text-[10px] uppercase tracking-wider text-gray-500">Price</p>
+                                    <p className="mt-1 text-lg font-semibold text-white">
+                                        ₹{Number(pickup.price_per_person || 0).toLocaleString("en-IN")}
+                                    </p>
+                                    <p className="text-[11px] text-gray-400">per person</p>
+                                </div>
 
                             </div>
 

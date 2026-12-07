@@ -77,7 +77,7 @@ const s = StyleSheet.create({
 const NOTES = [
     "Please reach the pickup point 15 minutes before the pickup time.",
     "Carry a valid government photo ID for every traveller.",
-    "Show this ticket (printed or on your phone) to the trip leader.",
+    "Show this ticket (printed or on your phone) to the trip coordinator.",
     "For changes or cancellations, contact us with your booking reference.",
 ];
 

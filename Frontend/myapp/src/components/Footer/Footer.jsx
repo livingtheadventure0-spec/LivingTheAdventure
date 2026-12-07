@@ -7,7 +7,9 @@ import {
     FaEnvelope,
     FaArrowUpRightFromSquare,
     FaArrowUp,
+    FaDownload,
 } from "react-icons/fa6";
+import { isInstalled, openInstallDialog } from "../../utils/installApp.js";
 
 const PHONE_NUMBER = "+919307785807";
 const DISPLAY_PHONE = "+91 93077 85807";
@@ -102,6 +104,17 @@ const Footer = () => {
                                 {INSTAGRAM_HANDLE}
                             </a>
                         </div>
+
+                        {!isInstalled() && (
+                            <button
+                                type="button"
+                                onClick={openInstallDialog}
+                                className="mt-4 hidden items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-medium text-white transition-colors hover:border-white hover:bg-white hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 sm:inline-flex sm:text-sm"
+                            >
+                                <FaDownload aria-hidden="true" />
+                                Get the app
+                            </button>
+                        )}
                     </section>
 
                     {/* Company, Legal and Explore */}

@@ -1,7 +1,7 @@
 const NavLink = ({ icon, label }) => (
     <div
         className="
-            group/navitem relative flex h-12 w-full items-center justify-start
+            group/navitem relative flex h-12 w-full [@media(max-height:720px)]:h-10 items-center justify-start
             rounded-full bg-transparent px-0 text-white/70
             transition-colors duration-300 ease-out
             hover:text-white focus-within:text-white

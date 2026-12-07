@@ -88,6 +88,8 @@ const s = StyleSheet.create({
     colTime: { width: "16%" },
     colPrice: { width: "20%", textAlign: "right" },
     tableNote: { fontSize: 8, color: C.muted, marginTop: 5 },
+    nightTag: { fontSize: 7.5, color: "#B45309", fontWeight: 700, marginTop: 2 },
+    tripOn: { fontSize: 7.5, color: C.muted, marginTop: 1 },
     // Itinerary
     day: { flexDirection: "row", marginBottom: 12 },
     dayBadge: { width: 46, alignItems: "center" },
@@ -250,7 +252,15 @@ export default function EventPdfDocument({ data }) {
                             </View>
                             {batches.map((row, index) => (
                                     <View key={index} style={index === batches.length - 1 ? [s.tr, s.trLast] : s.tr} wrap={false}>
-                                        <Text style={[s.td, s.colDate, { fontWeight: 600 }]}>{row.date}</Text>
+                                        <View style={[s.td, s.colDate]}>
+                                            <Text style={{ fontWeight: 600 }}>{row.date}</Text>
+                                            {row.tripDate ? (
+                                                <>
+                                                    <Text style={s.nightTag}>Night before the trip</Text>
+                                                    <Text style={s.tripOn}>Trip on {row.tripDate}</Text>
+                                                </>
+                                            ) : null}
+                                        </View>
                                         <Text style={[s.td, s.colPickup]}>{row.pickup}</Text>
                                         <Text style={[s.td, s.colTime]}>{row.time}</Text>
                                         {row.price ? <Price value={row.price} style={[s.td, s.colPrice, { fontWeight: 700 }]} /> : <Text style={[s.td, s.colPrice]}>—</Text>}

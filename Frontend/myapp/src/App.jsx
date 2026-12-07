@@ -4,6 +4,7 @@ import './index.css';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import Home from './components/Home/Home.jsx'
 import { AuthProvider } from './context/AuthContext.jsx';
+import BackButton from './components/Nav/BackButton.jsx';
 
 // Pages other than Home are downloaded only when visited.
 const EventDetail = lazy(() => import('./components/EventDetails/EventDetail.jsx'));
@@ -24,6 +25,7 @@ function App() {
   return (
     <AuthProvider>
       <Router>
+        <BackButton />
         <Suspense fallback={<div className="min-h-screen bg-black" />}>
         <Routes>
           <Route path="/" element={<Home heroType="home" />} />
