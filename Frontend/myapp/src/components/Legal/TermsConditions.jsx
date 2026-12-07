@@ -84,7 +84,7 @@ const sections = [
         heading: "User Conduct",
         content: (
             <ul className="list-disc pl-5 space-y-2">
-                <li>You must comply with all instructions from event organizers and guides.</li>
+                <li>You must comply with all instructions from event organizers and trip coordinators.</li>
                 <li>You must not misrepresent your fitness level, age, or any other relevant information.</li>
                 <li>Participants engaging in misconduct may be removed from the event without refund.</li>
                 <li>You must not use our platform for any fraudulent, illegal, or harmful activities.</li>
