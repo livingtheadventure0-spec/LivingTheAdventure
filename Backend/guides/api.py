@@ -56,7 +56,7 @@ def _clean(value: Optional[str]) -> Optional[str]:
 def _guide_or_404(db: Session, guide_id: int) -> TripCoordinator:
     guide = db.query(TripCoordinator).filter(TripCoordinator.id == guide_id).first()
     if not guide:
-        raise HTTPException(status_code=404, detail="Guide not found.")
+        raise HTTPException(status_code=404, detail="Coordinator not found.")
     return guide
 
 
@@ -181,7 +181,7 @@ def _key_or_400(phone: str) -> str:
 def create_guide(payload: GuideIn, db: Session = Depends(get_db), _: str = Depends(ACCESS)):
     key = _key_or_400(payload.phone)
     if db.query(TripCoordinator).filter(TripCoordinator.phone_key == key).first():
-        raise HTTPException(status_code=409, detail="A guide with this phone number already exists.")
+        raise HTTPException(status_code=409, detail="A coordinator with this phone number already exists.")
     guide = TripCoordinator(phone_key=key, last_used_at=datetime.utcnow())
     _save_fields(guide, payload)
     db.add(guide)

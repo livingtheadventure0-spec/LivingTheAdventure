@@ -9,7 +9,7 @@ import { Dialog, Field } from "../components/AdminDialog";
 import { btn, errorText, inputStyle } from "../components/adminUi";
 
 /**
- * Guides: the people who lead trips. Each guide shows the upcoming trips
+ * Coordinators: the people who lead trips. Each coordinator shows the upcoming trips
  * they lead (from the Trip calendar's coordinator details), how many trips
  * they've led, and a warning when two of their trips overlap.
  */
@@ -21,7 +21,7 @@ const C = {
   red: "var(--bk-red)", redBg: "var(--bk-red-bg)", redBorder: "var(--bk-red-border)", blue: "var(--bk-blue)", blueBg: "var(--bk-blue-bg)",
 };
 
-const ROLES = ["Trek leader", "Guide", "Coordinator", "Climbing instructor", "Support staff", "Driver"];
+const ROLES = ["Trek leader", "Coordinator", "Climbing instructor", "Support staff", "Driver"];
 const EMPTY = { name: "", phone: "", role: "Trek leader", email: "", certifications: "", emergency_contact: "", notes: "", is_active: true };
 
 function dateOnly(value) {
@@ -55,7 +55,7 @@ export default function GuidesPage() {
         setDepartures(data.departures || []);
         setError("");
       })
-      .catch((err) => { if (!cancelled) setError(errorText(err, "Couldn't load guides.")); })
+      .catch((err) => { if (!cancelled) setError(errorText(err, "Couldn't load coordinators.")); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [reloadKey]);
@@ -96,9 +96,9 @@ export default function GuidesPage() {
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 12, marginBottom: 18 }}>
           <div>
-            <h1 style={{ fontSize: "clamp(26px,4vw,38px)", margin: 0, fontWeight: 600 }}>Guides</h1>
+            <h1 style={{ fontSize: "clamp(26px,4vw,38px)", margin: 0, fontWeight: 600 }}>Coordinators</h1>
             <p style={{ color: C.muted, margin: "8px 0 0", fontSize: 13, lineHeight: 1.5, maxWidth: 620 }}>
-              Your trek leaders and team. Put them on trips here or in the <Link to="/admin/trips" style={{ color: C.blue }}>Trip calendar</Link>.
+              Your trip coordinators and team. Put them on trips here or in the <Link to="/admin/trips" style={{ color: C.blue }}>Trip calendar</Link>.
             </p>
           </div>
           <div style={{ display: "flex", gap: 8 }}>
@@ -106,7 +106,7 @@ export default function GuidesPage() {
               <RefreshCw size={15} className={loading ? "guides-spin" : undefined} />
             </button>
             <button className="guide-btn" onClick={() => setEditing({})} style={{ ...btn("primary"), padding: "9px 14px" }}>
-              <Plus size={15} /> Add<span className="guides-hide-sm">&nbsp;guide</span>
+              <Plus size={15} /> Add<span className="guides-hide-sm">&nbsp;coordinator</span>
             </button>
           </div>
         </div>
@@ -117,20 +117,20 @@ export default function GuidesPage() {
           <section style={{ display: "grid", gap: 10, marginBottom: 18 }}>
             {clashCount > 0 && (
               <Notice tone="red" icon={AlertTriangle}>
-                {clashCount === 1 ? "1 guide is" : `${clashCount} guides are`} on two trips at the same time. Look for the red trips below.
+                {clashCount === 1 ? "1 coordinator is" : `${clashCount} coordinators are`} on two trips at the same time. Look for the red trips below.
               </Notice>
             )}
             {noLeader.length > 0 && (
               <Notice tone="amber" icon={CalendarDays}>
                 <div style={{ fontWeight: 700, marginBottom: 8 }}>
-                  {noLeader.length === 1 ? "1 upcoming trip has" : `${noLeader.length} upcoming trips have`} no leader yet
+                  {noLeader.length === 1 ? "1 upcoming trip has" : `${noLeader.length} upcoming trips have`} no coordinator yet
                 </div>
                 <div style={{ display: "grid", gap: 6 }}>
                   {noLeader.slice(0, 5).map((d) => (
                     <div key={d.schedule_id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
                       <span style={{ fontSize: 13, minWidth: 0 }}>{d.event_title} · <strong>{dateOnly(d.start_datetime)}</strong></span>
                       <button className="guide-btn" onClick={() => setAssigning({ departure: d })} style={btn()}>
-                        <CalendarPlus size={13} /> Choose leader
+                        <CalendarPlus size={13} /> Choose coordinator
                       </button>
                     </div>
                   ))}
@@ -144,7 +144,7 @@ export default function GuidesPage() {
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 16 }}>
           <div style={{ position: "relative", flex: "1 1 240px" }}>
             <Search size={15} style={{ position: "absolute", left: 12, top: 12, color: C.muted }} />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone, skill…" aria-label="Search guides" style={{ ...inputStyle, paddingLeft: 36, fontSize: 14 }} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone, skill…" aria-label="Search coordinators" style={{ ...inputStyle, paddingLeft: 36, fontSize: 14 }} />
           </div>
           <div role="tablist" style={{ display: "flex", gap: 6 }}>
             {[["active", `Active (${counts.active})`], ["off", `Turned off (${counts.off})`]].map(([id, label]) => (
@@ -157,17 +157,17 @@ export default function GuidesPage() {
         </div>
 
         {loading ? (
-          <Empty>Loading guides…</Empty>
+          <Empty>Loading coordinators…</Empty>
         ) : shown.length === 0 ? (
           <Empty>
             {guides.length === 0 ? (
               <>
                 <UserRound size={28} style={{ color: C.muted }} />
-                <div style={{ fontWeight: 700, color: C.ink, margin: "10px 0 4px" }}>No guides yet</div>
-                <div>Add your trek leaders so you can put them on trips.</div>
-                <button onClick={() => setEditing({})} style={{ ...btn("primary"), marginTop: 14 }}><Plus size={14} /> Add guide</button>
+                <div style={{ fontWeight: 700, color: C.ink, margin: "10px 0 4px" }}>No coordinators yet</div>
+                <div>Add your coordinators so you can put them on trips.</div>
+                <button onClick={() => setEditing({})} style={{ ...btn("primary"), marginTop: 14 }}><Plus size={14} /> Add coordinator</button>
               </>
-            ) : search ? "No guide matches your search." : show === "off" ? "No guides are turned off." : "No active guides."}
+            ) : search ? "No coordinator matches your search." : show === "off" ? "No coordinators are turned off." : "No active coordinators."}
           </Empty>
         ) : (
           <div className="guides-grid">
@@ -246,7 +246,7 @@ function GuideCard({ guide: g, onEdit, onAssign, onChanged }) {
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.event_title}</div>
                   <div style={{ fontSize: 11, color: t.clash ? C.red : C.muted, marginTop: 2 }}>
-                    {dateOnly(t.start_datetime)} · {t.slot === "main" ? "Main leader" : "Second"}{t.clash ? " · Same time as another trip" : ""}
+                    {dateOnly(t.start_datetime)} · {t.slot === "main" ? "Main coordinator" : "Co-coordinator"}{t.clash ? " · Same time as another trip" : ""}
                   </div>
                 </div>
                 <button onClick={() => remove(t)} disabled={busy === t.schedule_id} aria-label={`Take ${g.name} off ${t.event_title}`} title="Take off this trip"
@@ -306,7 +306,7 @@ function GuideForm({ guide, onClose, onSaved }) {
   const roleOptions = ROLES.includes(form.role) || !form.role ? ROLES : [form.role, ...ROLES];
 
   return (
-    <Dialog title={isNew ? "Add guide" : `Edit ${guide.name}`} onClose={onClose} wide>
+    <Dialog title={isNew ? "Add coordinator" : `Edit ${guide.name}`} onClose={onClose} wide>
       <div className="offline-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 6 }}>
         <Field label="Name"><input value={form.name} onChange={(e) => set("name", e.target.value)} style={inputStyle} /></Field>
         <Field label="Mobile number"><input value={form.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" placeholder="10-digit number" style={inputStyle} /></Field>
@@ -330,7 +330,7 @@ function GuideForm({ guide, onClose, onSaved }) {
       {!isNew && (
         <label style={{ display: "flex", gap: 10, alignItems: "start", fontSize: 13, marginTop: 14 }}>
           <input type="checkbox" checked={form.is_active} onChange={(e) => set("is_active", e.target.checked)} style={{ marginTop: 3 }} />
-          <span>Active<span style={{ display: "block", fontSize: 11, color: C.muted }}>Turned-off guides aren't suggested in the Trip calendar.</span></span>
+          <span>Active<span style={{ display: "block", fontSize: 11, color: C.muted }}>Turned-off coordinators aren't suggested in the Trip calendar.</span></span>
         </label>
       )}
 
@@ -345,14 +345,14 @@ function GuideForm({ guide, onClose, onSaved }) {
               <button onClick={() => setConfirmDelete(false)} style={btn()}>Keep</button>
             </div>
           ) : (
-            <button onClick={() => setConfirmDelete(true)} style={{ ...btn(), color: C.red, border: 0, background: "transparent", padding: 0 }}><Trash2 size={13} /> Remove guide</button>
+            <button onClick={() => setConfirmDelete(true)} style={{ ...btn(), color: C.red, border: 0, background: "transparent", padding: 0 }}><Trash2 size={13} /> Remove coordinator</button>
           )}
         </div>
       )}
 
       <div className="bk-dialog-footer" style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 8 }}>
         <button onClick={onClose} style={btn()}>Close</button>
-        <button onClick={save} disabled={busy || !form.name.trim() || !form.phone.trim()} style={btn("primary")}>{busy ? "Saving…" : isNew ? "Add guide" : "Save"}</button>
+        <button onClick={save} disabled={busy || !form.name.trim() || !form.phone.trim()} style={btn("primary")}>{busy ? "Saving…" : isNew ? "Add coordinator" : "Save"}</button>
       </div>
       <style>{"@media(max-width:560px){.offline-grid{grid-template-columns:1fr!important}}"}</style>
     </Dialog>
@@ -388,11 +388,11 @@ function AssignDialog({ guides, departures, start, onClose, onSaved }) {
   };
 
   return (
-    <Dialog title="Put a guide on a trip" onClose={onClose}>
+    <Dialog title="Put a coordinator on a trip" onClose={onClose}>
       <div style={{ display: "grid", gap: 12, marginTop: 6 }}>
-        <Field label="Guide">
+        <Field label="Coordinator">
           <select value={guideId} onChange={(e) => setGuideId(e.target.value)} style={inputStyle}>
-            <option value="">Choose a guide…</option>
+            <option value="">Choose a coordinator…</option>
             {guides.map((g) => <option key={g.id} value={g.id}>{g.name}{g.role ? ` · ${g.role}` : ""}</option>)}
           </select>
         </Field>
@@ -401,7 +401,7 @@ function AssignDialog({ guides, departures, start, onClose, onSaved }) {
             <option value="">Choose a trip…</option>
             {departures.map((d) => (
               <option key={d.schedule_id} value={d.schedule_id}>
-                {dateOnly(d.start_datetime)} · {d.event_title}{d.has_leader ? "" : " (no leader)"}
+                {dateOnly(d.start_datetime)} · {d.event_title}{d.has_leader ? "" : " (no coordinator)"}
               </option>
             ))}
           </select>
@@ -409,7 +409,7 @@ function AssignDialog({ guides, departures, start, onClose, onSaved }) {
         <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
           <legend style={{ fontSize: 11, color: C.muted, marginBottom: 6, padding: 0 }}>As</legend>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            {[["main", "Main leader"], ["second", "Second leader"]].map(([value, label]) => (
+            {[["main", "Main coordinator"], ["second", "Co-coordinator"]].map(([value, label]) => (
               <label key={value} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, padding: "10px 12px", borderRadius: 9, cursor: "pointer", border: `1px solid ${slot === value ? C.blue : C.border}`, background: slot === value ? C.blueBg : "transparent" }}>
                 <input type="radio" name="slot" checked={slot === value} onChange={() => setSlot(value)} /> {label}
               </label>
@@ -418,7 +418,7 @@ function AssignDialog({ guides, departures, start, onClose, onSaved }) {
         </fieldset>
       </div>
 
-      {replacing && <p style={{ fontSize: 12, color: C.amber, background: C.amberBg, padding: 10, borderRadius: 8, margin: "12px 0 0" }}>This replaces {current} as the {slot === "main" ? "main" : "second"} leader.</p>}
+      {replacing && <p style={{ fontSize: 12, color: C.amber, background: C.amberBg, padding: 10, borderRadius: 8, margin: "12px 0 0" }}>This replaces {current} as the {slot === "main" ? "main coordinator" : "co-coordinator"}.</p>}
       {overlap && <p style={{ fontSize: 12, color: C.red, background: C.redBg, padding: 10, borderRadius: 8, margin: "12px 0 0" }}>{guide.name} is already on {overlap.event_title} ({dateOnly(overlap.start_datetime)}) at the same time.</p>}
       {error && <p style={{ fontSize: 12, color: C.red, margin: "12px 0 0" }}>{error}</p>}
 

@@ -26,11 +26,11 @@ const NAV_GROUPS = [
         links: [
             { label: "Bookings", keywords: "orders payments tickets confirmed paid", to: "/admin/bookings", icon: CalendarCheck },
             { label: "Trip calendar", keywords: "events schedules dates trips seats price pickup roster coordinator reminders", to: "/admin/trips", icon: CalendarDays },
-            { label: "Mailbox", keywords: "email info@ inbox mail reply compose gmail", to: "/admin/mailbox", icon: Mail, badge: "mailbox" },
             { label: "Enquiries", keywords: "contact messages leads questions", to: "/admin/enquiries", icon: Inbox, badge: "enquiries" },
             { label: "Cancel requests", keywords: "refund cancellation cancel", to: "/admin/cancel-requests", icon: CalendarX, badge: "cancel_requests", urgent: true },
             { label: "Unpaid follow-up", keywords: "pending payment failed abandoned", to: "/admin/bookings/unpaid", icon: CalendarClock },
             { label: "Part payments", keywords: "advance balance due deposit pay later emi switch overdue", to: "/admin/part-payments", icon: Wallet, badge: "part_payments", urgent: true },
+            { label: "Mailbox", keywords: "email info@ inbox mail reply compose gmail", to: "/admin/mailbox", icon: Mail, badge: "mailbox" },
         ],
     },
     {
@@ -61,7 +61,7 @@ const NAV_GROUPS = [
     {
         title: "Team",
         links: [
-            { label: "Guides", keywords: "leaders staff team coordinators", to: "/admin/guides", icon: Compass },
+            { label: "Coordinators", keywords: "guides leaders staff team trek leader", to: "/admin/guides", icon: Compass },
             { label: "Admins", keywords: "roles permissions access team", to: "/admin/admins", icon: ShieldCheck },
         ],
     },

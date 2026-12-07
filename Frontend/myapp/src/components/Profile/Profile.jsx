@@ -40,7 +40,8 @@ function Profile() {
     const [savedProfile, setSavedProfile] = useState(profile);
 
     // Tab state
-    const [activeTab, setActiveTab] = useState("favourites");
+    // null = not picked yet: show Upcoming (or Completed) first, the thing people come here for.
+    const [pickedTab, setActiveTab] = useState(null);
 
     // Favourites
     const [favLoading, setFavLoading] = useState(false);
@@ -48,10 +49,10 @@ function Profile() {
     const [favouriteEvents, setFavouriteEvents] = useState([]);
 
     // Bookings
-    const [currentBookings, setCurrentBookings] = useState([]);
-    const [bookingsLoading, setBookingsLoading] = useState(false);
-    const [previousEvents, setPreviousEvents] = useState([]);
-    const [previousLoading, setPreviousLoading] = useState(false);
+    const [allBookings, setAllBookings] = useState(() => readCachedBookings(user?.uid) || []);
+    const [bookingsLoading, setBookingsLoading] = useState(() => !readCachedBookings(user?.uid));
+    const { current: currentBookings, previous: previousEvents } = splitBookings(allBookings);
+    const previousLoading = bookingsLoading;
 
     useEffect(() => {
         if (!user) navigate("/");
@@ -125,8 +126,6 @@ function Profile() {
         let mounted = true;
         const loadBookings = async () => {
             if (!user) return;
-            setBookingsLoading(true);
-            setPreviousLoading(true);
             try {
                 const token = await user.getIdToken();
                 const response = await axios.get(API_BASE_URL + "/payments/my-bookings", {
@@ -134,19 +133,12 @@ function Profile() {
                 });
                 if (!mounted) return;
                 const bookings = Array.isArray(response.data?.bookings) ? response.data.bookings : [];
-                const current = [];
-                const previous = [];
-                bookings.forEach((booking) => {
-                    const endDate = booking.end_datetime ? new Date(booking.end_datetime).getTime() : NaN;
-                    if (Number.isFinite(endDate) && endDate < Date.now()) previous.push(booking);
-                    else current.push(booking);
-                });
-                setCurrentBookings(current);
-                setPreviousEvents(previous);
+                setAllBookings(bookings);
+                writeCachedBookings(user.uid, bookings);
             } catch (err) {
                 if (mounted) setErrorMsg(getApiErrorMessage(err, "Failed to load your bookings"));
             } finally {
-                if (mounted) { setBookingsLoading(false); setPreviousLoading(false); }
+                if (mounted) setBookingsLoading(false);
             }
         };
         loadBookings();
@@ -207,10 +199,14 @@ function Profile() {
     const profileIncomplete = !savedProfile.first_name || !savedProfile.email;
 
     const tabs = [
-        { key: "favourites", label: "Favourites", icon: <FaHeart className="text-[11px]" />, count: favouriteIds.length, loading: favLoading },
         { key: "bookings", label: "Upcoming", icon: <FaCalendarAlt className="text-[11px]" />, count: currentBookings.length, loading: bookingsLoading },
         { key: "previous", label: "Completed", icon: <FaHistory className="text-[11px]" />, count: previousEvents.length, loading: previousLoading },
+        { key: "favourites", label: "Favourites", icon: <FaHeart className="text-[11px]" />, count: favouriteIds.length, loading: favLoading },
     ];
+    const activeTab = pickedTab
+        || (!bookingsLoading && !currentBookings.length && previousEvents.length ? "previous"
+            : !bookingsLoading && !currentBookings.length && !previousEvents.length && favouriteIds.length ? "favourites"
+                : "bookings");
 
     return (
         <div className="min-h-screen w-full min-w-0 max-w-full overflow-x-clip bg-black text-white">
@@ -321,10 +317,71 @@ function Profile() {
                         </div>
                     )}
 
+
+                    {/* ── Activity tabs ── */}
+                    <section id="profile-activity" className="mt-8 scroll-mt-6">
+                        <div
+                            role="tablist"
+                            aria-label="Your activity"
+                            className="mb-6 flex w-full min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                        >
+                            {tabs.map((tab) => {
+                                const active = activeTab === tab.key;
+                                return (
+                                    <button
+                                        key={tab.key}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={active}
+                                        onClick={() => setActiveTab(tab.key)}
+                                        className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-xs font-medium transition-colors sm:text-sm ${active
+                                            ? "border-white bg-white text-black"
+                                            : "border-white/15 text-gray-400 hover:border-white/40 hover:text-white"
+                                            }`}
+                                    >
+                                        {tab.icon}
+                                        {tab.label}
+                                        {tab.count > 0 && (
+                                            <span className={`rounded-full px-1.5 text-[11px] ${active ? "bg-black/10" : "bg-white/10"}`}>
+                                                {tab.count}
+                                            </span>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        <div className="w-full min-w-0 max-w-full">
+                            {activeTab === "favourites" && (
+                                <FavouritesTab loading={favLoading} favourites={favouriteEvents} />
+                            )}
+                            {activeTab === "bookings" && (
+                                <BookingsTab
+                                    loading={bookingsLoading}
+                                    bookings={currentBookings}
+                                    emptyIcon={<FaCalendarAlt />}
+                                    emptyTitle="No upcoming bookings"
+                                    emptyText="Once you book an adventure, your tickets and trip details will appear here."
+                                    showExplore
+                                />
+                            )}
+                            {activeTab === "previous" && (
+                                <BookingsTab
+                                    loading={previousLoading}
+                                    bookings={previousEvents}
+                                    emptyIcon={<FaHistory />}
+                                    emptyTitle="No completed trips yet"
+                                    emptyText="Adventures move here after their return date."
+                                    past
+                                />
+                            )}
+                        </div>
+                    </section>
+
                     {/* ── Account details ── */}
                     <form
                         onSubmit={handleSave}
-                        className="mt-6 w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-white/10 bg-neutral-950"
+                        className="mt-10 w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-white/10 bg-neutral-950"
                     >
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-4 sm:px-6">
                             <div className="flex items-center gap-3">
@@ -408,70 +465,41 @@ function Profile() {
                         )}
                     </form>
 
-                    {/* ── Activity tabs ── */}
-                    <section id="profile-activity" className="mt-10 scroll-mt-6">
-                        <div
-                            role="tablist"
-                            aria-label="Your activity"
-                            className="mb-6 flex w-full min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                        >
-                            {tabs.map((tab) => {
-                                const active = activeTab === tab.key;
-                                return (
-                                    <button
-                                        key={tab.key}
-                                        type="button"
-                                        role="tab"
-                                        aria-selected={active}
-                                        onClick={() => setActiveTab(tab.key)}
-                                        className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-xs font-medium transition-colors sm:text-sm ${active
-                                            ? "border-white bg-white text-black"
-                                            : "border-white/15 text-gray-400 hover:border-white/40 hover:text-white"
-                                            }`}
-                                    >
-                                        {tab.icon}
-                                        {tab.label}
-                                        {tab.count > 0 && (
-                                            <span className={`rounded-full px-1.5 text-[11px] ${active ? "bg-black/10" : "bg-white/10"}`}>
-                                                {tab.count}
-                                            </span>
-                                        )}
-                                    </button>
-                                );
-                            })}
-                        </div>
-
-                        <div className="w-full min-w-0 max-w-full">
-                            {activeTab === "favourites" && (
-                                <FavouritesTab loading={favLoading} favourites={favouriteEvents} />
-                            )}
-                            {activeTab === "bookings" && (
-                                <BookingsTab
-                                    loading={bookingsLoading}
-                                    bookings={currentBookings}
-                                    emptyIcon={<FaCalendarAlt />}
-                                    emptyTitle="No upcoming bookings"
-                                    emptyText="Once you book an adventure, your tickets and trip details will appear here."
-                                    showExplore
-                                />
-                            )}
-                            {activeTab === "previous" && (
-                                <BookingsTab
-                                    loading={previousLoading}
-                                    bookings={previousEvents}
-                                    emptyIcon={<FaHistory />}
-                                    emptyTitle="No completed trips yet"
-                                    emptyText="Adventures move here after their return date."
-                                    past
-                                />
-                            )}
-                        </div>
-                    </section>
-
                 </div>
             </div>
         </div>
     );
+}
+
+/* ── Bookings kept on this device, so the list shows at once next time ── */
+
+const CACHE_PREFIX = "lta_my_bookings_"; // cleared on log out (AuthContext)
+
+function readCachedBookings(uid) {
+    if (!uid) return null;
+    try {
+        const saved = JSON.parse(localStorage.getItem(CACHE_PREFIX + uid) || "null");
+        return Array.isArray(saved) ? saved : null;
+    } catch {
+        return null;
+    }
+}
+
+function writeCachedBookings(uid, bookings) {
+    try { localStorage.setItem(CACHE_PREFIX + uid, JSON.stringify(bookings)); } catch { /* storage full or private mode */ }
+}
+
+/** Trips that are over go to "Completed"; the rest are "Upcoming". */
+function splitBookings(bookings) {
+    const current = [];
+    const previous = [];
+    const now = Date.now();
+    bookings.forEach((booking) => {
+        const endDate = booking.end_datetime ? new Date(booking.end_datetime).getTime() : NaN;
+        if (Number.isFinite(endDate) && endDate < now) previous.push(booking);
+        else current.push(booking);
+    });
+    return { current, previous };
 }
 
 /* ── Small building blocks ── */

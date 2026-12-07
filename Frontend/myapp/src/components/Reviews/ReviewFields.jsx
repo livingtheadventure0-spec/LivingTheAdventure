@@ -39,7 +39,7 @@ export default function ReviewFields({ form }) {
                     onChange={(e) => setText(e.target.value)}
                     maxLength={2000}
                     rows={4}
-                    placeholder="What did you love? How were the guides, the food, the views?"
+                    placeholder="What did you love? How were the coordinators, the food, the views?"
                     className="mt-2 w-full resize-y rounded-xl border border-white/15 bg-black px-4 py-3 text-base text-white outline-none placeholder:text-gray-600 focus:border-white/50"
                 />
             </label>

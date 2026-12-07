@@ -693,7 +693,7 @@ export default function CreateEventPage() {
                                 <input value={form.seo_title} onChange={set("seo_title")} maxLength={90} placeholder="Gorakhgad Trek from Mumbai & Pune" className={inputClass} />
                             </Field>
                             <Field label="Google description" full hint={`The grey text under the title in Google. One or two normal sentences, about 120–160 characters (now ${(form.seo_description || "").length}). Also used in link previews if the short description is empty.`}>
-                                <textarea value={form.seo_description} onChange={set("seo_description")} placeholder="One-day Gorakhgad trek with rock climbing and rappelling, with pickups from Mumbai and Pune. Meals and guide included." className={textareaClass} />
+                                <textarea value={form.seo_description} onChange={set("seo_description")} placeholder="One-day Gorakhgad trek with rock climbing and rappelling, with pickups from Mumbai and Pune. Meals and trip coordinator included." className={textareaClass} />
                             </Field>
                             <Field full hint="Only for the search box on your website (Google ignores hidden tags). Type one word or phrase and press Enter, e.g. gorakhgad fort, murbad.">
                                 <TagListInput

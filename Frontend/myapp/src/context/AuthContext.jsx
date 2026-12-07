@@ -58,6 +58,8 @@ export function AuthProvider({ children }) {
 
     const logout = async () => {
         localStorage.removeItem("auth:loginAt");
+        // Bookings saved on this device for a fast profile page (see Profile.jsx).
+        Object.keys(localStorage).filter((k) => k.startsWith("lta_my_bookings_")).forEach((k) => localStorage.removeItem(k));
         await signOut(auth);
     };
 
