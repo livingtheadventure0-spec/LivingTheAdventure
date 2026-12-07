@@ -19,9 +19,8 @@ const INSTAGRAM_HANDLE = "@living__the__adventure";
 const ADDRESS =
     "Benkar Nagar, Dhayari, Pune, Khadewadi, Maharashtra 411041, India";
 
-const MAPS_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    ADDRESS
-)}`;
+// The office's own Google Maps listing ("LIVING THE ADVENTURE", Dhayari, Pune).
+const MAPS_URL = "https://maps.app.goo.gl/uYPaxFnfbht46rFX9";
 
 const footerSections = [
     {

@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { FaCheckCircle, FaExclamationCircle } from "react-icons/fa";
+import { FaCheckCircle, FaExclamationCircle, FaGoogle, FaStar } from "react-icons/fa";
 import { getApiErrorMessage } from "../../api/errors.js";
 import { fetchLinkReview, saveLinkReview, uploadLinkPhoto } from "./reviewsApi.js";
 import ReviewFields from "./ReviewFields.jsx";
 import useReviewForm, { sendLabel } from "./useReviewForm.js";
+
+// Opens the "write a review" box on our Google Maps listing ("LIVING THE ADVENTURE", Dhayari, Pune).
+const GOOGLE_REVIEW_URL = "https://search.google.com/local/writereview?placeid=ChIJmxsI_o_zwjsRqScnWcm6afA";
 
 /**
  * /rate/:token — opened from the "Rate your trip" email. Works without signing
@@ -62,7 +65,7 @@ export default function RateTrip() {
                 {info && !info.problem && !saved && (
                     <RateForm info={info} stars={stars} token={token} onSaved={setSaved} />
                 )}
-                {saved && <Thanks info={info} />}
+                {saved && <Thanks info={info} saved={saved} />}
             </div>
         </main>
     );
@@ -122,7 +125,8 @@ function RateForm({ info, stars, token, onSaved }) {
     );
 }
 
-function Thanks({ info }) {
+function Thanks({ info, saved }) {
+    const happy = Number(saved?.rating) >= 4;
     return (
         <div className="rounded-3xl border border-white/10 bg-neutral-950 px-6 py-10 text-center">
             <FaCheckCircle className="mx-auto text-4xl text-emerald-400" aria-hidden="true" />
@@ -130,6 +134,7 @@ function Thanks({ info }) {
             <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-gray-400">
                 We've got your review. Our team checks it, and then it shows on the trip page to help other travellers.
             </p>
+            {happy && <GoogleReview text={saved?.text} />}
             <div className="mt-7 grid gap-2 sm:flex sm:justify-center">
                 <Link to="/" className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-black hover:bg-gray-200">
                     Find your next adventure
@@ -140,6 +145,39 @@ function Thanks({ info }) {
                     </Link>
                 )}
             </div>
+        </div>
+    );
+}
+
+/** Shown after a 4 or 5 star review: ask the traveller to post it on Google too. */
+function GoogleReview({ text }) {
+    const [copied, setCopied] = useState(false);
+    const open = () => {
+        // Copy their words first, so they can paste them on Google in one tap.
+        if (text && navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(() => setCopied(true)).catch(() => {});
+        }
+    };
+    return (
+        <div className="mx-auto mt-7 max-w-sm rounded-2xl border border-amber-300/30 bg-amber-300/[0.06] px-5 py-5 text-left">
+            <p className="flex items-center gap-1 text-amber-300" aria-hidden="true">
+                {[0, 1, 2, 3, 4].map((i) => <FaStar key={i} className="text-sm" />)}
+            </p>
+            <p className="mt-2 text-sm font-semibold text-white">Glad you loved it! Could you share it on Google too?</p>
+            <p className="mt-1 text-xs leading-5 text-gray-400">
+                It takes a minute and helps other travellers find us.
+                {text ? " We'll copy your review so you can paste it there." : ""}
+            </p>
+            <a
+                href={GOOGLE_REVIEW_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={open}
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-300 px-5 py-3 text-sm font-semibold text-black hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-100"
+            >
+                <FaGoogle aria-hidden="true" /> Review us on Google
+            </a>
+            {copied && <p className="mt-2 text-center text-xs text-emerald-400" role="status">Your review is copied. Paste it on Google.</p>}
         </div>
     );
 }
