@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import String, cast, func, or_
 from sqlalchemy.orm import Session
 
-from admin.service.access import effective_permissions, load_admin
+from admin.service.access import effective_areas, load_admin
 from admin.service.service import get_current_admin
 from authentication.model.model import User
 from coupons.model import Coupon
@@ -176,7 +176,7 @@ def admin_search(
     admin_id: str = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
-    areas = set(effective_permissions(load_admin(db, admin_id)))
+    areas = effective_areas(load_admin(db, admin_id))
     q = " ".join(q.split())
     if len(q) < 2:
         return {"q": q, "groups": []}
@@ -212,7 +212,7 @@ def menu_counts(admin_id: str = Depends(get_current_admin), db: Session = Depend
     from payment.model.Payment import Payment
     from reviews.model import TripReview
 
-    areas = set(effective_permissions(load_admin(db, admin_id)))
+    areas = effective_areas(load_admin(db, admin_id))
     out: dict[str, int] = {}
     if "bookings" in areas:
         out["enquiries"] = db.query(func.count(Enquiry.id)).filter(Enquiry.status == "NEW").scalar() or 0

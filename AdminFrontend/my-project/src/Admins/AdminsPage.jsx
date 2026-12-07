@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, Eye, EyeOff, KeyRound, Plus, ShieldCheck, Trash2, UserRound, X } from "lucide-react";
+import { Check, Minus, Eye, EyeOff, KeyRound, Plus, ShieldCheck, Trash2, UserRound, X } from "lucide-react";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
-import { AREAS, useAccess } from "../access";
+import { AREAS, areaForPath, pageKey, useAccess } from "../access";
+import { NAV_GROUPS } from "../components/Navbar/menu";
 
 /**
  * Admins (super admin only): add admins, choose which parts of the admin each
@@ -22,31 +23,126 @@ function fmtDate(value) {
     return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
-function AreaPicker({ value, onChange, disabled }) {
-    const toggle = (key) => onChange(value.includes(key) ? value.filter((k) => k !== key) : [...value, key]);
+// Menu pages each access area opens, grouped by the menu section they sit in.
+function pagesFor(areaKey) {
+    const sections = [];
+    for (const group of NAV_GROUPS) {
+        const links = group.links.filter((link) => areaForPath(link.to) === areaKey);
+        if (links.length) sections.push({ title: group.title, links });
+    }
+    return sections;
+}
+
+function Tick({ state }) {
+    // state: "on" | "some" | "off"
     return (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {AREAS.map((area) => {
-                const on = value.includes(area.key);
-                return (
+        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${state === "off" ? "border-[#CBD5E1] bg-white" : "border-[#0F3D91] bg-[#0F3D91] text-white"}`}>
+            {state === "on" && <Check size={13} strokeWidth={3} />}
+            {state === "some" && <Minus size={13} strokeWidth={3} />}
+        </span>
+    );
+}
+
+function PageToggle({ link, on, disabled, onToggle }) {
+    const Icon = link.icon;
+    return (
+        <button
+            type="button"
+            disabled={disabled}
+            onClick={onToggle}
+            aria-pressed={on}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs transition ${on ? "border-[#1E4FB4] bg-[#0F3D91] text-white" : "border-[#E3E8F0] bg-white text-[#0F172A] hover:border-[#1E4FB4]/50"} disabled:cursor-not-allowed disabled:opacity-60`}
+        >
+            {on ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : <Icon size={13} aria-hidden="true" className="shrink-0 text-[#5B6475]" />}
+            {link.label}
+        </button>
+    );
+}
+
+/**
+ * Pick whole areas (tick the heading: all its pages, also ones added later)
+ * or single pages under each sub heading.
+ */
+function AreaPicker({ value, onChange, disabled }) {
+    const allOn = AREAS.every((area) => value.includes(area.key));
+
+    const setArea = (areaKey, pages) => {
+        const rest = value.filter((k) => k !== areaKey && !k.startsWith(`${areaKey}:`));
+        const allPages = pagesFor(areaKey).flatMap((s) => s.links.map((l) => l.to));
+        if (pages === "all" || (pages.length && pages.length === allPages.length)) onChange([...rest, areaKey]);
+        else onChange([...rest, ...pages.map((p) => pageKey(areaKey, p))]);
+    };
+
+    return (
+        <div>
+            {!disabled && (
+                <div className="mb-2 flex items-center justify-between gap-3">
+                    <p className="text-xs text-[#5B6475]">Tick a heading for all its pages, or pick single pages.</p>
                     <button
-                        key={area.key}
                         type="button"
-                        disabled={disabled}
-                        onClick={() => toggle(area.key)}
-                        aria-pressed={on}
-                        className={`flex items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition ${on ? "border-[#1E4FB4] bg-[#EAF0FB]" : "border-[#E3E8F0] bg-white hover:border-[#1E4FB4]/40"} disabled:cursor-not-allowed disabled:opacity-60`}
+                        onClick={() => onChange(allOn ? [] : AREAS.map((a) => a.key))}
+                        className="shrink-0 text-xs font-medium text-[#1E4FB4] hover:underline"
                     >
-                        <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${on ? "border-[#0F3D91] bg-[#0F3D91] text-white" : "border-[#CBD5E1] bg-white"}`}>
-                            {on && <Check size={13} strokeWidth={3} />}
-                        </span>
-                        <span>
-                            <span className="block text-sm font-medium text-[#0F172A]">{area.label}</span>
-                            <span className="block text-xs text-[#5B6475]">{area.hint}</span>
-                        </span>
+                        {allOn ? "Clear all" : "Select all"}
                     </button>
-                );
-            })}
+                </div>
+            )}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {AREAS.map((area) => {
+                    const sections = pagesFor(area.key);
+                    const allPages = sections.flatMap((s) => s.links.map((l) => l.to));
+                    const whole = value.includes(area.key);
+                    const picked = whole ? allPages : allPages.filter((p) => value.includes(pageKey(area.key, p)));
+                    const state = whole ? "on" : picked.length ? "some" : "off";
+                    const togglePage = (page) =>
+                        setArea(area.key, picked.includes(page) ? picked.filter((p) => p !== page) : [...picked, page]);
+                    return (
+                        <div
+                            key={area.key}
+                            className={`rounded-xl border px-3 py-3 transition ${state !== "off" ? "border-[#1E4FB4] bg-[#EAF0FB]" : "border-[#E3E8F0] bg-white"}`}
+                        >
+                            <button
+                                type="button"
+                                disabled={disabled}
+                                onClick={() => setArea(area.key, whole ? [] : "all")}
+                                aria-pressed={whole}
+                                className="flex w-full items-start gap-3 text-left disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                <span className="mt-0.5"><Tick state={state} /></span>
+                                <span className="min-w-0 flex-1">
+                                    <span className="flex items-center justify-between gap-2">
+                                        <span className="text-sm font-medium text-[#0F172A]">{area.label}</span>
+                                        {state === "some" && (
+                                            <span className="text-[11px] text-[#1E4FB4]">{picked.length} of {allPages.length} pages</span>
+                                        )}
+                                    </span>
+                                    <span className="block text-xs text-[#5B6475]">{area.hint}</span>
+                                </span>
+                            </button>
+                            {sections.length > 0 && (
+                                <div className="mt-2.5 space-y-2 border-t border-[#E3E8F0] pl-8 pt-2.5">
+                                    {sections.map((section) => (
+                                        <div key={section.title}>
+                                            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#5B6475]">{section.title}</p>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {section.links.map((link) => (
+                                                    <PageToggle
+                                                        key={link.to}
+                                                        link={link}
+                                                        on={picked.includes(link.to)}
+                                                        disabled={disabled}
+                                                        onToggle={() => togglePage(link.to)}
+                                                    />
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
         </div>
     );
 }

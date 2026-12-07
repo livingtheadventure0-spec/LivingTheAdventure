@@ -1,0 +1,52 @@
+// The admin menu: sections and their pages. Used by the sidebar and by the
+// Admins page (to show which pages each access area opens).
+import { CalendarCheck, CalendarClock, CalendarX, Inbox, CalendarDays, ChartColumn, Mail, Compass, House, Images, LayoutDashboard, ScrollText, BellRing, ShieldCheck, SlidersHorizontal, Star, TicketPercent, Users, Wallet } from "lucide-react";
+
+// Grouped by how often the team uses them: daily work first, set-up pages last.
+// `badge` = key in GET /admin-search/counts (things waiting for the team).
+export const NAV_GROUPS = [
+    {
+        title: "Daily work",
+        links: [
+            { label: "Bookings", keywords: "orders payments tickets confirmed paid", to: "/admin/bookings", icon: CalendarCheck },
+            { label: "Trip calendar", keywords: "events schedules dates trips seats price pickup roster coordinator reminders", to: "/admin/trips", icon: CalendarDays },
+            { label: "Enquiries", keywords: "contact messages leads questions", to: "/admin/enquiries", icon: Inbox, badge: "enquiries" },
+            { label: "Cancel requests", keywords: "refund cancellation cancel", to: "/admin/cancel-requests", icon: CalendarX, badge: "cancel_requests", urgent: true },
+            { label: "Unpaid follow-up", keywords: "pending payment failed abandoned", to: "/admin/bookings/unpaid", icon: CalendarClock },
+            { label: "Part payments", keywords: "advance balance due deposit pay later emi switch overdue", to: "/admin/part-payments", icon: Wallet, badge: "part_payments", urgent: true },
+            { label: "Mailbox", keywords: "email info@ inbox mail reply compose gmail", to: "/admin/mailbox", icon: Mail, badge: "mailbox" },
+        ],
+    },
+    {
+        title: "Customers",
+        links: [
+            { label: "Customers", keywords: "users people accounts phone", to: "/admin/users", icon: Users },
+            { label: "Reviews", keywords: "ratings feedback testimonials stars rate your trip email review request", to: "/admin/reviews", icon: Star, badge: "reviews" },
+            { label: "Seat waitlist", keywords: "full notify alerts waiting seats", to: "/admin/waitlist", icon: BellRing },
+        ],
+    },
+    {
+        title: "Website",
+        links: [
+            { label: "Events", keywords: "home trips treks create edit new event prices dates", to: "/admin/home", icon: House },
+            { label: "Home banners", keywords: "heroes banner slider images photos videos homepage", to: "/admin/heroes", icon: Images },
+            { label: "Coupon codes", keywords: "discount promo offer voucher", to: "/admin/coupons", icon: TicketPercent },
+            { label: "Website filters", keywords: "categories tags filter", to: "/admin/filters", icon: SlidersHorizontal },
+        ],
+    },
+    {
+        title: "Reports",
+        links: [
+            { label: "Dashboard", keywords: "overview stats revenue", to: "/admin/dashboard", icon: LayoutDashboard },
+            { label: "Analytics", keywords: "visitors traffic charts reports", to: "/admin/analytics", icon: ChartColumn },
+            { label: "Logs", keywords: "history activity audit changes", to: "/admin/logs", icon: ScrollText },
+        ],
+    },
+    {
+        title: "Team",
+        links: [
+            { label: "Coordinators", keywords: "guides leaders staff team trek leader", to: "/admin/guides", icon: Compass },
+            { label: "Admins", keywords: "roles permissions access team", to: "/admin/admins", icon: ShieldCheck },
+        ],
+    },
+];

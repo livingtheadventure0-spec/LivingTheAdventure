@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
-import { AREAS } from "../access";
+import { describePermissions } from "../access";
 
 /**
  * Activity: who did what, in plain sentences.
@@ -96,7 +96,7 @@ function whatHappened(log) {
 function extraLines(log) {
   const x = log.extra_data || {};
   const lines = [];
-  const areaNames = (keys) => AREAS.filter((a) => keys.includes(a.key)).map((a) => a.label).join(", ") || "nothing (Settings only)";
+  const areaNames = (keys) => describePermissions(keys) || "nothing (Settings only)";
   if (Array.isArray(x.permissions)) lines.push(`Can use: ${areaNames(x.permissions)}`);
   if (x.is_active === false) lines.push("Account turned off");
   if (x.is_active === true) lines.push("Account turned on");

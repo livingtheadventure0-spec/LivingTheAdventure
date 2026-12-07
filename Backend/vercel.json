@@ -21,6 +21,10 @@
         {
             "path": "/review-requests/cron",
             "schedule": "30 4 * * *"
+        },
+        {
+            "path": "/events/cron/sync-states",
+            "schedule": "35 18 * * *"
         }
     ]
 }

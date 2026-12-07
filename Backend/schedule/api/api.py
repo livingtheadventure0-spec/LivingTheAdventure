@@ -25,6 +25,15 @@ from schedule.schema.schema import (
 from admin.service.access import require_area
 from logs.service.service import create_user_action_log
 
+
+def _refresh_event_state(db: Session, event_id) -> None:
+    """New, changed or removed dates can change the event's state (e.g. Completed -> open)."""
+    try:
+        from event.auto_state import sync_event_states
+        sync_event_states(db, [event_id])
+    except Exception:
+        db.rollback()  # never fail the date change because of this
+
 router = APIRouter(
     prefix="/event-schedules",
     tags=["Event Schedules"],
@@ -125,6 +134,7 @@ def create_new_event_schedule(
             entity_id=str(created.id),
             description=(f"Event schedule '{created.id}' " "was created successfully"),
         )
+        _refresh_event_state(db, created.event_id)
 
         return created
 
@@ -179,6 +189,7 @@ def update_existing_event_schedule(
         # Seats open again on a full date: email the people waiting for one.
         from seat_alerts.api import notify_after_schedule_change
         notify_after_schedule_change(db, updated)
+        _refresh_event_state(db, updated.event_id)
 
         return updated
 
@@ -214,8 +225,10 @@ def remove_event_schedule(
             detail="Schedule not found",
         )
 
+    event_id = db_schedule.event_id
     try:
         delete_event_schedule(db, db_schedule)
+        _refresh_event_state(db, event_id)
 
         create_user_action_log(
             db=db,

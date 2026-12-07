@@ -4,7 +4,7 @@ import { jwtDecode } from "jwt-decode";
 import { Check, ExternalLink, Eye, EyeOff, KeyRound, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
-import { AREAS } from "../access";
+import { AREAS, describePermissions } from "../access";
 import { clearSession } from "../session";
 import WhatsAppCard from "./WhatsAppCard";
 import ReceiptDetailsCard from "./ReceiptDetailsCard";
@@ -228,7 +228,7 @@ export default function SettingsPage() {
                                 )}
                                 {!account.is_super_admin && (
                                     <Row label="You can use">
-                                        {AREAS.filter((a) => account.permissions.includes(a.key)).map((a) => a.label).join(", ") || "Settings only"}
+                                        {describePermissions(account.permissions) || "Settings only"}
                                     </Row>
                                 )}
                             </>

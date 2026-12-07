@@ -208,11 +208,72 @@ function StatePill({ label, value, styleClass, delay = 0, to }) {
     );
 }
 
+/* ---------- Finished trips that need new dates ---------- */
+
+function shortDate(iso) {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function tidy(title) {
+    const t = String(title || "").replace(/\s+/g, " ").trim();
+    return t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s(/-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : t;
+}
+
+function NeedsDates({ events }) {
+    const [showAll, setShowAll] = useState(false);
+    const list = showAll ? events : events.slice(0, 4);
+    return (
+        <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: EASE }}
+            className="mb-5 rounded-xl border border-[#B45309]/25 bg-[#B45309]/[0.06] p-5 md:p-6"
+        >
+            <div className="mb-4 flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#B45309]/10 text-[#B45309]">
+                    <IconCalendar />
+                </div>
+                <div>
+                    <h3 className="text-lg font-serif text-[#0F172A]">
+                        {events.length === 1 ? "1 trip has finished" : `${events.length} trips have finished`} — add the next dates
+                    </h3>
+                    <p className="mt-0.5 text-sm text-[#5B6475]">
+                        These are now marked Completed on the website. Add new dates and booking opens again by itself.
+                    </p>
+                </div>
+            </div>
+            <ul className="space-y-2">
+                {list.map((e) => (
+                    <li key={e.event_id} className="flex flex-col gap-2 rounded-xl border border-[#0F172A]/8 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-[#0F172A]">{tidy(e.title)}</p>
+                            <p className="text-xs text-[#5B6475]">Last trip ended {shortDate(e.last_trip_ended)}</p>
+                        </div>
+                        <Link
+                            to={`/admin/events/${e.event_id}#dates`}
+                            className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#0F3D91] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#1E4FB4]"
+                        >
+                            Add next dates
+                        </Link>
+                    </li>
+                ))}
+            </ul>
+            {events.length > 4 && (
+                <button type="button" onClick={() => setShowAll((v) => !v)} className="mt-3 text-sm font-medium text-[#1E4FB4] hover:underline">
+                    {showAll ? "Show fewer" : `Show all ${events.length}`}
+                </button>
+            )}
+        </motion.div>
+    );
+}
+
 /* ---------- Page ---------- */
 
 export default function DashboardPage() {
     const [meta, setMeta] = useState(null);
     const [userMeta, setUserMeta] = useState(null);
+    const [needsDates, setNeedsDates] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
@@ -222,6 +283,14 @@ export default function DashboardPage() {
             setLoading(true);
             setError("");
             try {
+                // First bring event states up to date (finished trips -> Completed),
+                // so the numbers below are fresh. Never blocks the dashboard.
+                try {
+                    const { data } = await API.get("/events/admin/needs-dates", { headers: getAuthHeaders() });
+                    if (!cancelled) setNeedsDates(Array.isArray(data?.events) ? data.events : []);
+                } catch {
+                    if (!cancelled) setNeedsDates([]);
+                }
                 const [eventsRes, usersRes] = await Promise.all([
                     API.get("/metadata/events", { headers: getAuthHeaders() }),
                     API.get("/metadata/users", { headers: getAuthHeaders() }),
@@ -317,6 +386,8 @@ export default function DashboardPage() {
                         Last updated {fmtDate(meta.last_updated)}
                     </div>
                 </div>
+
+                {needsDates.length > 0 && <NeedsDates events={needsDates} />}
 
                 {/* Top stat cards */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">

@@ -27,7 +27,7 @@ function AreaGate({ children }) {
     if (loading && !me) {
         return <div className="min-h-screen bg-[#F3F6FB]" aria-busy="true" />;
     }
-    if (!me || can(area)) return <Suspense fallback={<PageOpening />}>{children}</Suspense>;
+    if (!me || can.path(pathname)) return <Suspense fallback={<PageOpening />}>{children}</Suspense>;
 
     const home = firstAllowedPath(me);
     return (
