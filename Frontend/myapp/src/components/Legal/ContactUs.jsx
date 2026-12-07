@@ -5,6 +5,9 @@ import { FaChevronRight } from "react-icons/fa";
 import Footer from "../Footer/Footer";
 import { API_BASE_URL } from "../../api/config.js";
 
+// The office's own Google Maps listing ("LIVING THE ADVENTURE", Dhayari, Pune).
+const MAPS_URL = "https://maps.app.goo.gl/uYPaxFnfbht46rFX9";
+
 export default function ContactUs() {
     const [form, setForm] = useState({ name: "", email: "", phone: "", subject: "", message: "", website: "" });
     const [sent, setSent] = useState(false);
@@ -130,9 +133,14 @@ export default function ContactUs() {
                                 </div>
                                 <div>
                                     <p className="text-xs text-gray-500 uppercase tracking-wider mb-0.5">Address</p>
-                                    <p className="text-sm text-gray-300 leading-relaxed">
+                                    <a
+                                        href={MAPS_URL}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-sm text-gray-300 leading-relaxed hover:text-white hover:underline underline-offset-2"
+                                    >
                                         Benkar Nagar, Dhayari, Pune, Khadewadi, Maharashtra 411041, India
-                                    </p>
+                                    </a>
                                 </div>
                             </div>
                         </div>

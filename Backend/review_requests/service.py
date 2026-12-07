@@ -38,6 +38,8 @@ KEY = "review_requests"
 DEFAULTS = {"enabled": False, "days_after": 1}
 AUTO_WINDOW_DAYS = 10  # the automatic email only goes to trips that ended in the last 10 days
 LIST_DAYS = 60  # admin sees (and can email) trips that ended in the last 60 days
+# "Write a review" box on our Google Maps listing ("LIVING THE ADVENTURE", Dhayari, Pune).
+GOOGLE_REVIEW_URL = "https://search.google.com/local/writereview?placeid=ChIJmxsI_o_zwjsRqScnWcm6afA"
 STAR_WORDS = {1: "Not good", 2: "Could be better", 3: "Good", 4: "Very good", 5: "Amazing"}
 
 
@@ -251,6 +253,11 @@ def build_email(trip: dict, traveller: dict) -> tuple[str, str, str]:
         'You can add a few words and your best photos too. Your review helps other travellers pick their next adventure, '
         'and tells our guides what you loved.</p>'
         '</td></tr>'
+        '<tr><td style="padding:14px 28px 4px;">'
+        '<p style="margin:0;font-size:13px;line-height:1.6;color:#71717a;">Loved it? Please also '
+        f'<a href="{e(GOOGLE_REVIEW_URL)}" style="color:#b45309;font-weight:600;">review us on Google</a>. '
+        'It helps other travellers find us.</p>'
+        '</td></tr>'
     )
     html_body = _page(subject, preheader, "RATE YOUR TRIP", body, ("Write a review", rate_url(booking_id)))
     text = "\n".join([
@@ -261,6 +268,8 @@ def build_email(trip: dict, traveller: dict) -> tuple[str, str, str]:
         f"Rate your trip and add photos here: {rate_url(booking_id)}",
         "",
         "Your review helps other travellers pick their next adventure.",
+        "",
+        f"Loved it? Please also review us on Google: {GOOGLE_REVIEW_URL}",
         "",
         "Living The Adventure",
     ])
