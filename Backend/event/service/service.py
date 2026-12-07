@@ -45,6 +45,22 @@ def get_events(db: Session, skip: int = 0, limit: int = 100):
     )
 
 
+def get_all_events_for_admin(db: Session, skip: int = 0, limit: int = 500):
+    """Every event, whatever its status (published, draft, archived). Admin only."""
+    return (
+        db.query(Event)
+        .order_by(Event.created_at.desc().nullslast(), Event.id.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+
+def get_event_by_uuid_for_admin(db: Session, event_uuid):
+    """One event by its UUID, including drafts and archived ones. Admin only."""
+    return db.query(Event).filter(Event.event_id == event_uuid).first()
+
+
 def search_events(db: Session, query: str, limit: int = 12):
     """Search published events by title, SEO metadata/tags and useful event details."""
     term = query.strip()

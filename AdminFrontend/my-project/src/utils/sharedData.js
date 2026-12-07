@@ -32,8 +32,14 @@ function refresh(key, url, params) {
 export const rememberedEvents = () => remembered("events");
 /** A fresh event list (one request even if several pages ask at once). */
 export const loadEvents = () => refresh("events", "/events/", { skip: 0, limit: 500 });
+/** Every event for the admin Events page, drafts and archived included. */
+export const rememberedAllEvents = () => remembered("all-events");
+export const loadAllEvents = () => refresh("all-events", "/events/admin/all", { skip: 0, limit: 1000 });
 /** Call after creating, editing or deleting an event. */
-export const forgetEvents = () => store.delete("events");
+export const forgetEvents = () => {
+    store.delete("events");
+    store.delete("all-events");
+};
 
 export const rememberedHeroes = () => remembered("heroes");
 export const loadHeroes = () => refresh("heroes", "/heroes/", { skip: 0, limit: 200 });

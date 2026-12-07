@@ -20,6 +20,8 @@ from upload.s3 import bucket, client, key_from_url
 
 from event.service.service import (
     get_events,
+    get_all_events_for_admin,
+    get_event_by_uuid_for_admin,
     get_event_by_id,
     get_event_by_uuid,
     create_event,
@@ -44,6 +46,29 @@ def list_events(
     db: Session = Depends(get_db),
 ):
     return [serialize_event_media(event) for event in get_events(db, skip=skip, limit=limit)]
+
+
+@router.get("/admin/all", response_model=List[EventOut])
+def list_all_events_for_admin(
+    skip: int = 0,
+    limit: int = Query(500, ge=1, le=1000),
+    db: Session = Depends(get_db),
+    _: str = Depends(require_area("events")),
+):
+    """Admin list with drafts and archived events too (the public list shows only published)."""
+    return [serialize_event_media(event) for event in get_all_events_for_admin(db, skip=skip, limit=limit)]
+
+
+@router.get("/admin/by-uuid/{event_uuid}", response_model=EventOut)
+def read_event_for_admin(
+    event_uuid: UUID,
+    db: Session = Depends(get_db),
+    _: str = Depends(require_area("events")),
+):
+    db_event = get_event_by_uuid_for_admin(db, event_uuid)
+    if not db_event:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
+    return serialize_event_media(db_event)
 
 
 @router.get("/search", response_model=List[EventOut])
