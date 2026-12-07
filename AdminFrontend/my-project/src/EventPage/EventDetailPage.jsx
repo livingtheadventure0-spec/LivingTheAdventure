@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import API from "../api";
 import { forgetEvents } from "../utils/sharedData";
@@ -178,6 +178,7 @@ function MediaTile({ label, url, kind = "image" }) {
 export default function EventDetailPage() {
     const { eventId } = useParams();
     const navigate = useNavigate();
+    const location = useLocation();
 
     const [event, setEvent] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -235,6 +236,13 @@ export default function EventDetailPage() {
             setDeletingEvent(false);
         }
     };
+
+    // Dashboard "Add next dates" links here with #dates: jump to the dates section.
+    useEffect(() => {
+        if (loading || location.hash !== "#dates") return undefined;
+        const t = setTimeout(() => document.getElementById("dates")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+        return () => clearTimeout(t);
+    }, [loading, location.hash]);
 
     if (loading) {
         return (
@@ -403,7 +411,9 @@ export default function EventDetailPage() {
                 </motion.div>
 
                 {/* Schedule — departures, pickups, capacity, pricing */}
-                <EventScheduleSection eventId={event.event_id} />
+                <div id="dates" className="scroll-mt-24">
+                    <EventScheduleSection eventId={event.event_id} />
+                </div>
 
                 {/* Classification */}
                 <Section title="Classification & requirements">

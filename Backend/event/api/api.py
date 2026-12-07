@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from sqlalchemy.orm import Session
 from typing import List
@@ -57,6 +57,28 @@ def list_all_events_for_admin(
 ):
     """Admin list with drafts and archived events too (the public list shows only published)."""
     return [serialize_event_media(event) for event in get_all_events_for_admin(db, skip=skip, limit=limit)]
+
+
+@router.get("/admin/needs-dates")
+def events_needing_next_dates(
+    db: Session = Depends(get_db),
+    _: str = Depends(require_area("events")),
+):
+    """Bring event states up to date, then list finished events that need new dates."""
+    from event.auto_state import events_needing_dates, sync_event_states
+
+    changed = sync_event_states(db)
+    return {"changed": changed, "events": events_needing_dates(db)}
+
+
+@router.get("/cron/sync-states", include_in_schema=False)
+def cron_sync_event_states(request: Request, db: Session = Depends(get_db)):
+    """Daily (vercel.json): mark finished trips Completed, running ones In Progress."""
+    from event.auto_state import cron_allowed, sync_event_states
+
+    if not cron_allowed(request.headers):
+        raise HTTPException(status_code=401, detail="Not allowed.")
+    return {"changed": sync_event_states(db)}
 
 
 @router.get("/admin/by-uuid/{event_uuid}", response_model=EventOut)

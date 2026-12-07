@@ -2,6 +2,7 @@
 // Backend/admin/service/access.py (the backend is what really enforces them).
 import { useEffect, useState } from "react";
 import API from "./api";
+import { NAV_GROUPS } from "./components/Navbar/menu";
 
 export const AREAS = [
     { key: "events", label: "Events", hint: "Events, dates & prices, special lists" },
@@ -26,6 +27,39 @@ export function areaForPath(pathname) {
     return null;
 }
 
+const MENU_LINKS = NAV_GROUPS.flatMap((group) => group.links);
+// Pages reached from a menu page (an event's own page belongs to "Events").
+const PAGE_ALIASES = [["/admin/events", "/admin/home"]];
+
+/** The menu page an address belongs to, e.g. /admin/users/12 -> /admin/users. */
+export function pageForPath(pathname) {
+    for (const [prefix, page] of PAGE_ALIASES) {
+        if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return page;
+    }
+    let best = null;
+    for (const link of MENU_LINKS) {
+        if ((pathname === link.to || pathname.startsWith(`${link.to}/`)) && (!best || link.to.length > best.length)) best = link.to;
+    }
+    return best || pathname;
+}
+
+/** Permission key for one page: "bookings:/admin/reviews". */
+export const pageKey = (area, page) => `${area}:${page}`;
+
+/** Labels of what a permissions list allows, for showing to people. */
+export function describePermissions(keys) {
+    const labels = [];
+    for (const area of AREAS) {
+        if (keys.includes(area.key)) {
+            labels.push(area.label);
+            continue;
+        }
+        const pages = MENU_LINKS.filter((link) => areaForPath(link.to) === area.key && keys.includes(pageKey(area.key, link.to)));
+        if (pages.length) labels.push(`${area.label} (${pages.map((p) => p.label).join(", ")})`);
+    }
+    return labels.join(", ");
+}
+
 // Pages in the order to try when choosing where to land after sign-in.
 // Bookings first: it's the page the team opens most.
 const LANDING = [
@@ -39,20 +73,31 @@ const LANDING = [
 ];
 
 export function makeCan(me) {
-    const areas = new Set(me?.permissions || []);
-    return (area) => {
+    const keys = new Set(me?.permissions || []);
+    const anyPageOf = (area) => [...keys].some((k) => k.startsWith(`${area}:`));
+    // can(area): the admin can use this area at all (whole area or some of its pages).
+    const can = (area) => {
         if (!me) return false;
         if (area === null || area === undefined) return true;
         // Older backend without access areas: one admin with full access.
         if (!("permissions" in me)) return area !== "super";
         if (area === "super") return Boolean(me.is_super_admin);
-        return Boolean(me.is_super_admin) || areas.has(area);
+        return Boolean(me.is_super_admin) || keys.has(area) || anyPageOf(area);
     };
+    // can.path(address): this exact page is allowed.
+    can.path = (pathname) => {
+        const area = areaForPath(pathname);
+        if (!can(area)) return false;
+        if (area === null || area === "super" || me.is_super_admin || !("permissions" in me) || keys.has(area)) return true;
+        return keys.has(pageKey(area, pageForPath(pathname)));
+    };
+    return can;
 }
 
 export function firstAllowedPath(me) {
     const can = makeCan(me);
-    return (LANDING.find(([, area]) => can(area)) || ["/admin/settings"])[0];
+    const first = LANDING.find(([path]) => can.path(path)) || MENU_LINKS.map((link) => [link.to]).find(([path]) => can.path(path));
+    return (first || ["/admin/settings"])[0];
 }
 
 // One shared copy of "who am I", so every page and the menu agree.
