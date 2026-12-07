@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { CalendarCheck, CalendarClock, CalendarX, Inbox, CalendarDays, ChartColumn, ChevronDown, Compass, Search, House, Images, LayoutDashboard, LogOut, Menu, ScrollText, Settings, BellRing, ShieldCheck, SlidersHorizontal, Star, TicketPercent, Users, Wallet, X } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX, Inbox, CalendarDays, ChartColumn, Mail, ChevronDown, Compass, Search, House, Images, LayoutDashboard, LogOut, Menu, ScrollText, Settings, BellRing, ShieldCheck, SlidersHorizontal, Star, TicketPercent, Users, Wallet, X } from "lucide-react";
 import BrandLogo from "../BrandLogo";
 import NotificationBell from "./NotificationBell";
 import ThemeToggle from "../ThemeToggle";
@@ -26,6 +26,7 @@ const NAV_GROUPS = [
         links: [
             { label: "Bookings", keywords: "orders payments tickets confirmed paid", to: "/admin/bookings", icon: CalendarCheck },
             { label: "Trip calendar", keywords: "events schedules dates trips seats price pickup roster coordinator reminders", to: "/admin/trips", icon: CalendarDays },
+            { label: "Mailbox", keywords: "email info@ inbox mail reply compose gmail", to: "/admin/mailbox", icon: Mail, badge: "mailbox" },
             { label: "Enquiries", keywords: "contact messages leads questions", to: "/admin/enquiries", icon: Inbox, badge: "enquiries" },
             { label: "Cancel requests", keywords: "refund cancellation cancel", to: "/admin/cancel-requests", icon: CalendarX, badge: "cancel_requests", urgent: true },
             { label: "Unpaid follow-up", keywords: "pending payment failed abandoned", to: "/admin/bookings/unpaid", icon: CalendarClock },

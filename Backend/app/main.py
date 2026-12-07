@@ -45,6 +45,7 @@ from review_requests.api import router as review_requests_router
 from finish_booking.api import router as finish_booking_router
 from whatsapp.api import router as whatsapp_router
 from receipts.api import router as receipts_router
+from office_mail.api import router as office_mail_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -169,6 +170,7 @@ app.include_router(reviews_router)
 app.include_router(seat_alerts_router)
 app.include_router(cancel_requests_router)
 app.include_router(trip_reminders_router)
+app.include_router(office_mail_router)
 app.include_router(sitemap_router)
 app.include_router(event_filters_router)
 app.include_router(admin_search_router)

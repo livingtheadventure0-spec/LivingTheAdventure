@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-    AlertTriangle, CalendarDays, Check, Lock, Moon, ChevronLeft, ChevronRight, Copy, Download, MapPin, MessageCircle,
+    AlertTriangle, CalendarDays, Check, List, Lock, Moon, ChevronLeft, ChevronRight, Copy, Download, MapPin, MessageCircle,
     Phone, Printer, Save, Users, X,
 } from "lucide-react";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
 import {
-    coordinatorReady, departureMessage, downloadRoster, fmtDayTime, fmtTime, groupByPickup, missingDetails, parseDate,
+    coordinatorReady, departureMessage, downloadRoster, fmtDayTime, groupByPickup, missingDetails, parseDate,
     printTripSheet, tripDates, whatsappLink,
 } from "./tripText";
 import { EmailReminderBar, RemindersDue } from "./Reminders";
@@ -22,6 +22,7 @@ import { EmailReminderBar, RemindersDue } from "./Reminders";
 
 const EASE = [0.16, 1, 0.3, 1];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const VIEW_KEY = "trip_calendar_view";
 const inputClass = "w-full rounded-xl border border-[#E3E8F0] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#5B6475]/60 outline-none transition focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10";
 
 const monthKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -30,8 +31,11 @@ const dayKey = (d) => `${monthKey(d)}-${String(d.getDate()).padStart(2, "0")}`;
 function monthGrid(month) {
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
     const start = new Date(first);
-    start.setDate(1 - ((first.getDay() + 6) % 7)); // back to Monday
-    return Array.from({ length: 42 }, (_, i) => {
+    const lead = (first.getDay() + 6) % 7; // days back to Monday
+    start.setDate(1 - lead);
+    const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    // Only the weeks this month needs (4–6), not always 6.
+    return Array.from({ length: Math.ceil((lead + daysInMonth) / 7) * 7 }, (_, i) => {
         const d = new Date(start);
         d.setDate(start.getDate() + i);
         return d;
@@ -62,11 +66,52 @@ function daysOf(trip) {
     return out.length ? out : [dayKey(start)];
 }
 
-function StatusDot({ trip }) {
-    if (trip.people === 0) return <span className="h-2 w-2 shrink-0 rounded-full bg-[#CBD5E1]" title="No one booked yet" />;
-    return trip.sheet_ready
-        ? <span className="h-2 w-2 shrink-0 rounded-full bg-[#15803D]" title="Trip details ready" />
-        : <span className="h-2 w-2 shrink-0 rounded-full bg-[#D97706]" title="Coordinator not added yet" />;
+/** One look per trip state, used by the calendar bars, list pills and legend. */
+const STATUS = {
+    ready: { label: "Ready", dot: "bg-[#15803D]", bar: "bg-[#E9F6EF] text-[#14532D] hover:bg-[#D6EFE0]", pill: "bg-[#E9F6EF] text-[#15803D]" },
+    needs: { label: "Needs coordinator", dot: "bg-[#D97706]", bar: "bg-[#FEF1DF] text-[#7C2D12] hover:bg-[#FCE4C4]", pill: "bg-[#FEF4E6] text-[#B45309]" },
+    empty: { label: "No bookings", dot: "bg-[#CBD5E1]", bar: "bg-[#F1F5F9] text-[#64748B] hover:bg-[#E2E8F0]", pill: "bg-[#F1F5F9] text-[#64748B]" },
+};
+const statusOf = (trip) => (trip.people === 0 ? STATUS.empty : trip.sheet_ready ? STATUS.ready : STATUS.needs);
+
+function StatusPill({ trip }) {
+    const s = statusOf(trip);
+    return (
+        <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${s.pill}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />{s.label}
+        </span>
+    );
+}
+
+/** Trips cut into one bar per week row, so a 4-day trip is one bar, not four chips. */
+function weekSegments(trips, gridKeys) {
+    const index = new Map(gridKeys.map((k, i) => [k, i]));
+    const weeks = Array.from({ length: gridKeys.length / 7 }, () => []);
+    for (const t of trips) {
+        const days = daysOf(t);
+        const cells = days.map((k) => index.get(k)).filter((i) => i !== undefined).sort((a, b) => a - b);
+        let run = [];
+        const flush = () => {
+            if (!run.length) return;
+            weeks[Math.floor(run[0] / 7)].push({
+                trip: t,
+                col: run[0] % 7,
+                span: run.length,
+                starts: gridKeys[run[0]] === days[0],
+                ends: gridKeys[run[run.length - 1]] === days[days.length - 1],
+                startKey: gridKeys[run[0]],
+            });
+            run = [];
+        };
+        for (const i of cells) {
+            if (run.length && (i !== run[run.length - 1] + 1 || i % 7 === 0)) flush();
+            run.push(i);
+        }
+        flush();
+    }
+    // Longer bars first, so the short ones fill the gaps underneath.
+    for (const w of weeks) w.sort((a, b) => a.col - b.col || b.span - a.span);
+    return weeks;
 }
 
 /* ------------------------------------------------------------------ */
@@ -541,17 +586,15 @@ export default function TripsPage() {
     const departures = useMemo(() => (loading ? [] : result.departures), [loading, result.departures]);
     const error = loading ? "" : result.error;
 
-    const byDay = useMemo(() => {
-        const map = {};
-        for (const t of departures) for (const k of daysOf(t)) (map[k] ||= []).push(t);
-        return map;
-    }, [departures]);
-
     const grid = useMemo(() => monthGrid(month), [month]);
     const todayKey = dayKey(new Date());
     const shift = (n) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1));
     const totalPeople = departures.reduce((s, t) => s + (t.people || 0), 0);
     const needsDetails = departures.filter((t) => t.people > 0 && !t.sheet_ready).length;
+    const sortedDepartures = useMemo(() => [...departures].sort((a, b) => (parseDate(a.start_datetime) || 0) - (parseDate(b.start_datetime) || 0)), [departures]);
+    const weeks = useMemo(() => weekSegments(departures, grid.map(dayKey)), [departures, grid]);
+    const [view, setView] = useState(() => { try { return localStorage.getItem(VIEW_KEY) || "calendar"; } catch { return "calendar"; } });
+    const chooseView = (v) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } };
 
     return (
         <div className="min-h-screen bg-[#F3F6FB]">
@@ -573,95 +616,140 @@ export default function TripsPage() {
 
                 <RemindersDue refreshKey={refreshTick} onOpen={setOpenId} />
 
-                <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#5B6475]">
-                    <span><b className="text-[#0F172A]">{departures.length}</b> departures</span>
-                    <span><b className="text-[#0F172A]">{totalPeople}</b> people going</span>
-                    {needsDetails > 0 && <span className="text-[#B45309]"><b>{needsDetails}</b> need a coordinator</span>}
-                    <span className="ml-auto flex flex-wrap items-center gap-3 text-xs">
-                        <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#15803D]" />Details ready</span>
-                        <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#D97706]" />Needs coordinator</span>
-                        <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#CBD5E1]" />No bookings</span>
-                    </span>
+                {/* Summary + view switch */}
+                <div className="mb-4 flex flex-wrap items-center gap-2">
+                    <span className="rounded-xl bg-white px-3.5 py-2 text-sm text-[#5B6475] ring-1 ring-[#E3E8F0]"><b className="text-[#0F172A]">{departures.length}</b> departures</span>
+                    <span className="rounded-xl bg-white px-3.5 py-2 text-sm text-[#5B6475] ring-1 ring-[#E3E8F0]"><b className="text-[#0F172A]">{totalPeople}</b> people going</span>
+                    {needsDetails > 0 && (
+                        <span className="rounded-xl bg-[#FEF4E6] px-3.5 py-2 text-sm text-[#B45309] ring-1 ring-[#D97706]/20"><b>{needsDetails}</b> {needsDetails === 1 ? "needs" : "need"} a coordinator</span>
+                    )}
+                    <div className="ml-auto hidden rounded-xl bg-white p-1 ring-1 ring-[#E3E8F0] md:flex" role="tablist" aria-label="View">
+                        {[["calendar", "Calendar", CalendarDays], ["list", "List", List]].map(([key, label, Icon]) => (
+                            <button
+                                key={key}
+                                type="button"
+                                role="tab"
+                                aria-selected={view === key}
+                                onClick={() => chooseView(key)}
+                                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${view === key ? "bg-[#0F3D91] text-white" : "text-[#5B6475] hover:text-[#0F172A]"}`}
+                            >
+                                <Icon size={15} />{label}
+                            </button>
+                        ))}
+                    </div>
                 </div>
 
                 {error && <div className="mb-4 rounded-xl border border-[#C2362F]/20 bg-[#C2362F]/[0.06] px-4 py-3 text-sm text-[#C2362F]">{error}</div>}
 
-                {/* Month grid (tablet and up) */}
-                <div className={`hidden overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white md:block ${loading ? "opacity-60" : ""}`}>
-                    <div className="grid grid-cols-7 border-b border-[#E3E8F0] bg-[#F8FAFD] text-xs font-semibold text-[#5B6475]">
-                        {WEEKDAYS.map((d) => <div key={d} className="px-2 py-2 text-center">{d}</div>)}
-                    </div>
-                    <div className="grid grid-cols-7">
-                        {grid.map((d) => {
-                            const key = dayKey(d);
-                            const inMonth = d.getMonth() === month.getMonth();
-                            const items = byDay[key] || [];
+                {/* Month grid (tablet and up): one bar per trip, running across its days */}
+                {view === "calendar" && (
+                    <div className={`hidden overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white md:block ${loading ? "opacity-60" : ""}`}>
+                        <div className="grid grid-cols-7 border-b border-[#E3E8F0] bg-[#F8FAFD] text-xs font-semibold text-[#5B6475]">
+                            {WEEKDAYS.map((d) => <div key={d} className="px-3 py-2.5">{d}</div>)}
+                        </div>
+                        {weeks.map((segments, w) => {
+                            const days = grid.slice(w * 7, w * 7 + 7);
                             return (
-                                <div key={key} className={`min-h-[7.5rem] border-b border-r border-[#EBEFF5] p-1.5 [&:nth-child(7n)]:border-r-0 ${inMonth ? "" : "bg-[#F8FAFD]/70"}`}>
-                                    <div className={`mb-1 flex h-6 w-6 items-center justify-center rounded-full text-xs ${key === todayKey ? "bg-[#0F3D91] font-semibold text-white" : inMonth ? "text-[#0F172A]" : "text-[#94A3B8]"}`}>{d.getDate()}</div>
-                                    <div className="space-y-1">
-                                        {items.slice(0, 3).map((t) => {
-                                            const pickupNight = pickupNightKey(t) === key;
-                                            const starts = daysOf(t)[0] === key;
+                                <div key={w} className="relative border-b border-[#EBEFF5] last:border-b-0">
+                                    {/* Day backgrounds and dividers */}
+                                    <div className="absolute inset-0 grid grid-cols-7" aria-hidden="true">
+                                        {days.map((d) => (
+                                            <div key={dayKey(d)} className={`border-r border-[#EBEFF5] last:border-r-0 ${d.getMonth() === month.getMonth() ? "" : "bg-[#F8FAFD]"}`} />
+                                        ))}
+                                    </div>
+                                    {/* Dates */}
+                                    <div className="relative grid grid-cols-7">
+                                        {days.map((d) => {
+                                            const k = dayKey(d);
+                                            const inMonth = d.getMonth() === month.getMonth();
+                                            return (
+                                                <div key={k} className="px-2 pt-2">
+                                                    <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm ${k === todayKey ? "bg-[#0F3D91] font-semibold text-white" : inMonth ? "font-medium text-[#0F172A]" : "text-[#A3ACBA]"}`}>{d.getDate()}</span>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                    {/* Trip bars */}
+                                    <div className="relative grid min-h-[5.25rem] grid-flow-row-dense auto-rows-[1.75rem] grid-cols-7 content-start gap-y-1 pb-2.5 pt-1.5">
+                                        {segments.map((s) => {
+                                            const t = s.trip;
+                                            const st = statusOf(t);
+                                            const capacity = t.max_participants ? Number(t.max_participants) : null;
+                                            const night = s.starts && pickupNightKey(t) === s.startKey;
                                             return (
                                                 <button
-                                                    key={t.schedule_id}
+                                                    key={`${t.schedule_id}-${s.col}`}
                                                     type="button"
                                                     onClick={() => setOpenId(t.schedule_id)}
-                                                    title={pickupNight ? `${t.event_title} · pickup starts ${fmtTime(t.first_pickup_datetime)} tonight · ${t.people} going` : `${t.event_title} · ${t.people} going`}
-                                                    className={`flex w-full items-center gap-1.5 rounded-lg px-1.5 py-1 text-left text-[11px] leading-tight transition-colors ${starts ? "bg-[#EAF0FB] text-[#0F172A] hover:bg-[#DCE6F8]" : "bg-[#F3F6FB] text-[#5B6475] hover:bg-[#EAF0FB]"}`}
+                                                    style={{ gridColumn: `${s.col + 1} / span ${s.span}` }}
+                                                    title={`${t.event_title} · ${tripDates(t)} · ${t.people}${capacity ? `/${capacity}` : ""} going · ${st.label}${pickupNightKey(t) ? ` · pickup ${fmtDayTime(t.first_pickup_datetime)}` : ""}`}
+                                                    className={`flex min-w-0 items-center gap-1.5 px-2 text-left text-xs transition-colors ${st.bar} ${s.starts ? "ml-1.5 rounded-l-lg" : ""} ${s.ends ? "mr-1.5 rounded-r-lg" : ""}`}
                                                 >
-                                                    <StatusDot trip={t} />
-                                                    {pickupNight && <Moon size={11} className="shrink-0 text-[#5B6475]" aria-label="Pickup night" />}
+                                                    {s.starts ? <span className={`h-2 w-2 shrink-0 rounded-full ${st.dot}`} /> : <ChevronRight size={12} className="shrink-0 opacity-50" aria-label="continues" />}
+                                                    {night && <Moon size={12} className="shrink-0 opacity-70" aria-label="Pickup the night before" />}
                                                     <span className="min-w-0 flex-1 truncate font-medium">{t.event_title}</span>
-                                                    {starts && <span className="shrink-0 text-[#5B6475]">{t.people}</span>}
+                                                    {s.starts && <span className="shrink-0 tabular-nums opacity-75">{t.people}{capacity && s.span > 1 ? `/${capacity}` : ""}</span>}
                                                 </button>
                                             );
                                         })}
-                                        {items.length > 3 && <p className="px-1.5 text-[11px] text-[#5B6475]">+{items.length - 3} more</p>}
                                     </div>
                                 </div>
                             );
                         })}
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#E3E8F0] bg-[#F8FAFD] px-4 py-2.5 text-xs text-[#5B6475]">
+                            {Object.values(STATUS).map((s) => (
+                                <span key={s.label} className="inline-flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${s.dot}`} />{s.label}</span>
+                            ))}
+                            <span className="inline-flex items-center gap-1.5"><Moon size={12} />Pickup the night before</span>
+                            <span className="ml-auto">Click a trip to open it</span>
+                        </div>
                     </div>
-                </div>
+                )}
 
-                {/* Departure list (all sizes) */}
-                <section className="mt-6">
-                    <h2 className="mb-2 px-1 text-sm font-semibold text-[#0F172A]">Departures this month</h2>
+                {/* Departure list (always on phones; on bigger screens when "List" is picked) */}
+                <section className={view === "calendar" ? "md:hidden" : ""}>
                     {!loading && departures.length === 0 && !error && (
                         <div className="rounded-2xl border border-[#E3E8F0] bg-white px-5 py-10 text-center text-sm text-[#5B6475]">No trips scheduled in this month.</div>
                     )}
-                    <ul className="divide-y divide-[#EBEFF5] overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white">
-                        {departures.map((t) => {
-                            const capacity = t.max_participants ? Number(t.max_participants) : null;
-                            return (
-                                <li key={t.schedule_id}>
-                                    <button type="button" onClick={() => setOpenId(t.schedule_id)} className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left hover:bg-[#F8FAFD] sm:px-5">
-                                        <div className="w-14 shrink-0 rounded-xl bg-[#F3F6FB] py-1.5 text-center">
-                                            <p className="text-[10px] font-semibold uppercase text-[#1E4FB4]">{parseDate(t.start_datetime)?.toLocaleDateString("en-IN", { month: "short" })}</p>
-                                            <p className="text-lg font-semibold leading-tight text-[#0F172A]">{parseDate(t.start_datetime)?.getDate()}</p>
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="line-clamp-2 text-sm font-semibold leading-snug text-[#0F172A] sm:truncate">{t.event_title}</p>
-                                            <p className="mt-0.5 text-xs text-[#5B6475]">{tripDates(t)}{t.coordinator_name ? ` · Coordinator: ${t.coordinator_name}` : ""}</p>
-                                            {pickupNightKey(t) && <p className="mt-1 flex items-start gap-1 text-xs font-medium text-[#B45309]"><Moon size={12} className="mt-0.5 shrink-0" />Pickup the night before · {fmtDayTime(t.first_pickup_datetime)}</p>}
-                                            {/* Phones: seats under the title instead of a narrow column */}
-                                            <p className="mt-1 text-xs text-[#0F172A] sm:hidden">
-                                                <span className="font-semibold">{t.people}{capacity ? `/${capacity}` : ""}</span> going{t.unpaid_people ? <span className="text-[#5B6475]"> · {t.unpaid_people} unpaid</span> : null}
-                                            </p>
-                                        </div>
-                                        <div className="hidden shrink-0 text-right sm:block">
-                                            <p className="text-sm font-semibold text-[#0F172A]">{t.people}{capacity ? <span className="font-normal text-[#5B6475]">/{capacity}</span> : null}</p>
-                                            <p className="text-[11px] text-[#5B6475]">going{t.unpaid_people ? ` · ${t.unpaid_people} unpaid` : ""}</p>
-                                        </div>
-                                        <StatusDot trip={t} />
-                                        <ChevronRight size={16} className="shrink-0 text-[#94A3B8]" />
-                                    </button>
-                                </li>
-                            );
-                        })}
-                    </ul>
+                    {departures.length > 0 && (
+                        <ul className={`divide-y divide-[#EBEFF5] overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white ${loading ? "opacity-60" : ""}`}>
+                            {sortedDepartures.map((t) => {
+                                const capacity = t.max_participants ? Number(t.max_participants) : null;
+                                const pct = capacity ? Math.min(100, Math.round((t.people / capacity) * 100)) : null;
+                                const start = parseDate(t.start_datetime);
+                                return (
+                                    <li key={t.schedule_id}>
+                                        <button type="button" onClick={() => setOpenId(t.schedule_id)} className="flex w-full items-center gap-4 px-4 py-4 text-left hover:bg-[#F8FAFD] sm:px-5">
+                                            <div className="w-14 shrink-0 rounded-xl bg-[#F3F6FB] py-1.5 text-center">
+                                                <p className="text-[10px] font-semibold uppercase text-[#1E4FB4]">{start?.toLocaleDateString("en-IN", { weekday: "short" })}</p>
+                                                <p className="text-xl font-semibold leading-tight text-[#0F172A]">{start?.getDate()}</p>
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="line-clamp-2 text-sm font-semibold leading-snug text-[#0F172A]">{t.event_title}</p>
+                                                <p className="mt-0.5 text-xs text-[#5B6475]">{tripDates(t)}{t.coordinator_name ? ` · ${t.coordinator_name}` : ""}</p>
+                                                {pickupNightKey(t) && <p className="mt-1 flex items-center gap-1 text-xs text-[#B45309]"><Moon size={12} className="shrink-0" />Pickup {fmtDayTime(t.first_pickup_datetime)}</p>}
+                                                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:hidden">
+                                                    <StatusPill trip={t} />
+                                                    <span className="text-xs text-[#5B6475]"><b className="text-[#0F172A]">{t.people}</b>{capacity ? ` / ${capacity}` : ""} going{t.unpaid_people ? ` · ${t.unpaid_people} unpaid` : ""}</span>
+                                                </div>
+                                            </div>
+                                            <div className="hidden w-40 shrink-0 sm:block">
+                                                <p className="text-sm text-[#5B6475]"><b className="text-[#0F172A]">{t.people}</b>{capacity ? ` / ${capacity}` : ""} going</p>
+                                                {pct !== null && (
+                                                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EBEFF5]">
+                                                        <div className="h-full rounded-full bg-[#1E4FB4]" style={{ width: `${pct}%` }} />
+                                                    </div>
+                                                )}
+                                                {t.unpaid_people ? <p className="mt-1 text-[11px] text-[#5B6475]">{t.unpaid_people} unpaid</p> : null}
+                                            </div>
+                                            <div className="hidden w-44 shrink-0 justify-end sm:flex"><StatusPill trip={t} /></div>
+                                            <ChevronRight size={16} className="shrink-0 text-[#94A3B8]" />
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
                 </section>
             </main>
 

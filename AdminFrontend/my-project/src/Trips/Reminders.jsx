@@ -60,29 +60,31 @@ export function RemindersDue({ refreshKey, onOpen }) {
                         && parseDate(d.first_pickup_datetime).toDateString() !== parseDate(d.start_datetime).toDateString();
                     return (
                         <li key={d.schedule_id}>
-                            <button type="button" onClick={() => onOpen(d.schedule_id)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-[#F8FAFD] sm:px-5">
-                                <div className={`w-[4.5rem] shrink-0 rounded-xl px-1 py-1.5 text-center text-[11px] font-semibold ${done ? "bg-[#E9F6EF] text-[#15803D]" : "bg-[#FEF4E6] text-[#B45309]"}`}>
+                            <button type="button" onClick={() => onOpen(d.schedule_id)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-left hover:bg-[#F8FAFD] sm:flex-nowrap sm:px-5">
+                                <div className={`w-[4.5rem] shrink-0 rounded-lg px-1 py-1 text-center text-[11px] font-semibold ${done ? "bg-[#E9F6EF] text-[#15803D]" : "bg-[#FEF4E6] text-[#B45309]"}`}>
                                     {whenText(d.begins_at, now)}
                                 </div>
-                                <div className="min-w-0 flex-1">
-                                    <p className="line-clamp-2 text-sm font-semibold leading-snug text-[#0F172A] sm:truncate">{d.event_title}</p>
+                                <div className="min-w-0 flex-1 basis-[12rem]">
+                                    <p className="truncate text-sm font-semibold text-[#0F172A]">{d.event_title}</p>
                                     <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-[#5B6475]">
                                         <span>{tripDates(d)}</span>
                                         {night && <span className="inline-flex items-center gap-1 text-[#B45309]"><Moon size={11} />Pickup {fmtDayTime(d.first_pickup_datetime)}</span>}
-                                    </p>
-                                    <div className="mt-2 flex items-center gap-2">
-                                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#EBEFF5]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Travellers told">
-                                            <div className={`h-full rounded-full ${done ? "bg-[#15803D]" : "bg-[#D97706]"}`} style={{ width: `${Math.max(pct, 3)}%` }} />
-                                        </div>
-                                        <span className="shrink-0 text-xs font-medium text-[#0F172A]">{d.reached}/{d.bookings} told</span>
-                                    </div>
-                                    <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[#5B6475]">
-                                        <span className="inline-flex items-center gap-1"><MessageCircle size={12} />WhatsApp {d.whatsapp_sent}/{d.bookings}</span>
-                                        <span className="inline-flex items-center gap-1"><Mail size={12} />Email {d.emailed}/{d.with_email}</span>
-                                        {!d.coordinator_ready && <span className="inline-flex items-center gap-1 font-medium text-[#B42318]"><AlertTriangle size={12} />No coordinator yet</span>}
+                                        {!d.coordinator_ready && <span className="inline-flex items-center gap-1 font-medium text-[#B42318]"><AlertTriangle size={11} />No coordinator</span>}
                                     </p>
                                 </div>
-                                <ChevronRight size={16} className="shrink-0 text-[#94A3B8]" />
+                                <div className="w-full shrink-0 sm:w-44" title={`WhatsApp ${d.whatsapp_sent}/${d.bookings} · Email ${d.emailed}/${d.with_email ?? d.bookings}`}>
+                                    <div className="flex items-center justify-between text-xs">
+                                        <span className="font-medium text-[#0F172A]">{d.reached}/{d.bookings} told</span>
+                                        <span className="inline-flex items-center gap-2 text-[11px] text-[#5B6475]">
+                                            <span className="inline-flex items-center gap-0.5"><MessageCircle size={11} />{d.whatsapp_sent}</span>
+                                            <span className="inline-flex items-center gap-0.5"><Mail size={11} />{d.emailed}</span>
+                                        </span>
+                                    </div>
+                                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EBEFF5]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Travellers told">
+                                        <div className={`h-full rounded-full ${done ? "bg-[#15803D]" : "bg-[#D97706]"}`} style={{ width: `${Math.max(pct, 3)}%` }} />
+                                    </div>
+                                </div>
+                                <ChevronRight size={16} className="hidden shrink-0 text-[#94A3B8] sm:block" />
                             </button>
                         </li>
                     );
