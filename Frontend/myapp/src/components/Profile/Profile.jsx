@@ -617,20 +617,6 @@ function FavouritesTab({ loading, favourites }) {
     );
 }
 
-const PAYMENT_TONE = {
-    PAID: "bg-emerald-400",
-    SUCCESS: "bg-emerald-400",
-    CAPTURED: "bg-emerald-400",
-    COMPLETED: "bg-emerald-400",
-    CONFIRMED: "bg-emerald-400",
-    PENDING: "bg-amber-400",
-    CREATED: "bg-amber-400",
-    FAILED: "bg-red-400",
-    CANCELLED: "bg-red-400",
-    REFUNDED: "bg-sky-400",
-    PARTIALLY_REFUNDED: "bg-sky-400",
-};
-
 const prettyStatus = (value, fallback) => {
     const text = String(value || fallback).replaceAll("_", " ").toLowerCase();
     return text.charAt(0).toUpperCase() + text.slice(1);
@@ -646,11 +632,34 @@ const formatDate = (value) => {
 
 const formatAmount = (amount, currency) => money(amount, currency);
 
+const PAYMENT_TONE = {
+    PAID: "bg-emerald-400",
+    SUCCESS: "bg-emerald-400",
+    CAPTURED: "bg-emerald-400",
+    COMPLETED: "bg-emerald-400",
+    CONFIRMED: "bg-emerald-400",
+    PENDING: "bg-amber-400",
+    CREATED: "bg-amber-400",
+    FAILED: "bg-red-400",
+    CANCELLED: "bg-red-400",
+    REFUNDED: "bg-sky-400",
+    PARTIALLY_REFUNDED: "bg-sky-400",
+};
+
+const PAID = ["PAID", "SUCCESS", "CAPTURED", "COMPLETED", "CONFIRMED"];
+const WAITING = ["PENDING", "CREATED"];
+
+/** Same small pill as before, but paid is clearly green and pending is faded. */
 function StatusPill({ status, fallback }) {
     const key = String(status || fallback).toUpperCase();
+    const look = PAID.includes(key)
+        ? "border-emerald-400/60 bg-emerald-500/90 text-white"
+        : WAITING.includes(key)
+            ? "border-white/10 bg-black/40 text-gray-400 opacity-70"
+            : "border-white/15 bg-black/40 text-gray-200";
     return (
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/40 px-2.5 py-1 text-[11px] font-medium text-gray-200">
-            <span className={`h-1.5 w-1.5 rounded-full ${PAYMENT_TONE[key] || "bg-gray-400"}`} />
+        <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${look}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${PAID.includes(key) ? "bg-white" : PAYMENT_TONE[key] || "bg-gray-400"}`} />
             {prettyStatus(status, fallback)}
         </span>
     );
@@ -683,7 +692,7 @@ function BookingCards({ bookings, past }) {
     return (
         <div className="space-y-4">
             {bookings.map((booking) => (
-                <article key={booking.booking_id} className="overflow-hidden rounded-xl border border-white/10 bg-neutral-950 sm:flex">
+                <article key={booking.booking_id} className={`overflow-hidden rounded-xl border border-white/10 bg-neutral-950 sm:flex ${WAITING.includes(String(booking.payment_status || "").toUpperCase()) ? "opacity-60" : ""}`}>
                     <div className="relative h-40 shrink-0 bg-neutral-900 sm:h-auto sm:w-56">
                         {booking.event_cover_image_url && (
                             <img
