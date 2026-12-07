@@ -193,7 +193,7 @@ export default function EventDetailPage() {
                 // Older links use the short event number (e.g. /admin/events/16):
                 // look it up, then switch the address to the event's long ID.
                 const byNumber = /^\d+$/.test(String(eventId));
-                const res = await API.get(byNumber ? `/events/${eventId}` : `/events/by-uuid/${eventId}`);
+                const res = await API.get(byNumber ? `/events/${eventId}` : `/events/admin/by-uuid/${eventId}`);
                 if (cancelled) return;
                 if (byNumber && res.data?.event_id) {
                     navigate(`/admin/events/${res.data.event_id}`, { replace: true });

@@ -218,7 +218,7 @@ export default function CreateEventPage() {
             setError("");
 
             try {
-                const response = await API.get(`/events/by-uuid/${eventId}`);
+                const response = await API.get(`/events/admin/by-uuid/${eventId}`);
                 const event = response.data;
 
                 if (cancelled) return;

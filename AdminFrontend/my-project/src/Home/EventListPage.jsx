@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { loadEvents, rememberedEvents } from "../utils/sharedData";
+import { loadAllEvents as loadEvents, rememberedAllEvents as rememberedEvents } from "../utils/sharedData";
 import Navbar from "../components/Navbar/NavBar";
 
 /**
@@ -78,6 +78,24 @@ const TYPE_LABELS = {
     unknown: "Other",
 };
 
+// Extra filters that only come from a Dashboard link (?status=, ?label=, ?created=).
+const STATUS_LABELS = { published: "Published", draft: "Draft", archived: "Archived" };
+const STATUS_STYLES = {
+    published: "bg-[#15803D]/10 text-[#15803D] border border-[#15803D]/25",
+    draft: "bg-[#B45309]/10 text-[#B45309] border border-[#B45309]/25",
+    archived: "bg-[#5B6475]/10 text-[#5B6475] border border-[#5B6475]/20",
+};
+const CREATED_LABELS = { today: "Created today", week: "Created this week", month: "Created this month" };
+const NO_LABEL = "No label";
+
+function createdSince(range) {
+    const now = new Date();
+    if (range === "today") return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (range === "week") return new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    if (range === "month") return new Date(now.getFullYear(), now.getMonth(), 1);
+    return null;
+}
+
 function SortIcon({ direction }) {
     return (
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
@@ -92,9 +110,13 @@ export default function EventsListPage() {
     const [loading, setLoading] = useState(() => !rememberedEvents());
     const [error, setError] = useState("");
 
+    const [searchParams, setSearchParams] = useSearchParams();
     const [search, setSearch] = useState("");
-    const [typeFilter, setTypeFilter] = useState("all");
-    const [stateFilter, setStateFilter] = useState("all");
+    const [typeFilter, setTypeFilter] = useState(() => searchParams.get("type") || "all");
+    const [stateFilter, setStateFilter] = useState(() => searchParams.get("state") || "all");
+    const [statusFilter, setStatusFilter] = useState(() => searchParams.get("status") || "");
+    const labelFilter = searchParams.get("label") || "";
+    const createdFilter = searchParams.get("created") || "";
     const [sortKey, setSortKey] = useState("created_desc");
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(25);
@@ -128,26 +150,32 @@ export default function EventsListPage() {
 
     const typeOptions = useMemo(() => {
         const set = new Set(events.map((e) => normalizeType(e.event_type)));
+        if (typeFilter !== "all") set.add(typeFilter);
         return Array.from(set).sort();
-    }, [events]);
+    }, [events, typeFilter]);
 
     const stateOptions = useMemo(() => {
         const set = new Set(events.map((e) => e.state).filter(Boolean));
+        if (stateFilter !== "all") set.add(stateFilter);
         return Array.from(set).sort();
-    }, [events]);
+    }, [events, stateFilter]);
 
     const filtered = useMemo(() => {
         const q = search.trim().toLowerCase();
+        const since = createdSince(createdFilter);
         return events.filter((e) => {
             if (typeFilter !== "all" && normalizeType(e.event_type) !== typeFilter) return false;
             if (stateFilter !== "all" && e.state !== stateFilter) return false;
+            if (statusFilter && e.status !== statusFilter) return false;
+            if (labelFilter && ((e.label || "").trim() || NO_LABEL) !== labelFilter) return false;
+            if (since && !(e.created_at && new Date(e.created_at) >= since)) return false;
             if (q) {
                 const hay = `${e.title} ${e.location}`.toLowerCase();
                 if (!hay.includes(q)) return false;
             }
             return true;
         });
-    }, [events, search, typeFilter, stateFilter]);
+    }, [events, search, typeFilter, stateFilter, statusFilter, labelFilter, createdFilter]);
 
     const sorted = useMemo(() => {
         const arr = [...filtered];
@@ -187,14 +215,27 @@ export default function EventsListPage() {
     // Reset to page 1 whenever the result set changes shape
     useEffect(() => {
         setPage(1);
-    }, [search, typeFilter, stateFilter, sortKey, pageSize]);
+    }, [search, typeFilter, stateFilter, statusFilter, labelFilter, createdFilter, sortKey, pageSize]);
 
     const resetFilters = () => {
         setSearch("");
         setTypeFilter("all");
         setStateFilter("all");
         setSortKey("created_desc");
+        setStatusFilter("");
+        setSearchParams({}, { replace: true });
     };
+
+    const dropParam = (key) => {
+        const next = new URLSearchParams(searchParams);
+        next.delete(key);
+        setSearchParams(next, { replace: true });
+    };
+
+    const linkChips = [
+        labelFilter && { key: "label", text: `Label: ${labelFilter}` },
+        createdFilter && { key: "created", text: CREATED_LABELS[createdFilter] || createdFilter },
+    ].filter(Boolean);
 
     return (
         <div className="min-h-screen bg-[#F3F6FB]">
@@ -218,8 +259,8 @@ export default function EventsListPage() {
                 </div>
 
                 {/* Toolbar */}
-                <div className="mb-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
-                    <div className="relative col-span-3 sm:flex-1 sm:min-w-[220px]">
+                <div className="mb-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+                    <div className="relative col-span-2 sm:flex-1 sm:min-w-[220px]">
                         <svg
                             className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6475]/60"
                             width="16"
@@ -254,6 +295,18 @@ export default function EventsListPage() {
                     </select>
 
                     <select
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                        aria-label="Status"
+                        className="min-w-0 w-full bg-white border border-[#0F172A]/12 rounded-xl px-2.5 py-2.5 text-[13px] text-[#0F172A] outline-none focus:border-[#1E4FB4] transition-colors sm:w-auto sm:px-3 sm:text-sm"
+                    >
+                        <option value="">All status</option>
+                        <option value="published">Published</option>
+                        <option value="draft">Draft</option>
+                        <option value="archived">Archived</option>
+                    </select>
+
+                    <select
                         value={stateFilter}
                         onChange={(e) => setStateFilter(e.target.value)}
                         className="min-w-0 w-full bg-white border border-[#0F172A]/12 rounded-xl px-2.5 py-2.5 text-[13px] text-[#0F172A] outline-none focus:border-[#1E4FB4] transition-colors sm:w-auto sm:px-3 sm:text-sm"
@@ -261,7 +314,7 @@ export default function EventsListPage() {
                         <option value="all">All states</option>
                         {stateOptions.map((s) => (
                             <option key={s} value={s}>
-                                {s}
+                                {s === "Upcoming" ? "Upcoming (Coming soon)" : s}
                             </option>
                         ))}
                     </select>
@@ -282,10 +335,23 @@ export default function EventsListPage() {
                         <option value="difficulty_desc">Hardest first</option>
                     </select>
 
-                    {(search || typeFilter !== "all" || stateFilter !== "all" || sortKey !== "created_desc") && (
+                    {linkChips.map((chip) => (
+                        <button
+                            key={chip.key}
+                            type="button"
+                            onClick={() => dropParam(chip.key)}
+                            aria-label={`Remove filter ${chip.text}`}
+                            className="col-span-2 justify-self-start inline-flex items-center gap-1.5 rounded-full border border-[#1E4FB4]/30 bg-[#1E4FB4]/10 px-3 py-1.5 text-sm text-[#1E4FB4] hover:bg-[#1E4FB4]/15 sm:col-span-1"
+                        >
+                            {chip.text}
+                            <span aria-hidden="true">×</span>
+                        </button>
+                    ))}
+
+                    {(search || typeFilter !== "all" || stateFilter !== "all" || statusFilter || linkChips.length > 0 || sortKey !== "created_desc") && (
                         <button
                             onClick={resetFilters}
-                            className="col-span-3 justify-self-start text-sm text-[#C2362F] hover:underline"
+                            className="col-span-2 justify-self-start text-sm text-[#C2362F] hover:underline"
                         >
                             Clear
                         </button>
@@ -321,6 +387,9 @@ export default function EventsListPage() {
                                     <p className="line-clamp-2 text-[15px] font-medium leading-snug text-[#0F172A]">{event.title}</p>
                                     {event.location && <p className="mt-0.5 truncate text-xs text-[#5B6475]">{event.location}</p>}
                                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                        {event.status && event.status !== "published" && (
+                                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${STATUS_STYLES[event.status] || STATUS_STYLES.draft}`}>{STATUS_LABELS[event.status] || event.status}</span>
+                                        )}
                                         <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${STATE_STYLES[bucket]}`}>{event.state}</span>
                                         <span className="rounded-full bg-[#0F3D91]/[0.06] px-2 py-0.5 text-[11px] font-medium text-[#0F172A]/75">
                                             {TYPE_LABELS[normalizeType(event.event_type)] || event.event_type}
@@ -424,6 +493,11 @@ export default function EventsListPage() {
                                                     >
                                                         {event.state}
                                                     </span>
+                                                    {event.status && event.status !== "published" && (
+                                                        <span className={`ml-1.5 inline-block px-2.5 py-1 rounded-full text-xs font-medium ${STATUS_STYLES[event.status] || STATUS_STYLES.draft}`}>
+                                                            {STATUS_LABELS[event.status] || event.status}
+                                                        </span>
+                                                    )}
                                                 </td>
                                             </motion.tr>
                                         );

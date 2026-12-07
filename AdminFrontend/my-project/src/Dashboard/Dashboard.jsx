@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
 
@@ -102,13 +103,55 @@ function IconShieldCheck() {
 }
 /* ---------- Small building blocks ---------- */
 
-function StatCard({ icon, label, value, tint, delay = 0 }) {
+const EVENTS = "/admin/home";
+const USERS = "/admin/users";
+const eventsLink = (params) => `${EVENTS}?${new URLSearchParams(params)}`;
+
+const CLICKABLE =
+    "cursor-pointer transition-colors hover:border-[#1E4FB4]/40 hover:bg-[#F7F9FD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4FB4]/40";
+
+// Wraps a dashboard item so clicking it opens the matching list.
+function Go({ to, className = "", children }) {
+    if (!to) return <div className={className}>{children}</div>;
+    return (
+        <Link to={to} className={`${CLICKABLE} ${className}`}>
+            {children}
+        </Link>
+    );
+}
+
+function Arrow() {
+    return (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="ml-auto shrink-0 text-[#5B6475]/50" aria-hidden="true">
+            <path d="m9 18 6-6-6-6" />
+        </svg>
+    );
+}
+
+function ActivityRow({ icon, label, value, to }) {
+    return (
+        <Go to={to} className="flex items-center justify-between gap-2 px-4 py-3.5 rounded-xl border border-[#0F172A]/8">
+            <span className="text-sm text-[#0F172A]/80 flex items-center gap-2">
+                {icon} {label}
+            </span>
+            <span className="flex items-center gap-2 text-lg font-serif text-[#0F172A]">
+                {value}
+                {to && <Arrow />}
+            </span>
+        </Go>
+    );
+}
+
+function StatCard({ icon, label, value, tint, delay = 0, to }) {
     return (
         <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: EASE, delay }}
-            className="bg-white rounded-xl border border-[#0F172A]/8 p-4 flex flex-col items-start gap-3 sm:p-5 sm:flex-row sm:items-center sm:gap-4"
+        >
+        <Go
+            to={to}
+            className="h-full bg-white rounded-xl border border-[#0F172A]/8 p-4 flex flex-col items-start gap-3 sm:p-5 sm:flex-row sm:items-center sm:gap-4"
         >
             <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 sm:h-11 sm:w-11 ${tint}`}>
                 {icon}
@@ -119,14 +162,16 @@ function StatCard({ icon, label, value, tint, delay = 0 }) {
                     {label}
                 </p>
             </div>
+            {to && <span className="hidden sm:block sm:ml-auto"><Arrow /></span>}
+        </Go>
         </motion.div>
     );
 }
 
-function BarRow({ label, value, max, barClass, delay = 0 }) {
+function BarRow({ label, value, max, barClass, delay = 0, to }) {
     const pct = max > 0 ? Math.round((value / max) * 100) : 0;
     return (
-        <div>
+        <Go to={to} className="block -mx-2 rounded-lg border border-transparent px-2 py-1.5">
             <div className="flex items-center justify-between mb-1.5">
                 <span className="text-sm text-[#0F172A]">{label}</span>
                 <span className="text-sm font-medium text-[#0F172A]">{value}</span>
@@ -139,22 +184,26 @@ function BarRow({ label, value, max, barClass, delay = 0 }) {
                     className={`h-full rounded-full ${barClass}`}
                 />
             </div>
-        </div>
+        </Go>
     );
 }
 
-function StatePill({ label, value, styleClass, delay = 0 }) {
+function StatePill({ label, value, styleClass, delay = 0, to }) {
     return (
         <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: EASE, delay }}
-            className="flex items-center justify-between px-4 py-3.5 rounded-xl border border-[#0F172A]/8 bg-white"
         >
-            <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium ${styleClass}`}>
-                {label}
-            </span>
-            <span className="text-lg font-serif text-[#0F172A]">{value}</span>
+            <Go
+                to={to}
+                className="h-full flex items-center justify-between gap-2 px-4 py-3.5 rounded-xl border border-[#0F172A]/8 bg-white"
+            >
+                <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium ${styleClass}`}>
+                    {label}
+                </span>
+                <span className="text-lg font-serif text-[#0F172A]">{value}</span>
+            </Go>
         </motion.div>
     );
 }
@@ -230,12 +279,12 @@ export default function DashboardPage() {
     }
 
     const typeStats = [
-        { key: "trek_events", label: "Trek" },
+        { key: "trek_events", label: "Trek", type: "trek" },
         // UI copy change: "Tour" is the display label; analytics key remains trip_events.
-        { key: "trip_events", label: "Tour" },
-        { key: "adventure_events", label: "Adventure" },
-        { key: "peak_events", label: "Peak" },
-        { key: "special_events", label: "Special Event" },
+        { key: "trip_events", label: "Tour", type: "trip" },
+        { key: "adventure_events", label: "Adventure", type: "adventure" },
+        { key: "peak_events", label: "Peak", type: "peak" },
+        { key: "special_events", label: "Special Event", type: "special event" },
     ].map((t) => ({ ...t, value: meta[t.key] ?? 0 }));
     const maxTypeValue = Math.max(1, ...typeStats.map((t) => t.value));
 
@@ -274,6 +323,7 @@ export default function DashboardPage() {
                     <StatCard
                         icon={<IconCalendar />}
                         label="Total events"
+                        to={EVENTS}
                         value={meta.total_events}
                         tint="bg-[#0F3D91]/[0.06] text-[#0F172A]"
                         delay={0}
@@ -281,6 +331,7 @@ export default function DashboardPage() {
                     <StatCard
                         icon={<IconCheck />}
                         label="Published"
+                        to={eventsLink({ status: "published" })}
                         value={meta.published_events}
                         tint="bg-[#15803D]/10 text-[#15803D]"
                         delay={0.04}
@@ -288,6 +339,7 @@ export default function DashboardPage() {
                     <StatCard
                         icon={<IconDraft />}
                         label="Draft"
+                        to={eventsLink({ status: "draft" })}
                         value={meta.draft_events}
                         tint="bg-[#1E4FB4]/10 text-[#1E4FB4]"
                         delay={0.08}
@@ -295,6 +347,7 @@ export default function DashboardPage() {
                     <StatCard
                         icon={<IconArchive />}
                         label="Archived"
+                        to={eventsLink({ status: "archived" })}
                         value={meta.archived_events}
                         tint="bg-[#5B6475]/10 text-[#5B6475]"
                         delay={0.12}
@@ -308,25 +361,29 @@ export default function DashboardPage() {
                         <Section title="Event states" description="Where events currently stand.">
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                 <StatePill
-                                    label="Upcoming"
+                                    label="Coming soon"
+                                    to={eventsLink({ state: "Upcoming" })}
                                     value={meta.upcoming_events}
                                     styleClass="bg-[#0F3D91]/[0.06] text-[#0F172A]/70 border border-[#0F172A]/15"
                                     delay={0}
                                 />
                                 <StatePill
                                     label="In Progress"
+                                    to={eventsLink({ state: "In Progress" })}
                                     value={meta.in_progress_events}
                                     styleClass="bg-[#1E4FB4]/10 text-[#1E4FB4] border border-[#1E4FB4]/30"
                                     delay={0.04}
                                 />
                                 <StatePill
                                     label="Completed"
+                                    to={eventsLink({ state: "Completed" })}
                                     value={meta.completed_events}
                                     styleClass="bg-[#5B6475]/10 text-[#5B6475] border border-[#5B6475]/20"
                                     delay={0.08}
                                 />
                                 <StatePill
                                     label="Sold Out"
+                                    to={eventsLink({ state: "Sold Out" })}
                                     value={meta.sold_out_events}
                                     styleClass="bg-[#C2362F]/[0.08] text-[#C2362F] border border-[#C2362F]/20"
                                     delay={0.12}
@@ -336,12 +393,13 @@ export default function DashboardPage() {
 
                         {/* Event types */}
                         <Section title="Events by type" description="Breakdown across event categories.">
-                            <div className="space-y-4">
+                            <div className="space-y-1">
                                 {typeStats.map((t, i) => (
                                     <BarRow
                                         key={t.key}
                                         label={t.label}
                                         value={t.value}
+                                        to={eventsLink({ type: t.type })}
                                         max={maxTypeValue}
                                         barClass={TYPE_BAR_COLORS[i % TYPE_BAR_COLORS.length]}
                                         delay={i * 0.05}
@@ -358,12 +416,13 @@ export default function DashboardPage() {
                             {labelEntries.length === 0 ? (
                                 <p className="text-sm text-[#5B6475]/60">No labels assigned yet.</p>
                             ) : (
-                                <div className="space-y-4">
+                                <div className="space-y-1">
                                     {labelEntries.map(([label, value], i) => (
                                         <BarRow
                                             key={label}
                                             label={label}
                                             value={value}
+                                            to={eventsLink({ label })}
                                             max={maxLabelValue}
                                             barClass="bg-[#1E4FB4]"
                                             delay={i * 0.04}
@@ -378,6 +437,7 @@ export default function DashboardPage() {
                                     <StatCard
                                         icon={<IconUsers />}
                                         label="Total users"
+                        to={USERS}
                                         value={userMeta.total_users}
                                         tint="bg-[#0F3D91]/[0.06] text-[#0F172A]"
                                         delay={0}
@@ -385,6 +445,7 @@ export default function DashboardPage() {
                                     <StatCard
                                         icon={<IconShieldCheck />}
                                         label="Verified"
+                        to={USERS}
                                         value={userMeta.verified_users}
                                         tint="bg-[#15803D]/10 text-[#15803D]"
                                         delay={0.04}
@@ -394,24 +455,28 @@ export default function DashboardPage() {
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                     <StatePill
                                         label="Active"
+                                        to={USERS}
                                         value={userMeta.active_users}
                                         styleClass="bg-[#15803D]/10 text-[#15803D] border border-[#15803D]/25"
                                         delay={0}
                                     />
                                     <StatePill
                                         label="Inactive"
+                                        to={USERS}
                                         value={userMeta.inactive_users}
                                         styleClass="bg-[#5B6475]/10 text-[#5B6475] border border-[#5B6475]/20"
                                         delay={0.04}
                                     />
                                     <StatePill
                                         label="With email"
+                                        to={USERS}
                                         value={userMeta.users_with_email}
                                         styleClass="bg-[#1E4FB4]/10 text-[#1E4FB4] border border-[#1E4FB4]/30"
                                         delay={0.08}
                                     />
                                     <StatePill
                                         label="Without email"
+                                        to={USERS}
                                         value={userMeta.users_without_email}
                                         styleClass="bg-[#C2362F]/[0.08] text-[#C2362F] border border-[#C2362F]/20"
                                         delay={0.12}
@@ -431,30 +496,9 @@ export default function DashboardPage() {
                                 Events
                             </p>
                             <div className="space-y-3 mb-5">
-                                <div className="flex items-center justify-between px-4 py-3.5 rounded-xl border border-[#0F172A]/8">
-                                    <span className="text-sm text-[#0F172A]/80 flex items-center gap-2">
-                                        <IconTrend /> Today
-                                    </span>
-                                    <span className="text-lg font-serif text-[#0F172A]">
-                                        {meta.created_today}
-                                    </span>
-                                </div>
-                                <div className="flex items-center justify-between px-4 py-3.5 rounded-xl border border-[#0F172A]/8">
-                                    <span className="text-sm text-[#0F172A]/80 flex items-center gap-2">
-                                        <IconTrend /> This week
-                                    </span>
-                                    <span className="text-lg font-serif text-[#0F172A]">
-                                        {meta.created_this_week}
-                                    </span>
-                                </div>
-                                <div className="flex items-center justify-between px-4 py-3.5 rounded-xl border border-[#0F172A]/8">
-                                    <span className="text-sm text-[#0F172A]/80 flex items-center gap-2">
-                                        <IconTrend /> This month
-                                    </span>
-                                    <span className="text-lg font-serif text-[#0F172A]">
-                                        {meta.created_this_month}
-                                    </span>
-                                </div>
+                                <ActivityRow icon={<IconTrend />} label="Today" value={meta.created_today} to={eventsLink({ created: "today" })} />
+                                <ActivityRow icon={<IconTrend />} label="This week" value={meta.created_this_week} to={eventsLink({ created: "week" })} />
+                                <ActivityRow icon={<IconTrend />} label="This month" value={meta.created_this_month} to={eventsLink({ created: "month" })} />
                             </div>
 
                             {userMeta && (
@@ -463,30 +507,9 @@ export default function DashboardPage() {
                                         Users
                                     </p>
                                     <div className="space-y-3">
-                                        <div className="flex items-center justify-between px-4 py-3.5 rounded-xl border border-[#0F172A]/8">
-                                            <span className="text-sm text-[#0F172A]/80 flex items-center gap-2">
-                                                <IconUsers /> Today
-                                            </span>
-                                            <span className="text-lg font-serif text-[#0F172A]">
-                                                {userMeta.new_users_today}
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center justify-between px-4 py-3.5 rounded-xl border border-[#0F172A]/8">
-                                            <span className="text-sm text-[#0F172A]/80 flex items-center gap-2">
-                                                <IconUsers /> This week
-                                            </span>
-                                            <span className="text-lg font-serif text-[#0F172A]">
-                                                {userMeta.new_users_this_week}
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center justify-between px-4 py-3.5 rounded-xl border border-[#0F172A]/8">
-                                            <span className="text-sm text-[#0F172A]/80 flex items-center gap-2">
-                                                <IconUsers /> This month
-                                            </span>
-                                            <span className="text-lg font-serif text-[#0F172A]">
-                                                {userMeta.new_users_this_month}
-                                            </span>
-                                        </div>
+                                        <ActivityRow icon={<IconUsers />} label="Today" value={userMeta.new_users_today} to={USERS} />
+                                        <ActivityRow icon={<IconUsers />} label="This week" value={userMeta.new_users_this_week} to={USERS} />
+                                        <ActivityRow icon={<IconUsers />} label="This month" value={userMeta.new_users_this_month} to={USERS} />
                                     </div>
                                 </>
                             )}
