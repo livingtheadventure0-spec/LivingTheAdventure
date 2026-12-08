@@ -175,7 +175,7 @@ export async function downloadEventPdf(event, schedules = []) {
         .map((url, index) => ({ url, index }))
         .filter(({ url }) => url && url !== heroUrl)
         .slice(0, 6);
-    const viaApi = (which, i = 0) => (event.id ? apiUrl(`/events/${event.id}/pdf-image?which=${which}&i=${i}`) : null);
+    const viaApi = (which, i = 0) => (event.id ? apiUrl(`/events/${event.id}/pdf-image?which=${which}&i=${i}&v=2`) : null);
 
     const [hero, logo, qr, ...gallery] = await Promise.all([
         toDataUrl(heroUrl, { maxWidth: 1600, fallback: heroUrl && viaApi("hero") }),
