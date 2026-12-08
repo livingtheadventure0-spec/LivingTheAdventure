@@ -220,7 +220,12 @@ def event_pdf_image(
         raise
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Could not load the photo") from exc
-    return Response(content=jpeg, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff"})
+    return Response(content=jpeg, media_type="image/jpeg", headers={
+        # "private": only the visitor's browser may keep it. A shared (Vercel CDN) copy
+        # would keep whatever CORS answer the first caller got and block other sites.
+        "Cache-Control": "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @router.get("/{event_id}/share-image.jpg", include_in_schema=False)
