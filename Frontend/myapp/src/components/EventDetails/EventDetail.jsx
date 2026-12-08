@@ -8,6 +8,11 @@ import StarCard from "./components/Widgets/StarCard.jsx";
 import Itinerary from "./components/Widgets/ItineraryFlow.jsx";
 import InclusionsExclusions from "./components/Widgets/InclusionsExclusions.jsx";
 import { downloadEventPdf } from "../../utils/eventPdf.js";
+
+const PDF_RETRY_KEY = "lta-pdf-after-reload";
+const isOldFilesError = (error) =>
+    /dynamically imported module|importing a module script failed|error loading dynamically imported|loading chunk|chunkloaderror|module script/i
+        .test(String(error?.message || error));
 import Policy from "./components/Widgets/Policy.jsx";
 
 import fetchEventByID from "./components/FetchEventByID.jsx";
@@ -47,8 +52,17 @@ function EventDetail() {
         setPdfState("loading");
         try {
             await downloadEventPdf(event, eventSchedules.length ? eventSchedules : eventSchedule);
+            sessionStorage.removeItem(PDF_RETRY_KEY);
             setPdfState("idle");
         } catch (error) {
+            // Page opened before a website update: the PDF maker's old files are gone.
+            // Reload once and make the PDF straight after (see the effect below).
+            if (isOldFilesError(error) && !sessionStorage.getItem(PDF_RETRY_KEY)) {
+                sessionStorage.setItem(PDF_RETRY_KEY, JSON.stringify({ id: String(id), at: Date.now() }));
+                window.location.reload();
+                return;
+            }
+            sessionStorage.removeItem(PDF_RETRY_KEY);
             console.error("PDF download failed:", error);
             setPdfState("error");
         }
@@ -63,6 +77,23 @@ function EventDetail() {
 
     const [eventSchedule, setEventSchedule] = useState(null);
     const [eventSchedules, setEventSchedules] = useState([]);
+
+    // After the reload above: make the PDF the customer asked for.
+    const pdfRetryDone = useRef(false);
+    useEffect(() => {
+        if (!event || pdfRetryDone.current) return undefined;
+        let wanted = null;
+        try { wanted = JSON.parse(sessionStorage.getItem(PDF_RETRY_KEY) || "null"); } catch { /* ignore */ }
+        if (!wanted || wanted.used || wanted.id !== String(id) || Date.now() - wanted.at > 60000) return undefined;
+        const timer = setTimeout(() => { // let the dates load first
+            if (pdfRetryDone.current) return;
+            pdfRetryDone.current = true;
+            sessionStorage.setItem(PDF_RETRY_KEY, JSON.stringify({ ...wanted, used: true }));
+            handleDownloadPdf();
+        }, 1200);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [event, id]);
 
     // ?date=<schedule id> (from "Upcoming dates" or a "Seats are open" email) picks that date.
     const [searchParams] = useSearchParams();
