@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { FaCheckCircle, FaTag } from "react-icons/fa";
 
+import { couponRules, fetchMyCoupons } from "../../../../api/coupons.js";
 import { checkCoupon } from "../utils/payment.js";
 import { money } from "../utils/pricing.js";
 
@@ -12,7 +13,20 @@ function CouponBox({ user, event, schedule, pickup, people, coupon, onChange }) 
     const [code, setCode] = useState("");
     const [checking, setChecking] = useState(false);
     const [error, setError] = useState("");
+    const [offers, setOffers] = useState([]); // coupons made for this customer that work on this trip
+    const [applying, setApplying] = useState("");
     const lastRequest = useRef(0);
+
+    const eventId = event?.event_id;
+    useEffect(() => {
+        if (!user || !eventId) return undefined;
+        let cancelled = false;
+        (async () => {
+            const list = await fetchMyCoupons(await user.getIdToken(), eventId);
+            if (!cancelled) setOffers(list);
+        })();
+        return () => { cancelled = true; };
+    }, [user, eventId]);
 
     const ask = async (typed) => {
         const id = ++lastRequest.current;
@@ -46,6 +60,22 @@ function CouponBox({ user, event, schedule, pickup, people, coupon, onChange }) 
             setError(err.message);
         } finally {
             setChecking(false);
+        }
+    };
+
+    const applyOffer = async (offerCode) => {
+        setError("");
+        setApplying(offerCode);
+        try {
+            const result = await ask(offerCode);
+            if (result) {
+                onChange(result);
+                setCode("");
+            }
+        } catch (err) {
+            setError(`${offerCode}: ${err.message}`);
+        } finally {
+            setApplying("");
         }
     };
 
@@ -102,6 +132,50 @@ function CouponBox({ user, event, schedule, pickup, people, coupon, onChange }) 
         );
     }
 
+    const offerList = offers.length > 0 && (
+        <div className="mt-3">
+            <p className="text-xs font-medium text-gray-300">Offers for you</p>
+            <ul className="mt-2 space-y-2">
+                {offers.map((o) => (
+                    <li key={o.code} className="flex items-center gap-3 rounded-lg border border-dashed border-white/20 bg-white/[0.03] px-3 py-2.5">
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm text-white">
+                                <span className="font-mono font-semibold tracking-wide">{o.code}</span>
+                                <span className="text-gray-300"> · {o.offer}</span>
+                            </p>
+                            {couponRules(o) && <p className="mt-0.5 text-[11px] text-gray-500">{couponRules(o)}</p>}
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => applyOffer(o.code)}
+                            disabled={Boolean(applying) || checking}
+                            className="shrink-0 rounded-md border border-white/25 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:border-white/60 hover:bg-white/10 disabled:cursor-wait disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/60"
+                        >
+                            {applying === o.code ? "Applying…" : "Apply"}
+                        </button>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+
+    if (!open && offers.length > 0) {
+        return (
+            <div>
+                <button
+                    type="button"
+                    onClick={() => setOpen(true)}
+                    className="inline-flex items-center gap-2 rounded-md py-1 text-sm font-medium text-gray-300 underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/60"
+                >
+                    <FaTag className="text-xs" aria-hidden="true" />
+                    Have a coupon code?
+                </button>
+                {offerList}
+                {error && <p role="alert" className="mt-2 text-xs text-red-400">{error}</p>}
+            </div>
+        );
+    }
+
     if (!open) {
         return (
             <button
@@ -134,7 +208,7 @@ function CouponBox({ user, event, schedule, pickup, people, coupon, onChange }) 
                         autoComplete="off"
                         autoCorrect="off"
                         spellCheck={false}
-                        autoFocus
+                        autoFocus={offers.length === 0}
                         aria-invalid={Boolean(error)}
                         aria-describedby="coupon-code-help"
                         className={`w-full rounded-lg border bg-black py-3 pl-10 pr-3 font-mono text-sm tracking-wide text-white outline-none transition-colors placeholder:font-sans placeholder:tracking-normal placeholder:text-gray-600 focus:border-white/50 ${error ? "border-red-500/60" : "border-white/15"}`}
@@ -151,6 +225,7 @@ function CouponBox({ user, event, schedule, pickup, people, coupon, onChange }) 
             <p id="coupon-code-help" role={error ? "alert" : undefined} className={`mt-2 text-xs ${error ? "text-red-400" : "text-gray-500"}`}>
                 {error || "Codes are checked for this trip, date and group size."}
             </p>
+            {offerList}
         </form>
     );
 }

@@ -2,6 +2,7 @@
 // browser and downloads it as a real .pdf file (no print dialog, no pop-ups).
 // The PDF library is loaded only when the button is tapped.
 import whiteLogo from "../assets/livinglogowhite.png";
+import { apiUrl } from "../api/config.js";
 
 const SITE_URL = "https://www.livingtheadventure.in";
 const PHONE_DISPLAY = "+91 93077 85807";
@@ -123,9 +124,15 @@ function buildBatches(schedules) {
     return { rows: rows.slice(0, 14), discount };
 }
 
-/** Load any image (also WebP) and re-encode it as a compact JPEG/PNG data URL the PDF can embed. */
-async function toDataUrl(url, { maxWidth = 1400, type = "image/jpeg", quality = 0.82 } = {}) {
-    if (!url) return null;
+/** Load any image (also WebP) and re-encode it as a compact JPEG/PNG data URL the PDF can embed.
+ * The photo CDN sometimes answers without CORS headers (the browser then blocks the
+ * photo and the PDF had an empty cover); `fallback` is our API's copy of the same photo. */
+async function toDataUrl(url, { maxWidth = 1400, type = "image/jpeg", quality = 0.82, fallback } = {}) {
+    const direct = url ? await encodeImage(url, { maxWidth, type, quality }) : null;
+    return direct || (fallback ? encodeImage(fallback, { maxWidth, type, quality }) : null);
+}
+
+async function encodeImage(url, { maxWidth, type, quality }) {
     try {
         const response = await fetch(url, { mode: "cors", cache: "no-store" });
         if (!response.ok) return null;
@@ -163,15 +170,18 @@ export async function downloadEventPdf(event, schedules = []) {
     const eventUrl = `${SITE_URL}/eventDetails/${event.id ?? event.event_id ?? ""}`;
     const title = clean(event.title) || "Event details";
     const heroUrl = event.cover_image_url || event.poster_horizontal_1_url || event.poster_vertical_3_url;
+    // Keep each photo's place in the event's gallery list (the API fallback asks for it by number).
     const galleryUrls = (Array.isArray(event.gallery_image_urls) ? event.gallery_image_urls : [])
-        .filter((url) => url && url !== heroUrl)
+        .map((url, index) => ({ url, index }))
+        .filter(({ url }) => url && url !== heroUrl)
         .slice(0, 6);
+    const viaApi = (which, i = 0) => (event.id ? apiUrl(`/events/${event.id}/pdf-image?which=${which}&i=${i}`) : null);
 
     const [hero, logo, qr, ...gallery] = await Promise.all([
-        toDataUrl(heroUrl, { maxWidth: 1600 }),
+        toDataUrl(heroUrl, { maxWidth: 1600, fallback: heroUrl && viaApi("hero") }),
         toDataUrl(new URL(whiteLogo, window.location.origin).href, { maxWidth: 400, type: "image/png" }),
         QRCode.toDataURL(eventUrl, { margin: 1, width: 360, color: { dark: "#0B0F14", light: "#FFFFFF" } }).catch(() => null),
-        ...galleryUrls.map((url) => toDataUrl(url, { maxWidth: 700, quality: 0.78 })),
+        ...galleryUrls.map(({ url, index }) => toDataUrl(url, { maxWidth: 700, quality: 0.78, fallback: viaApi("gallery", index) })),
     ]);
 
     const { rows: batches, discount } = buildBatches(scheduleList);

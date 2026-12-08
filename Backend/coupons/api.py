@@ -1,6 +1,7 @@
 """Coupon codes.
 
 Website:  POST /coupons/check   (signed-in customer: does this code work, and how much off?)
+          GET  /coupons/mine    (signed-in customer: offers they can use, for Profile and checkout)
 Admin:    GET/POST /coupons, PUT/PATCH/DELETE /coupons/{id}   area "bookings"
 The code is applied for real when the payment order is made
 (payment/service/service.py, CreateOrderRequest.coupon_code).
@@ -13,6 +14,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from admin.model.model import Admin
@@ -20,9 +22,16 @@ from admin.service.access import require_area
 from authentication.service.service import firebase_auth_dep
 from coupons.model import Coupon
 from coupons.service import (
+    AUDIENCE_LABELS,
+    AUDIENCES,
     CODE_RE,
     USED_STATUSES,
+    audience_count,
+    audience_of,
     check_coupon,
+    _uuids,
+    fmt_day,
+    is_for_user,
     normalize_code,
     offer_text,
     status_of,
@@ -54,6 +63,10 @@ class CouponIn(BaseModel):
     max_uses: Optional[int] = Field(None, ge=1)
     per_customer: Optional[int] = Field(1, ge=1)
     is_active: bool = True
+    audience: Literal[AUDIENCES] = "everyone"  # type: ignore[valid-type]
+    audience_event_ids: Optional[list[str]] = None
+    audience_user_ids: Optional[list[str]] = Field(None, max_length=500)
+    show_to_customers: bool = False
 
 
 class ActiveIn(BaseModel):
@@ -104,6 +117,70 @@ def check(payload: CheckIn, decoded=Depends(firebase_auth_dep), db: Session = De
     }
 
 
+@router.get("/mine")
+def my_coupons(
+    event_id: Optional[UUID] = None,
+    decoded=Depends(firebase_auth_dep),
+    db: Session = Depends(get_db),
+):
+    """Offers this customer can use now (only coupons marked "show to customers").
+    With event_id: only the ones that work for that trip."""
+    user = get_current_user(decoded, db)
+    today = today_ist()
+    coupons = (
+        db.query(Coupon)
+        .filter(Coupon.is_active.is_(True), Coupon.show_to_customers.is_(True))
+        .filter(or_(Coupon.starts_on.is_(None), Coupon.starts_on <= today))
+        .filter(or_(Coupon.ends_on.is_(None), Coupon.ends_on >= today))
+        .order_by(Coupon.ends_on.asc().nullslast(), Coupon.created_at.desc())
+        .all()
+    )
+    if not coupons:
+        return {"coupons": []}
+
+    codes = [c.code for c in coupons]
+    used_all = dict(
+        db.query(Booking.coupon_code, func.count(Booking.id))
+        .filter(Booking.coupon_code.in_(codes), Booking.booking_status.in_(USED_STATUSES))
+        .group_by(Booking.coupon_code)
+        .all()
+    )
+    used_mine = dict(
+        db.query(Booking.coupon_code, func.count(Booking.id))
+        .filter(
+            Booking.coupon_code.in_(codes),
+            Booking.user_id == user.user_id,
+            Booking.booking_status.in_(USED_STATUSES),
+        )
+        .group_by(Booking.coupon_code)
+        .all()
+    )
+    titles = _titles(db)
+    out = []
+    for c in coupons:
+        if c.max_uses is not None and used_all.get(c.code, 0) >= c.max_uses:
+            continue
+        if c.per_customer is not None and used_mine.get(c.code, 0) >= c.per_customer:
+            continue
+        trips = [str(e) for e in (c.event_ids or [])]
+        if event_id and trips and str(event_id) not in trips:
+            continue
+        if not is_for_user(db, c, user.user_id):
+            continue
+        out.append({
+            "code": c.code,
+            "offer": offer_text(c),
+            "description": c.description,
+            "ends_on": c.ends_on,
+            "ends_text": f"Valid till {fmt_day(c.ends_on)}" if c.ends_on else None,
+            "min_people": c.min_people,
+            "min_amount": c.min_amount,
+            "event_ids": trips,
+            "event_titles": [titles[e] for e in trips if e in titles],
+        })
+    return {"coupons": out}
+
+
 # ------------------------------------------------------------------
 # Admin
 # ------------------------------------------------------------------
@@ -123,6 +200,16 @@ def _clean(payload: CouponIn) -> dict:
     data["event_ids"] = sorted({str(e) for e in payload.event_ids or []}) or None
     if payload.discount_type == "fixed":
         data["max_discount"] = None
+    data["audience_event_ids"] = sorted({str(e) for e in payload.audience_event_ids or []}) or None
+    data["audience_user_ids"] = sorted({str(u) for u in payload.audience_user_ids or []}) or None
+    if payload.audience == "booked_events" and not data["audience_event_ids"]:
+        raise HTTPException(status_code=400, detail="Pick at least one trip for \"People who booked these trips\".")
+    if payload.audience == "selected" and not data["audience_user_ids"]:
+        raise HTTPException(status_code=400, detail="Add at least one customer for \"Chosen customers\".")
+    if payload.audience != "booked_events":
+        data["audience_event_ids"] = None
+    if payload.audience != "selected":
+        data["audience_user_ids"] = None
     return data
 
 
@@ -179,6 +266,12 @@ def _dict(c: Coupon, usage: dict, titles: dict) -> dict:
         "max_uses": c.max_uses,
         "per_customer": c.per_customer,
         "is_active": c.is_active,
+        "audience": audience_of(c),
+        "audience_label": AUDIENCE_LABELS[audience_of(c)],
+        "audience_event_ids": c.audience_event_ids or [],
+        "audience_event_titles": [titles.get(e, "Deleted trip") for e in (c.audience_event_ids or [])],
+        "audience_user_ids": c.audience_user_ids or [],
+        "show_to_customers": bool(c.show_to_customers),
         "created_by": c.created_by,
         "created_at": c.created_at,
         "offer": offer_text(c),
@@ -205,6 +298,53 @@ def list_coupons(db: Session = Depends(get_db), _: str = Depends(ADMIN)):
         for e in db.query(Event.event_id, Event.title, Event.status).filter(Event.event_id.isnot(None)).order_by(Event.title).all()
     ]
     return {"coupons": [_dict(c, usage, titles) for c in coupons], "trips": trips, "today": today_ist()}
+
+
+class AudienceIn(BaseModel):
+    audience: Literal[AUDIENCES] = "everyone"  # type: ignore[valid-type]
+    audience_event_ids: Optional[list[str]] = None
+    audience_user_ids: Optional[list[str]] = None
+
+
+@router.post("/audience-count")
+def count_audience(payload: AudienceIn, db: Session = Depends(get_db), _: str = Depends(ADMIN)):
+    """How many customers a coupon with this audience would reach (None = everyone)."""
+    probe = Coupon(
+        audience=payload.audience,
+        audience_event_ids=payload.audience_event_ids or [],
+        audience_user_ids=payload.audience_user_ids or [],
+    )
+    return {"count": audience_count(db, probe), "label": AUDIENCE_LABELS[payload.audience]}
+
+
+def _customer(u: User) -> dict:
+    name = " ".join(p.strip() for p in (u.first_name, u.last_name) if p and p.strip())
+    return {"user_id": str(u.user_id), "name": name or "Customer", "phone": u.phone, "email": u.email}
+
+
+@router.get("/customers")
+def find_customers(q: str = "", ids: str = "", db: Session = Depends(get_db), _: str = Depends(ADMIN)):
+    """Customer picker for "Chosen customers": search by name / phone / email, or look up ids."""
+    if ids:
+        wanted = _uuids(ids.split(",")[:500])
+        rows = db.query(User).filter(User.user_id.in_(wanted)).all()
+        return {"customers": [_customer(u) for u in rows]}
+    q = q.strip()
+    if len(q) < 2:
+        return {"customers": []}
+    like = f"%{q}%"
+    rows = (
+        db.query(User)
+        .filter(or_(
+            User.first_name.ilike(like), User.last_name.ilike(like),
+            User.phone.ilike(like), User.email.ilike(like),
+            func.concat(User.first_name, " ", User.last_name).ilike(like),
+        ))
+        .order_by(User.first_name)
+        .limit(15)
+        .all()
+    )
+    return {"customers": [_customer(u) for u in rows]}
 
 
 @router.post("")

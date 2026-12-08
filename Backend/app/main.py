@@ -68,6 +68,11 @@ _COLUMN_UPGRADES = (
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS coupon_code VARCHAR",
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS coupon_discount DOUBLE PRECISION",
     "CREATE INDEX IF NOT EXISTS ix_bookings_coupon_code ON bookings (coupon_code)",
+    # Coupons for a group of customers, shown in their Profile and at checkout.
+    "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS audience VARCHAR DEFAULT 'everyone'",
+    "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS audience_event_ids JSON",
+    "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS audience_user_ids JSON",
+    "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS show_to_customers BOOLEAN DEFAULT FALSE",
     # Pay part now, rest later (see part_payment/).
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_plan VARCHAR",
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS advance_amount DOUBLE PRECISION",

@@ -31,6 +31,14 @@ class Coupon(Base):
     max_uses = Column(Integer, nullable=True)  # total paid bookings allowed; None = no limit
     per_customer = Column(Integer, nullable=True, default=1)  # None = no limit
 
+    # Who can use it (and sees it in their Profile / at checkout when show_to_customers):
+    #   everyone | booked_events (paid for one of audience_event_ids) | reviewed (wrote a review)
+    #   | past_customers (any paid trip) | new_customers (no paid trip yet) | selected (audience_user_ids)
+    audience = Column(String, nullable=True, default="everyone")
+    audience_event_ids = Column(JSON, nullable=True)
+    audience_user_ids = Column(JSON, nullable=True)
+    show_to_customers = Column(Boolean, nullable=True, default=False)
+
     is_active = Column(Boolean, nullable=False, default=True)
     created_by = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
