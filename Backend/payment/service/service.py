@@ -16,7 +16,7 @@ from upload.s3 import private_media_url
 
 from payment.service.booking_email import send_booking_confirmation
 from coupons.service import check_coupon
-from part_payment.service import balance_info, get_settings as get_part_settings, plan_for
+from part_payment.service import balance_info, plan_for, settings_for_event as part_settings_for_event
 from datetime import date
 
 from payment.utils.utils import (
@@ -202,7 +202,7 @@ def create_payment_order(
     plan = None
     if getattr(payload, "pay_mode", "FULL") == "PART":
         plan = plan_for(
-            get_part_settings(db),
+            part_settings_for_event(db, payload.event_id),
             (schedule_data.get("basic_details") or {}).get("start_datetime"),
             final_amount,
             payload.number_of_people,

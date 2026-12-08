@@ -110,6 +110,8 @@ export default function PartPaymentsPage() {
 
         {data && <SettingsCard initial={data.settings} onSaved={(settings) => setData((d) => ({ ...d, settings }))} />}
 
+        {data && <EventOverrides siteKey={JSON.stringify(data.settings)} />}
+
         {data && (
           <>
             <div className="pp-stats" style={{ margin: "18px 0 16px" }}>
@@ -238,6 +240,41 @@ function SettingsCard({ initial, onSaved }) {
         It isn't offered when the trip is too close for that, or when the advance would be almost the full price.
       </p>
       {note?.text && <p role="status" style={{ margin: "10px 0 0", fontSize: 12, fontWeight: 600, color: note.ok ? C.green : C.red }}>{note.text}</p>}
+    </section>
+  );
+}
+
+// Events that don't just follow the switch above (set on each event's admin page).
+function EventOverrides({ siteKey }) {
+  const [list, setList] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    API.get("/part-payment/admin/events")
+      .then(({ data }) => { if (!cancelled) setList(Array.isArray(data) ? data : []); })
+      .catch(() => { if (!cancelled) setList([]); });
+    return () => { cancelled = true; };
+  }, [siteKey]);
+
+  return (
+    <section style={{ marginTop: 12, background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: "14px 18px" }}>
+      <div style={{ fontSize: 13, fontWeight: 700 }}>Events with their own setting</div>
+      <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>
+        Open an event in Events and use its Part payment box to turn this on or off just for that event.
+      </div>
+      {list === null ? null : list.length === 0 ? (
+        <div style={{ fontSize: 12, color: C.muted, marginTop: 10 }}>None yet: every event follows the switch above.</div>
+      ) : (
+        <ul style={{ listStyle: "none", margin: "10px 0 0", padding: 0, display: "grid", gap: 6 }}>
+          {list.map((e) => (
+            <li key={e.event_id} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between", padding: "8px 10px", border: `1px solid ${C.border}`, borderRadius: 10 }}>
+              <Link to={`/admin/events/${e.event_id}`} style={{ color: "inherit", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>{e.title}</Link>
+              <span style={{ fontSize: 12, fontWeight: 600, color: e.effective.enabled ? C.green : C.muted }}>
+                {e.effective.enabled ? `On · ${money(e.effective.advance_per_person)}/person · rest ${e.effective.due_days_before} days before` : "Off for this event"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
