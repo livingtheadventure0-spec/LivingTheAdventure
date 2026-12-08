@@ -54,9 +54,9 @@ function BookingSection({
 
     useEffect(() => {
         let mounted = true;
-        fetchPartSettings().then((data) => { if (mounted) setPartSettings(data); });
+        fetchPartSettings(event?.event_id).then((data) => { if (mounted) setPartSettings(data); });
         return () => { mounted = false; };
-    }, []);
+    }, [event?.event_id]);
 
 
     // Email for the booking confirmation (saved to the profile).

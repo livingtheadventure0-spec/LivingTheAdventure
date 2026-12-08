@@ -127,16 +127,17 @@ export const checkCoupon = async ({ code, event_id, schedule_id, pickup_uuid, nu
 // Pay part now, rest later
 // ---------------------------------------------------------
 
-let partSettings = null;
+const partSettings = new Map();
 
-// Is part payment on, and how much is the advance? (asked once per visit)
-export const fetchPartSettings = () => {
-    if (!partSettings) {
-        partSettings = axios.get(apiUrl("/part-payment/settings"))
+// Is part payment on for this event, and how much is the advance? (asked once per visit per event)
+export const fetchPartSettings = (eventId) => {
+    const key = eventId || "site";
+    if (!partSettings.has(key)) {
+        partSettings.set(key, axios.get(apiUrl("/part-payment/settings"), { params: eventId ? { event_id: eventId } : {} })
             .then(({ data }) => data)
-            .catch(() => { partSettings = null; return { enabled: false }; });
+            .catch(() => { partSettings.delete(key); return { enabled: false }; }));
     }
-    return partSettings;
+    return partSettings.get(key);
 };
 
 const balanceError = (err, fallback) => {

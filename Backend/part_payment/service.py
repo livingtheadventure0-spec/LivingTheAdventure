@@ -49,6 +49,70 @@ def save_settings(db: Session, values: dict, by: Optional[str]) -> dict:
     return get_settings(db)
 
 
+# ------------------------------------------------------------------
+# Per event: follow the site switch, or turn it on/off just for one event,
+# optionally with its own advance and due days.
+# Stored as site_settings["part_payment_events"] = {event_uuid: {...}}.
+# ------------------------------------------------------------------
+
+EVENTS_KEY = "part_payment_events"
+EVENT_MODES = ("default", "on", "off")
+
+
+def get_event_overrides(db: Session) -> dict:
+    row = db.get(SiteSetting, EVENTS_KEY)
+    return dict(row.value) if row and isinstance(row.value, dict) else {}
+
+
+def get_event_override(db: Session, event_id) -> dict:
+    saved = get_event_overrides(db).get(str(event_id)) or {}
+    mode = saved.get("mode") if saved.get("mode") in EVENT_MODES else "default"
+    return {
+        "mode": mode,
+        "advance_per_person": int(saved["advance_per_person"]) if saved.get("advance_per_person") else None,
+        "due_days_before": int(saved["due_days_before"]) if saved.get("due_days_before") else None,
+    }
+
+
+def save_event_override(db: Session, event_id, values: dict, by: Optional[str]) -> dict:
+    row = db.get(SiteSetting, EVENTS_KEY)
+    if not row:
+        row = SiteSetting(key=EVENTS_KEY)
+        db.add(row)
+    current = dict(row.value) if isinstance(row.value, dict) else {}
+    clean = {
+        "mode": values.get("mode") if values.get("mode") in EVENT_MODES else "default",
+        "advance_per_person": values.get("advance_per_person") or None,
+        "due_days_before": values.get("due_days_before") or None,
+    }
+    if clean == {"mode": "default", "advance_per_person": None, "due_days_before": None}:
+        current.pop(str(event_id), None)  # nothing special: just follow the site switch
+    else:
+        current[str(event_id)] = clean
+    row.value = current  # new dict so the JSON column is saved
+    row.updated_by = by
+    db.commit()
+    return get_event_override(db, event_id)
+
+
+def settings_for_event(db: Session, event_id) -> dict:
+    """The part-payment settings that apply to one event."""
+    out = get_settings(db)
+    if not event_id:
+        return {**out, "source": "site"}
+    override = get_event_override(db, event_id)
+    if override["mode"] == "on":
+        out["enabled"] = True
+    elif override["mode"] == "off":
+        out["enabled"] = False
+    if override["advance_per_person"]:
+        out["advance_per_person"] = override["advance_per_person"]
+    if override["due_days_before"]:
+        out["due_days_before"] = override["due_days_before"]
+    out["source"] = "site" if override["mode"] == "default" and not (override["advance_per_person"] or override["due_days_before"]) else "event"
+    return out
+
+
 def _start_date(start_datetime) -> Optional[date]:
     if not start_datetime:
         return None

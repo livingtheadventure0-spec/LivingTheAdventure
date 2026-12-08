@@ -5,6 +5,7 @@ import API from "../api";
 import { forgetEvents } from "../utils/sharedData";
 import Navbar from "../components/Navbar/NavBar";
 import EventScheduleSection from "../CreateEvent/Eventschedulesection";
+import EventPartPayment from "./EventPartPayment";
 import { downloadEventPdf } from "../utils/eventPdf.js";
 
 const EASE = [0.16, 1, 0.3, 1];
@@ -414,6 +415,8 @@ export default function EventDetailPage() {
                 <div id="dates" className="scroll-mt-24">
                     <EventScheduleSection eventId={event.event_id} />
                 </div>
+
+                <EventPartPayment eventId={event.event_id} />
 
                 {/* Classification */}
                 <Section title="Classification & requirements">

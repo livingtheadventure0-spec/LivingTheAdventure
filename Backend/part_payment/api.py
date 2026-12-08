@@ -1,9 +1,11 @@
 """Pay part now, rest later.
 
-Website:  GET  /part-payment/settings                 (is it on, advance, due days)
+Website:  GET  /part-payment/settings[?event_id=]     (is it on, advance, due days; per event)
           POST /part-payment/{booking_id}/order        (Razorpay order for the balance)
           POST /part-payment/{booking_id}/verify       (check that payment, mark fully paid)
 Admin:    PUT  /part-payment/settings                  area "bookings" (the on/off switch)
+          GET/PUT /part-payment/event/{event_id}       area "events" or "bookings" (one event: same / on / off)
+          GET  /part-payment/admin/events              area "events" or "bookings" (events with their own setting)
           GET  /part-payment/admin/due                 area "bookings" (who still owes money)
           POST /part-payment/admin/{booking_id}/remind area "bookings" (email a reminder)
           POST /part-payment/admin/{booking_id}/mark-paid  area "bookings" (paid by cash / UPI)
@@ -31,7 +33,17 @@ from payment.model.Payment import Payment
 from payment.razorpay_client import get_razorpay_client, get_razorpay_key_id
 from payment.service.booking_email import SITE_URL
 from payment.service.service import get_current_user
-from part_payment.service import balance_info, balance_left, get_settings, save_settings, today_ist
+from part_payment.service import (
+    balance_info,
+    balance_left,
+    get_event_override,
+    get_event_overrides,
+    get_settings,
+    save_event_override,
+    save_settings,
+    settings_for_event,
+    today_ist,
+)
 from schedule.model.model import EventSchedule
 from seat_alerts.email import display_title, trip_dates
 
@@ -44,6 +56,12 @@ class SettingsIn(BaseModel):
     enabled: bool
     advance_per_person: int = Field(..., ge=100, le=100000)
     due_days_before: int = Field(..., ge=1, le=60)
+
+
+class EventSettingsIn(BaseModel):
+    mode: Literal["default", "on", "off"] = "default"
+    advance_per_person: Optional[int] = Field(None, ge=100, le=100000)
+    due_days_before: Optional[int] = Field(None, ge=1, le=60)
 
 
 class VerifyIn(BaseModel):
@@ -159,8 +177,51 @@ def _mark_paid(db: Session, booking: Booking, payment: Payment, *, method: str, 
 
 
 @router.get("/settings")
-def read_settings(db: Session = Depends(get_db)):
+def read_settings(event_id: Optional[str] = None, db: Session = Depends(get_db)):
+    """Site switch, or with ?event_id= the settings that apply to that event."""
+    if event_id:
+        return settings_for_event(db, _uuid(event_id))
     return get_settings(db)
+
+
+EVENT_ADMIN = require_area("events", "bookings")
+
+
+@router.get("/event/{event_id}")
+def read_event_settings(event_id: str, _: str = Depends(EVENT_ADMIN), db: Session = Depends(get_db)):
+    eid = _uuid(event_id)
+    return {"override": get_event_override(db, eid), "site": get_settings(db), "effective": settings_for_event(db, eid)}
+
+
+@router.put("/event/{event_id}")
+def update_event_settings(event_id: str, payload: EventSettingsIn, admin_id: str = Depends(EVENT_ADMIN), db: Session = Depends(get_db)):
+    eid = _uuid(event_id)
+    if not db.query(Event.id).filter(Event.event_id == eid).first():
+        raise HTTPException(status_code=404, detail="Event not found.")
+    admin = load_admin(db, admin_id)
+    override = save_event_override(db, eid, payload.model_dump(), admin.name or admin.email)
+    return {"override": override, "site": get_settings(db), "effective": settings_for_event(db, eid)}
+
+
+@router.get("/admin/events")
+def list_event_settings(_: str = Depends(EVENT_ADMIN), db: Session = Depends(get_db)):
+    """Events that don't simply follow the site switch."""
+    overrides = get_event_overrides(db)
+    if not overrides:
+        return []
+    ids = []
+    for key in overrides:
+        try:
+            ids.append(uuid.UUID(key))
+        except ValueError:
+            continue
+    titles = {str(e.event_id): (e.title, e.id) for e in db.query(Event.event_id, Event.title, Event.id).filter(Event.event_id.in_(ids)).all()}
+    out = []
+    for key in overrides:
+        if key not in titles:
+            continue
+        out.append({"event_id": key, "title": display_title(titles[key][0]), **get_event_override(db, key), "effective": settings_for_event(db, key)})
+    return sorted(out, key=lambda e: e["title"].lower())
 
 
 @router.put("/settings")
