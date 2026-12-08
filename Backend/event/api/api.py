@@ -10,6 +10,7 @@ from app.cache import public_cache
 from database.database import get_db
 from event.model.model import Event
 import json
+from io import BytesIO
 import time
 
 import httpx
@@ -161,6 +162,65 @@ def event_poster_image(event_id: int, db: Session = Depends(get_db)):
     if obj.get("ContentLength") is not None:
         headers["Content-Length"] = str(obj["ContentLength"])
     return StreamingResponse(obj["Body"].iter_chunks(chunk_size=64 * 1024), media_type=content_type, headers=headers)
+
+
+def _pdf_jpeg(image_bytes: bytes, max_width: int) -> bytes:
+    """Re-encode an event photo as a modest JPEG for the PDF guide."""
+    from PIL import Image, ImageOps
+
+    with Image.open(BytesIO(image_bytes)) as source:
+        image = ImageOps.exif_transpose(source)
+        if image.mode not in ("RGB", "L"):
+            background = Image.new("RGB", image.size, (0, 0, 0))
+            rgba = image.convert("RGBA")
+            background.paste(rgba, mask=rgba.split()[-1])
+            image = background
+        image = image.convert("RGB")
+        if image.width > max_width:
+            image = image.resize((max_width, round(image.height * max_width / image.width)), Image.LANCZOS)
+        buffer = BytesIO()
+        image.save(buffer, format="JPEG", quality=80, optimize=True, progressive=True)
+        return buffer.getvalue()
+
+
+@router.get("/{event_id}/pdf-image", include_in_schema=False)
+def event_pdf_image(
+    event_id: int,
+    which: str = Query("hero", pattern="^(hero|gallery)$"),
+    i: int = Query(0, ge=0, le=40),
+    db: Session = Depends(get_db),
+):
+    """A published event's cover or gallery photo, for the "Download PDF" guide.
+
+    The browser normally loads photos straight from the CDN; when the CDN answers
+    without CORS headers the PDF falls back to this. Only photos already on the
+    event record are served (never a caller-supplied address).
+    """
+    event = _published_event_or_404(db, event_id)
+    if which == "hero":
+        source_url = event.cover_image_url or event.poster_horizontal_1_url or event.poster_vertical_3_url
+        max_width = 1600
+    else:
+        gallery = event.gallery_image_urls or []
+        source_url = gallery[i] if i < len(gallery) else None
+        max_width = 700
+    key = key_from_url(source_url) if source_url else None
+    if not key:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo not found")
+    try:
+        obj = client().get_object(Bucket=bucket(), Key=key)
+        if not str(obj.get("ContentType", "")).startswith("image/") and not key.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+            obj["Body"].close()
+            raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Not an image")
+        if int(obj.get("ContentLength") or 0) > 25 * 1024 * 1024:
+            obj["Body"].close()
+            raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Photo too large")
+        jpeg = _pdf_jpeg(obj["Body"].read(), max_width)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Could not load the photo") from exc
+    return Response(content=jpeg, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/{event_id}/share-image.jpg", include_in_schema=False)

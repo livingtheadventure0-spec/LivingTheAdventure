@@ -6,6 +6,7 @@ what is left. The customer always pays at least ₹1 (Razorpay's minimum).
 from __future__ import annotations
 
 import re
+import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
@@ -93,6 +94,8 @@ def check_coupon(
     if coupon.ends_on and today > coupon.ends_on:
         raise HTTPException(status_code=400, detail="This code has expired.")
 
+    if not is_for_user(db, coupon, user_id):
+        raise HTTPException(status_code=400, detail="This code isn't available on your account.")
     if coupon.event_ids and str(event_id) not in {str(e) for e in coupon.event_ids}:
         raise HTTPException(status_code=400, detail="This code doesn't work for this trip.")
     if coupon.min_people and people < coupon.min_people:
@@ -120,6 +123,87 @@ def check_coupon(
     if off <= 0:
         raise HTTPException(status_code=400, detail="This code doesn't take anything off this booking.")
     return coupon, off
+
+
+# ------------------------------------------------------------------
+# Who a coupon is for
+# ------------------------------------------------------------------
+
+AUDIENCES = ("everyone", "booked_events", "reviewed", "past_customers", "new_customers", "selected")
+AUDIENCE_LABELS = {
+    "everyone": "Everyone",
+    "booked_events": "People who booked these trips",
+    "reviewed": "People who wrote a review",
+    "past_customers": "Past customers",
+    "new_customers": "New customers (first trip)",
+    "selected": "Chosen customers",
+}
+
+
+def audience_of(coupon: Coupon) -> str:
+    return coupon.audience if coupon.audience in AUDIENCES else "everyone"
+
+
+def _uuids(values) -> list[uuid.UUID]:
+    out = []
+    for v in values or []:
+        try:
+            out.append(uuid.UUID(str(v)))
+        except ValueError:
+            pass
+    return out
+
+
+def _paid_user_ids(db: Session, event_ids=None) -> set[str]:
+    q = db.query(Booking.user_id).filter(Booking.booking_status.in_(USED_STATUSES))
+    if event_ids:
+        q = q.filter(Booking.event_id.in_(_uuids(event_ids)))
+    return {str(row[0]) for row in q.distinct().all() if row[0]}
+
+
+def _reviewer_ids(db: Session) -> set[str]:
+    from reviews.model import TripReview
+
+    return {str(row[0]) for row in db.query(TripReview.user_id).distinct().all() if row[0]}
+
+
+def audience_user_ids(db: Session, coupon: Coupon) -> Optional[set[str]]:
+    """The customers this coupon is for, as user-id strings; None means everyone.
+    (new_customers is "everyone except past customers": see is_for_user.)"""
+    kind = audience_of(coupon)
+    if kind == "booked_events":
+        return _paid_user_ids(db, coupon.audience_event_ids or [])
+    if kind == "reviewed":
+        return _reviewer_ids(db)
+    if kind == "past_customers":
+        return _paid_user_ids(db)
+    if kind == "selected":
+        return {str(u) for u in (coupon.audience_user_ids or [])}
+    return None
+
+
+def is_for_user(db: Session, coupon: Coupon, user_id) -> bool:
+    kind = audience_of(coupon)
+    if kind == "everyone":
+        return True
+    if user_id is None:
+        return False
+    if kind == "new_customers":
+        return str(user_id) not in _paid_user_ids(db)
+    return str(user_id) in (audience_user_ids(db, coupon) or set())
+
+
+def audience_count(db: Session, coupon: Coupon) -> Optional[int]:
+    """How many customers can use it (None = everyone)."""
+    from authentication.model.model import User
+
+    kind = audience_of(coupon)
+    if kind == "everyone":
+        return None
+    if kind == "new_customers":
+        total = db.query(func.count(User.id)).scalar() or 0
+        return max(total - len(_paid_user_ids(db)), 0)
+    return len(audience_user_ids(db, coupon) or set())
 
 
 def status_of(coupon: Coupon, uses: int, today: Optional[date] = None) -> str:

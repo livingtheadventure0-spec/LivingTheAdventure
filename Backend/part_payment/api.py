@@ -20,6 +20,7 @@ from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from admin.service.access import load_admin, require_area
@@ -203,25 +204,81 @@ def update_event_settings(event_id: str, payload: EventSettingsIn, admin_id: str
     return {"override": override, "site": get_settings(db), "effective": settings_for_event(db, eid)}
 
 
+def _next_trip_prices(db: Session, event_ids, now) -> dict:
+    """{event_id: (lowest, highest) price per person} of each event's next active trip."""
+    from event.auto_state import _span
+
+    best: dict = {}
+    for schedule in db.query(EventSchedule).filter(EventSchedule.event_id.in_(list(event_ids))).all():
+        if str(schedule.status or "active").lower() != "active":
+            continue
+        start, _ = _span(schedule)
+        if not start or start <= now:
+            continue
+        values = []
+        for pickup in (schedule.schedule_data or {}).get("pickups") or []:
+            try:
+                price = float((pickup or {}).get("price_per_person") or 0)
+            except (TypeError, ValueError):
+                continue
+            if price > 0:
+                values.append(price)
+        if not values:
+            continue
+        current = best.get(schedule.event_id)
+        if current is None or start < current[0]:
+            best[schedule.event_id] = (start, min(values), max(values))
+    return {k: (v[1], v[2]) for k, v in best.items()}
+
+
 @router.get("/admin/events")
 def list_event_settings(_: str = Depends(EVENT_ADMIN), db: Session = Depends(get_db)):
-    """Events that don't simply follow the site switch."""
+    """Every event that isn't archived, with its part-payment setting and next trip date."""
+    from event.auto_state import _active_spans, _now_ist
+
+    site = get_settings(db)
     overrides = get_event_overrides(db)
-    if not overrides:
-        return []
-    ids = []
-    for key in overrides:
-        try:
-            ids.append(uuid.UUID(key))
-        except ValueError:
-            continue
-    titles = {str(e.event_id): (e.title, e.id) for e in db.query(Event.event_id, Event.title, Event.id).filter(Event.event_id.in_(ids)).all()}
+    events = (
+        db.query(Event.event_id, Event.title, Event.event_type, Event.status, Event.state)
+        .filter(Event.event_id.isnot(None), func.coalesce(Event.status, "") != "archived")
+        .all()
+    )
+    spans = _active_spans(db, [e.event_id for e in events])
+    now = _now_ist()
+    prices = _next_trip_prices(db, [e.event_id for e in events], now)
     out = []
-    for key in overrides:
-        if key not in titles:
-            continue
-        out.append({"event_id": key, "title": display_title(titles[key][0]), **get_event_override(db, key), "effective": settings_for_event(db, key)})
-    return sorted(out, key=lambda e: e["title"].lower())
+    for e in events:
+        key = str(e.event_id)
+        saved = overrides.get(key) or {}
+        mode = saved.get("mode") if saved.get("mode") in ("default", "on", "off") else "default"
+        advance = int(saved["advance_per_person"]) if saved.get("advance_per_person") else None
+        days = int(saved["due_days_before"]) if saved.get("due_days_before") else None
+        enabled = True if mode == "on" else False if mode == "off" else bool(site["enabled"])
+        upcoming = sorted(start for start, _ in spans.get(e.event_id, []) if start > now)
+        out.append({
+            "event_id": key,
+            "title": display_title(e.title),
+            "event_type": e.event_type,
+            "status": e.status,
+            "state": e.state,
+            "next_trip": upcoming[0].isoformat() if upcoming else None,
+            "upcoming_dates": len(upcoming),
+            # Price per person of the next trip (lowest and highest pickup price).
+            "price_from": prices.get(e.event_id, (None, None))[0],
+            "price_to": prices.get(e.event_id, (None, None))[1],
+            "mode": mode,
+            "advance_per_person": advance,
+            "due_days_before": days,
+            "custom": mode != "default" or bool(advance or days),
+            "effective": {
+                "enabled": enabled,
+                "advance_per_person": advance or site["advance_per_person"],
+                "due_days_before": days or site["due_days_before"],
+            },
+        })
+    # Own setting first, then trips coming up soonest, then the rest by name.
+    out.sort(key=lambda r: (not r["custom"], r["next_trip"] is None, r["next_trip"] or "", r["title"].lower()))
+    return {"site": site, "events": out}
 
 
 @router.put("/settings")

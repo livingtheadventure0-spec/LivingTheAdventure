@@ -16,6 +16,7 @@ import { fetchFavourites } from "../../api/favourites.js";
 import ReviewButton from "../Reviews/ReviewButton.jsx";
 import CancelRequest from "../CancelRequest/CancelRequest.jsx";
 import BalancePanel from "../PartPayment/BalancePanel.jsx";
+import MyCoupons from "./MyCoupons.jsx";
 import { downloadBookingTicket, isConfirmedBooking, money, WHATSAPP_NUMBER } from "../../utils/bookingTicket.js";
 import { downloadReceipt, hasReceipt } from "../../utils/bookingReceipt.js";
 
@@ -316,6 +317,9 @@ function Profile() {
                             )}
                         </div>
                     )}
+
+                    {/* ── Coupon codes made for this customer ── */}
+                    <MyCoupons user={user} />
 
 
                     {/* ── Activity tabs ── */}
