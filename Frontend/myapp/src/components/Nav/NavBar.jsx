@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import NavLink from './NavLink';
 import MobileNav from './MobileNav';
 import { useAuth } from '../../context/AuthContext';
@@ -13,15 +13,42 @@ import {
     FaTree,
     FaUserCircle,
     FaSearch,
-    FaTimes,
-    FaArrowRight,
-    FaMapMarkerAlt,
     FaRegCalendarAlt
 } from 'react-icons/fa';
 import SearchOverlay from './SearchOverlay.jsx';
 
+const iconClass = 'h-5 w-5 sm:h-[21px] sm:w-[21px]';
+const linkClass = 'block rounded-full text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-300';
+
+// Grouped: getting around, trips you can book, services. A thin line separates the groups.
+// `also` lists the other pages that belong to the same tab (e.g. "View all treks").
+const SECTIONS = [
+    [
+        { to: '/', label: 'Home', Icon: FaHome, exact: true },
+        { search: true, Icon: FaSearch },
+    ],
+    [
+        { to: '/events', label: 'Upcoming dates', Icon: FaRegCalendarAlt },
+        { to: '/trips', label: 'Tours', Icon: FaSuitcaseRolling, also: ['/trip'] },
+        { to: '/treks', label: 'Treks', Icon: FaHiking, also: ['/trek'] },
+        { to: '/adventure-activity', label: 'Adventure Activity', Icon: FaCampground, also: ['/adventure'] },
+    ],
+    [
+        { to: '/peak-expedition', label: 'Peak Expedition', Icon: FaMountain, also: ['/peak', '/peek'] },
+        { to: '/park-development-design', label: 'Park Development', aria: 'Park Development and Design', Icon: FaTree },
+    ],
+];
+
+const startsWith = (path, base) => path === base || path.startsWith(`${base}/`);
+const isActive = (item, path) =>
+    item.exact ? path === item.to : [item.to, ...(item.also ?? [])].some((base) => startsWith(path, base));
+
+const shortcut = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
+
 function NavBar() {
     const { user } = useAuth();
+    const { pathname: path } = useLocation();
+    const initial = (user?.displayName || user?.email || '').trim().charAt(0).toUpperCase();
     const [searchOpen, setSearchOpen] = useState(false);
     const closeSearch = useCallback(() => setSearchOpen(false), []);
 
@@ -54,36 +81,35 @@ function NavBar() {
 
                 {/* Stays below the logo even on short laptop screens. */}
                 <nav className="flex min-h-0 w-full flex-1 flex-col justify-center-safe gap-2 px-2 [@media(max-height:720px)]:gap-0" aria-label="Explore">
-                    <Link to="/" aria-label="Home" className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80">
-                        <NavLink icon={<FaHome className="h-5 w-5 sm:h-[21px] sm:w-[21px]" />} label="Home" />
-                    </Link>
-
-                    <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search adventures" title="Search" className="block rounded-full text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-300">
-                        <NavLink icon={<FaSearch className="h-5 w-5 sm:h-[21px] sm:w-[21px]" />} label="Search" />
-                    </button>
-                    <Link to="/events" aria-label="Upcoming dates" className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80">
-                        <NavLink icon={<FaRegCalendarAlt className="h-5 w-5 sm:h-[21px] sm:w-[21px]" />} label="Upcoming dates" />
-                    </Link>
-                    <Link to="/trips" aria-label="Tours" className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80">
-                        <NavLink icon={<FaSuitcaseRolling className="h-5 w-5 sm:h-[21px] sm:w-[21px]" />} label="Tours" />
-                    </Link>
-                    <Link to="/treks" aria-label="Treks" className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80">
-                        <NavLink icon={<FaHiking className="h-5 w-5 sm:h-[21px] sm:w-[21px]" />} label="Treks" />
-                    </Link>
-                    <Link to="/adventure-activity" aria-label="Adventure Activity" className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80">
-                        <NavLink icon={<FaCampground className="h-5 w-5 sm:h-[21px] sm:w-[21px]" />} label="Adventure Activity" />
-                    </Link>
-                    <Link to="/peak-expedition" aria-label="Peak Expedition" className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80">
-                        <NavLink icon={<FaMountain className="h-5 w-5 sm:h-[21px] sm:w-[21px]" />} label="Peak Expedition" />
-                    </Link>
-                    <Link to="/park-development-design" aria-label="Park Development and Design" className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80">
-                        <NavLink icon={<FaTree className="h-5 w-5 sm:h-[21px] sm:w-[21px]" />} label="Park Development" />
-                    </Link>
+                    {SECTIONS.map((section, sectionIndex) => (
+                        <div key={sectionIndex} className="flex flex-col gap-2 [@media(max-height:720px)]:gap-0">
+                            {sectionIndex > 0 && <span aria-hidden="true" className="mx-auto my-1 h-px w-6 bg-white/15" />}
+                            {section.map((item) => {
+                                if (item.search) {
+                                    return (
+                                        <button key="search" type="button" onClick={() => setSearchOpen(true)} aria-label="Search adventures" aria-keyshortcuts="Control+K Meta+K" className={linkClass}>
+                                            <NavLink icon={<item.Icon className={iconClass} />} label="Search" hint={shortcut} />
+                                        </button>
+                                    );
+                                }
+                                const active = isActive(item, path);
+                                return (
+                                    <Link key={item.to} to={item.to} aria-label={item.aria ?? item.label} aria-current={active ? 'page' : undefined} className={linkClass}>
+                                        <NavLink icon={<item.Icon className={iconClass} />} label={item.label} active={active} />
+                                    </Link>
+                                );
+                            })}
+                        </div>
+                    ))}
                 </nav>
 
                 <div className="mt-2 flex w-full shrink-0 flex-col px-2">
-                    <Link to={user ? "/profile" : "/auth"} aria-label="Profile" className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/80">
-                        <NavLink icon={<FaUserCircle className="h-5 w-5 sm:h-[21px] sm:w-[21px]" />} label="Profile" />
+                    <Link to={user ? "/profile" : "/auth"} aria-label={user ? 'My profile' : 'Sign in'} aria-current={path === '/profile' || path === '/auth' ? 'page' : undefined} className={linkClass}>
+                        <NavLink
+                            icon={initial ? <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-amber-300 text-[13px] font-bold text-black">{initial}</span> : <FaUserCircle className={iconClass} />}
+                            label={user ? 'My profile' : 'Sign in'}
+                            active={path === '/profile' || path === '/auth'}
+                        />
                     </Link>
                 </div>
             </aside>
