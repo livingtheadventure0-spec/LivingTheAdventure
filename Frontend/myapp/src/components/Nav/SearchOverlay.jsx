@@ -11,6 +11,7 @@ import {
     FaHistory,
 } from 'react-icons/fa';
 import { apiUrl } from '../../api/config.js';
+import BorderBeam from '../ui/border-beam.jsx';
 
 const QUICK_SEARCHES = ['Trek', 'Trip', 'Adventure', 'Peak', 'Climbing', 'Rappelling', 'Camping', 'Waterfall'];
 
@@ -243,8 +244,10 @@ function SearchOverlay({ onClose }) {
             <div className="shrink-0 border-b border-white/10 bg-neutral-950/80 pt-[env(safe-area-inset-top)]">
                 <div className="mx-auto w-full max-w-4xl px-4 pb-3 pt-3 sm:px-8 sm:pb-4 sm:pt-6">
                     <div className="flex items-center gap-2 sm:gap-3">
-                        <div className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-3 transition focus-within:border-amber-300/70 focus-within:bg-white/[0.08] focus-within:ring-4 focus-within:ring-amber-300/10 sm:px-5 sm:py-4">
-                            <FaSearch className="h-4 w-4 shrink-0 text-amber-300 sm:h-5 sm:w-5" aria-hidden="true" />
+                        <div className="relative flex min-w-0 flex-1 items-center gap-3 rounded-[20px] bg-[#1d1d1d] px-4 py-3 shadow-[inset_0_0_0_1px_rgba(44,47,54,0.52),inset_0_0_50px_0_rgba(255,255,255,0.02)] transition focus-within:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18),inset_0_0_50px_0_rgba(255,255,255,0.03)] sm:px-5 sm:py-4">
+                            {/* Line running around the search box: fades from black, through white, to a yellow tip */}
+                            <BorderBeam from="#fcd34d" to="#ffffff" duration={6} width={1} />
+                            <FaSearch className="h-4 w-4 shrink-0 text-white/40 sm:h-5 sm:w-5" aria-hidden="true" />
                             <input
                                 ref={inputRef}
                                 value={query}
@@ -254,7 +257,7 @@ function SearchOverlay({ onClose }) {
                                 aria-label="Search events"
                                 enterKeyHint="search"
                                 autoComplete="off"
-                                className="min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-neutral-500 sm:text-xl"
+                                className="min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-[#565656] sm:text-xl"
                             />
                             {loading && <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white/20 border-t-amber-300" aria-hidden="true" />}
                             {query && (
