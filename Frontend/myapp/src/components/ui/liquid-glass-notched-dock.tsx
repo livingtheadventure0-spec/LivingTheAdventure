@@ -63,6 +63,8 @@ type LiquidGlassTabBarProps = {
   accent?: string;
   /** Set false to disable the travel animation. Reduced-motion users never get it. */
   motion?: boolean;
+  /** Play the glide even when the device asks for reduced motion. Local addition (Living The Adventure). */
+  ignoreReducedMotion?: boolean;
   effects?: { /** Travel speed multiplier. 0.5 to 2. */ speed?: number };
   /** "fixed" pins the bar to the viewport bottom with safe-area padding. */
   placement?: "inline" | "fixed";
@@ -282,16 +284,17 @@ const styles = `
 }
 `;
 
-function useReducedMotion(motion: boolean) {
+function useReducedMotion(motion: boolean, ignore = false) {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
+    if (ignore) return;
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => setReduced(media.matches);
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
-  }, []);
-  return reduced || !motion;
+  }, [ignore]);
+  return (reduced && !ignore) || !motion;
 }
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -305,7 +308,11 @@ function useEdgeRefraction(root: RefObject<HTMLDivElement | null>, distortion: n
   useEffect(() => {
     const node = root.current;
     const chromium = /Chrome|Chromium|Edg/.test(navigator.userAgent) && !/CriOS/.test(navigator.userAgent);
-    if (!node || distortion === 0 || !chromium || !CSS.supports("backdrop-filter", "url(#lens)")) return;
+    // Phones and tablets (touch screens) skip the bending: redrawing it every frame is
+    // too heavy for a phone and makes the glide stutter. They keep the frosted glass.
+    // Local change (Living The Adventure).
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    if (!node || distortion === 0 || !chromium || touch || !CSS.supports("backdrop-filter", "url(#lens)")) return;
 
     const calm = window.matchMedia("(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)");
     const svg = document.createElementNS(SVG, "svg");
@@ -443,7 +450,7 @@ function isPlainClick(event: MouseEvent<HTMLAnchorElement>) {
 
 function LiquidGlassTabBar({
   items, activeId, label = "Primary", notchDepth, effectIntensity, glass, theme, accent,
-  motion = true, effects, placement = "inline", onNavigate, className = "", style,
+  motion = true, ignoreReducedMotion = false, effects, placement = "inline", onNavigate, className = "", style,
 }: LiquidGlassTabBarProps) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const root = useRef<HTMLDivElement>(null);
@@ -457,7 +464,7 @@ function LiquidGlassTabBar({
   const pose = useRef<{ x: number; width: number } | null>(null);
   const [layout, setLayout] = useState<{ width: number; center: number | null; slot: number }>({ width: 0, center: null, slot: 0 });
 
-  const reduced = useReducedMotion(motion);
+  const reduced = useReducedMotion(motion, ignoreReducedMotion);
   const index = items.findIndex(item => item.id === activeId);
   const depth = 24 + clamp(notchDepth ?? effectIntensity, 1, 0, 1.5) * 8;
   const speed = clamp(effects?.speed, 1, .5, 2);
