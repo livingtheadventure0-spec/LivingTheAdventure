@@ -154,6 +154,7 @@ function MobileNav({ user, onSearch }) {
                 label="Explore"
                 accent="#000000"
                 notchDepth={1.5}
+                effects={{ speed: 0.55 }}
                 glass={{ blur: 6, opacity: 0.35, edge: 0.9, distortion: 20 }}
                 style={{ zIndex: 50, '--lgd-on-accent': '#fcd34d' }}
                 items={[
