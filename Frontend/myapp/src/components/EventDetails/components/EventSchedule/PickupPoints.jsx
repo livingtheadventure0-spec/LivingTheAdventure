@@ -4,6 +4,7 @@ import {
 } from "react-icons/md";
 
 import DiscountList from "./DiscountList.jsx";
+import BorderBeam from "../../../ui/border-beam.jsx";
 
 
 // Pickups often leave the night before the trip day: say so clearly.
@@ -53,7 +54,7 @@ function PickupPoints({
                 gap-6
             ">
 
-                {pickups.map((pickup) => {
+                {pickups.map((pickup, index) => {
 
                     const isSelected =
                         selectedPickup?.pickup_uuid ===
@@ -68,6 +69,7 @@ function PickupPoints({
                                 onSelectPickup(pickup)
                             }
                             className={`
+                                relative
                                 cursor-pointer
                                 p-6
                                 rounded-2xl
@@ -80,6 +82,9 @@ function PickupPoints({
                                 }
                             `}
                         >
+
+                            {/* Light running around the card edge; cards start at different points. */}
+                            <BorderBeam delay={index * 2.3} duration={isSelected ? 4 : 7} from="#000000" to="#3f3f46" width={2} />
 
                             <div className="
                                 flex

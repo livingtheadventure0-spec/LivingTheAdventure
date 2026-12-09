@@ -49,3 +49,52 @@ body {
   font-weight: 700;
 
 }
+
+/* Border beam: a light that travels around a card's edge (components/ui/border-beam.jsx). */
+@property --beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+.border-beam {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: var(--beam-width, 1.5px);
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg,
+    transparent 280deg,
+    var(--beam-to) 320deg,
+    var(--beam-from) 352deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: border-beam-spin var(--beam-duration, 7s) linear infinite;
+  animation-delay: var(--beam-delay, 0s);
+}
+.border-beam--colorful {
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg,
+    transparent 250deg,
+    #22d3ee 275deg,
+    #818cf8 300deg,
+    #f472b6 325deg,
+    #fbbf24 345deg,
+    transparent 360deg
+  );
+}
+.border-beam--glow {
+  filter: blur(6px);
+  opacity: 0.55;
+}
+@keyframes border-beam-spin {
+  to { --beam-angle: 360deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .border-beam { animation: none; opacity: 0; }
+}
