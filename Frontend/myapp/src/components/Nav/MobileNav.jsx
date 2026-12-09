@@ -155,7 +155,7 @@ function MobileNav({ user, onSearch }) {
                 accent="#000000"
                 notchDepth={1.5}
                 glass={{ blur: 6, opacity: 0.35, edge: 0.9, distortion: 20 }}
-                style={{ zIndex: 50, '--lgd-on-accent': '#ffffff' }}
+                style={{ zIndex: 50, '--lgd-on-accent': '#fcd34d' }}
                 items={[
                     ...TABS.map(({ href, label, Icon }) => ({ id: href, href, label, icon: <Icon /> })),
                     { id: 'more', href: '#more', label: 'More', icon: <FaThLarge /> },
