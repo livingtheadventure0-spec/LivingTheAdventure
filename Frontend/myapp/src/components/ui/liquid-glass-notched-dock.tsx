@@ -12,6 +12,7 @@ import {
  * The active icon rides in a glass bubble seated in that notch. On navigation the
  * notch travels along the rim and drags the bubble with it: the bowl widens, the
  * bubble stretches, and both settle under the new destination. Labels and neighbouring targets never move.
+ * Local change (Living The Adventure): icons the bubble passes over dip and flatten under its weight.
  *
  * - Set `activeId` from your router. Items are real links and work without one.
  * - Colors come from the host theme (`--color-card`, `--color-primary`, ...).
@@ -501,7 +502,20 @@ function LiquidGlassTabBar({
           `translate3d(${x - BUBBLE / 2}px, ${TOP + bowl - BUBBLE - GAP}px, 0) scale(${1 + .14 * drag}, ${1 - .1 * drag})`;
       }
     };
-    const settle = (_x: number | null) => { node.dataset.ready = "true"; };
+    // Icons under the travelling bubble are pressed down and flattened by its weight,
+    // then spring back once it has passed. Only during a glide; at rest they are untouched.
+    const press = (x: number | null, weight: number) => {
+      for (const link of node.querySelectorAll<HTMLElement>(".lgd-link")) {
+        const icon = link.querySelector<HTMLElement>(".lgd-icon");
+        if (!icon) continue;
+        const near = x === null ? 0 : Math.max(0, 1 - Math.abs(x - (link.offsetLeft + link.offsetWidth / 2)) / Math.max(40, slot * .75));
+        const push = weight * near * near * (3 - 2 * near);
+        icon.style.transform = push > .001
+          ? `translateY(${(7 * push).toFixed(2)}px) scale(${(1 + .22 * push).toFixed(3)}, ${(1 - .32 * push).toFixed(3)})`
+          : "";
+      }
+    };
+    const settle = (_x: number | null) => { press(null, 0); node.dataset.ready = "true"; };
 
     const from = pose.current;
     if (center === null || !from || from.width !== width || reduced || Math.abs(from.x - center) < .5) {
@@ -523,6 +537,8 @@ function LiquidGlassTabBar({
       pose.current = { x, width };
       // The stretch peaks mid-travel and scales with how far the notch has to go.
       paint(x, Math.sin(Math.PI * progress) * Math.min(1, Math.abs(center - origin) / 260));
+      // Full weight while travelling, easing off over the last stretch so the icons spring back.
+      press(x, t < 1 ? Math.min(1, (1 - progress) * 6) : 0);
       if (t < 1) frame = requestAnimationFrame(tick);
       else settle(center);
     };

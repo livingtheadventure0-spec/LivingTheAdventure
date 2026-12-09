@@ -152,10 +152,10 @@ function MobileNav({ user, onSearch }) {
                 placement="fixed"
                 theme="dark"
                 label="Explore"
-                accent="#fcd34d"
-                notchDepth={1}
+                accent="#000000"
+                notchDepth={1.5}
                 glass={{ blur: 6, opacity: 0.35, edge: 0.9, distortion: 20 }}
-                style={{ zIndex: 50, '--lgd-on-accent': '#000' }}
+                style={{ zIndex: 50, '--lgd-on-accent': '#ffffff' }}
                 items={[
                     ...TABS.map(({ href, label, Icon }) => ({ id: href, href, label, icon: <Icon /> })),
                     { id: 'more', href: '#more', label: 'More', icon: <FaThLarge /> },
