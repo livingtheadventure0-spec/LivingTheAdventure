@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
     FaHome,
@@ -56,9 +56,14 @@ function MobileNav({ user, onSearch }) {
     const moreItems = [...MORE, account];
     const moreActive = open || moreItems.some((item) => item.href === path);
 
+    // The tab you tapped, shown at once so the ball starts gliding before the new
+    // page has been built. Cleared once the page has changed.
+    const [tapped, setTapped] = useState(null);
+
     // Any move to another page closes the More menu.
     useEffect(() => {
         setOpen(false);
+        setTapped(null);
     }, [path]);
 
     useEffect(() => {
@@ -161,7 +166,7 @@ function MobileNav({ user, onSearch }) {
                     ...TABS.map(({ href, label, Icon }) => ({ id: href, href, label, icon: <Icon /> })),
                     { id: 'more', href: '#more', label: 'More', icon: <FaThLarge /> },
                 ]}
-                activeId={open || (moreActive && !TABS.some((tab) => tab.href === path)) ? 'more' : TABS.find((tab) => tab.href === path)?.href}
+                activeId={tapped ?? (open || (moreActive && !TABS.some((tab) => tab.href === path)) ? 'more' : TABS.find((tab) => tab.href === path)?.href)}
                 onNavigate={(item, event) => {
                     event.preventDefault();
                     if (item.id === 'more') {
@@ -169,7 +174,12 @@ function MobileNav({ user, onSearch }) {
                         return;
                     }
                     setOpen(false);
-                    navigate(item.href);
+                    if (item.href === path) return;
+                    // Move the ball now. Start building the new page a moment later,
+                    // in the background, so the glide is already under way and the
+                    // phone keeps drawing it while the page loads.
+                    setTapped(item.id);
+                    window.setTimeout(() => startTransition(() => navigate(item.href)), 120);
                 }}
             />
         </div>
