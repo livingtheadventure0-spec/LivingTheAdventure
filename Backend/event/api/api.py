@@ -556,12 +556,6 @@ def read_events_by_type(
     event_type: str,
     db: Session = Depends(get_db),
 ):
+    # A category with no trips yet is a normal empty list, not an error.
     events = get_events_by_type(db, event_type)
-
-    if not events:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No events found for this type",
-        )
-
     return [serialize_event_media(event) for event in events]
