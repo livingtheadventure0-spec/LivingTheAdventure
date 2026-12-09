@@ -528,10 +528,16 @@ function LiquidGlassTabBar({
     // An even ease in and out over a fixed time, so every hop reads as one slide.
     const origin = from.x;
     const duration = 580 / speed;
-    const start = performance.now();
+    // Count only time the screen actually got to draw. If the phone is busy (say,
+    // building the new page) a frame comes late; the glide then waits instead of
+    // jumping ahead, so it always plays in full. Local change (Living The Adventure).
+    let elapsed = 0;
+    let last = performance.now();
     let frame = 0;
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
+      elapsed += Math.min(Math.max(0, now - last), 34);
+      last = now;
+      const t = Math.min(1, elapsed / duration);
       const progress = t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
       const x = origin + (center - origin) * progress;
       pose.current = { x, width };

@@ -70,14 +70,8 @@ def read_heroes_by_type(
     hero_type: str,
     db: Session = Depends(get_db),
 ):
+    # A page with no banners yet is a normal empty list, not an error.
     heroes = get_heroes_by_type(db, hero_type)
-
-    if not heroes:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"No heroes found for type '{hero_type}'",
-        )
-
     return [serialize_hero_media(hero) for hero in heroes]
 
 
