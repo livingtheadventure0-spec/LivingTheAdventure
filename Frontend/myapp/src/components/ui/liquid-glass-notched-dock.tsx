@@ -511,7 +511,7 @@ function LiquidGlassTabBar({
         const near = x === null ? 0 : Math.max(0, 1 - Math.abs(x - (link.offsetLeft + link.offsetWidth / 2)) / Math.max(40, slot * .75));
         const push = weight * near * near * (3 - 2 * near);
         icon.style.transform = push > .001
-          ? `translateY(${(7 * push).toFixed(2)}px) scale(${(1 + .22 * push).toFixed(3)}, ${(1 - .32 * push).toFixed(3)})`
+          ? `translateY(${(9 * push).toFixed(2)}px) scale(${(1 + .3 * push).toFixed(3)}, ${(1 - .42 * push).toFixed(3)})`
           : "";
       }
     };
