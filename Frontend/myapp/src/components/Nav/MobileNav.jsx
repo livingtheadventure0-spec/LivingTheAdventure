@@ -16,7 +16,7 @@ import {
 } from 'react-icons/fa';
 import { FiDownload } from 'react-icons/fi';
 import { AnimatePresence, motion } from 'motion/react';
-import LiquidGlassTabBar from '../ui/liquid-glass-notched-dock.tsx';
+import LumaBar from '../ui/futuristic-nav.tsx';
 import { isInstalled, openInstallDialog } from '../../utils/installApp.js';
 
 const TABS = [
@@ -60,6 +60,25 @@ function MobileNav({ user, onSearch }) {
     // page has been built. Cleared once the page has changed.
     const [tapped, setTapped] = useState(null);
 
+    // After a few seconds with no touching or scrolling the bottom bar shrinks;
+    // any touch, scroll, tap or key brings it back to full size.
+    const IDLE_MS = 3000;
+    const [compact, setCompact] = useState(false);
+    useEffect(() => {
+        let timer = window.setTimeout(() => setCompact(true), IDLE_MS);
+        const wake = () => {
+            setCompact(false);
+            window.clearTimeout(timer);
+            timer = window.setTimeout(() => setCompact(true), IDLE_MS);
+        };
+        const events = ['scroll', 'touchstart', 'pointerdown', 'keydown', 'wheel'];
+        for (const name of events) window.addEventListener(name, wake, { passive: true });
+        return () => {
+            window.clearTimeout(timer);
+            for (const name of events) window.removeEventListener(name, wake);
+        };
+    }, []);
+
     // Any move to another page closes the More menu.
     useEffect(() => {
         setOpen(false);
@@ -99,7 +118,7 @@ function MobileNav({ user, onSearch }) {
                         animate={{ y: 0 }}
                         exit={{ y: '100%', transition: { duration: 0.22, ease: 'easeIn' } }}
                         transition={SHEET_SPRING}
-                        className="relative max-h-[80vh] w-full overflow-y-auto rounded-t-3xl border-t border-white/10 bg-neutral-950 px-4 pt-4 pb-[calc(7rem+env(safe-area-inset-bottom))] text-white"
+                        className="relative max-h-[80vh] w-full overflow-y-auto rounded-t-3xl border-t border-white/10 bg-neutral-950 px-4 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] text-white"
                     >
                         <div className="mb-3 flex items-center justify-between">
                             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-300">Explore more</p>
@@ -145,42 +164,30 @@ function MobileNav({ user, onSearch }) {
                     type="button"
                     onClick={onSearch}
                     aria-label="Search adventures"
-                    className="fixed bottom-[calc(7.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-black/90 text-white shadow-lg shadow-black/50 outline-none backdrop-blur-md transition active:scale-95 focus-visible:ring-2 focus-visible:ring-white"
+                    className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-black/90 text-white shadow-lg shadow-black/50 outline-none backdrop-blur-md transition active:scale-95 focus-visible:ring-2 focus-visible:ring-white"
                 >
                     <FaSearch className="h-5 w-5" />
                 </button>
             )}
 
-            {/* Notched liquid glass tab bar: the chosen icon rides in a yellow bubble
-                that slides along the bar's top edge. */}
-            <LiquidGlassTabBar
-                placement="fixed"
-                theme="dark"
-                label="Explore"
-                accent="#000000"
-                notchDepth={1.5}
-                effects={{ speed: 0.8 }}
-                ignoreReducedMotion
-                glass={{ blur: 6, opacity: 0.35, edge: 0.9, distortion: 20 }}
-                style={{ zIndex: 50, '--lgd-on-accent': '#fcd34d' }}
+            {/* LumaBar: floating glass bar, a yellow glow slides under the chosen icon. */}
+            <LumaBar
+                compact={compact && !open}
                 items={[
-                    ...TABS.map(({ href, label, Icon }) => ({ id: href, href, label, icon: <Icon /> })),
-                    { id: 'more', href: '#more', label: 'More', icon: <FaThLarge /> },
+                    ...TABS.map(({ href, label, Icon }) => ({ id: href, label, icon: <Icon className="h-[22px] w-[22px]" /> })),
+                    { id: 'more', label: 'More', icon: <FaThLarge className="h-[22px] w-[22px]" /> },
                 ]}
                 activeId={tapped ?? (open || (moreActive && !TABS.some((tab) => tab.href === path)) ? 'more' : TABS.find((tab) => tab.href === path)?.href)}
-                onNavigate={(item, event) => {
-                    event.preventDefault();
+                onSelect={(item) => {
                     if (item.id === 'more') {
                         setOpen((value) => !value);
                         return;
                     }
                     setOpen(false);
-                    if (item.href === path) return;
-                    // Move the ball now. Start building the new page a moment later,
-                    // in the background, so the glide is already under way and the
-                    // phone keeps drawing it while the page loads.
+                    if (item.id === path) return;
+                    // Move the glow now; build the new page a moment later in the background.
                     setTapped(item.id);
-                    window.setTimeout(() => startTransition(() => navigate(item.href)), 120);
+                    window.setTimeout(() => startTransition(() => navigate(item.id)), 120);
                 }}
             />
         </div>
