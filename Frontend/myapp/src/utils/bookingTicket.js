@@ -1,6 +1,7 @@
 // "Download ticket" on the profile page: builds a one-page PDF ticket for a booking
 // in the browser. The PDF library is loaded only when the button is tapped.
 import whiteLogo from "../assets/livinglogowhite.png";
+import { saveFile } from "./saveFile.js";
 
 export const SITE_URL = "https://www.livingtheadventure.in";
 export const WHATSAPP_NUMBER = "919307785807";
@@ -120,12 +121,5 @@ export async function downloadBookingTicket(booking) {
     };
 
     const blob = await pdf(React.createElement(BookingTicketDocument, { data })).toBlob();
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `Ticket-${title.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "")}-${reference.slice(0, 8)}.pdf`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    await saveFile(blob, `Ticket-${title.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "")}-${reference.slice(0, 8)}.pdf`);
 }

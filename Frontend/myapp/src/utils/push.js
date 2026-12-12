@@ -3,14 +3,11 @@
 import axios from "axios";
 import { apiUrl } from "../api/config.js";
 import { isInstalled } from "./installApp.js";
+import { isApple } from "./saveFile.js";
 
 const TOKEN_KEY = "lta_push_token";
 
 const supported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-
-// iPad Safari calls itself a Mac, so look for touch as well.
-const isApple = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
-    || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 /**
  * "ask": can be switched on here; "on": allowed; "blocked": the customer said no;

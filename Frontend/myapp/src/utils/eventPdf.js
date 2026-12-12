@@ -3,6 +3,7 @@
 // The PDF library is loaded only when the button is tapped.
 import whiteLogo from "../assets/livinglogowhite.png";
 import { apiUrl } from "../api/config.js";
+import { saveFile } from "./saveFile.js";
 
 const SITE_URL = "https://www.livingtheadventure.in";
 const PHONE_DISPLAY = "+91 93077 85807";
@@ -235,13 +236,6 @@ export async function downloadEventPdf(event, schedules = []) {
     };
 
     const blob = await pdf(React.createElement(EventPdfDocument, { data })).toBlob();
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = fileNameFor(title);
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    await saveFile(blob, fileNameFor(title));
     return blob;
 }

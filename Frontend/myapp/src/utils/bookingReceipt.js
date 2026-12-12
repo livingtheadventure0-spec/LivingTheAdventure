@@ -1,6 +1,7 @@
 // "Receipt" on the profile page: downloads the payment receipt PDF made by the
 // server (Backend/receipts). Works for paid bookings, also cancelled + refunded ones.
 import { API_BASE_URL } from "../api/config.js";
+import { saveFile } from "./saveFile.js";
 
 const PAID = ["SUCCESS", "PAID", "CAPTURED", "REFUNDED", "PARTIALLY_REFUNDED"];
 
@@ -22,12 +23,5 @@ export async function downloadReceipt(user, bookingId) {
     const blob = await res.blob();
     const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1]
         || `Receipt-${String(bookingId).slice(0, 8)}.pdf`;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    await saveFile(blob, name);
 }
