@@ -119,7 +119,7 @@ export default function SendTripDialog({ vendor, departures, eventId, onClose, o
 
       <div className="bk-dialog-footer vendor-send-footer" style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
         <button type="button" onClick={copy} disabled={!trip} style={btn()}>{copied ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy</>}</button>
-        {vendor.email && <a href={trip ? emailLink(vendor, trip, text) : undefined} aria-disabled={!trip} style={linkStyle()}><Mail size={14} /> Email</a>}
+        {vendor.email && <a href={trip ? emailLink(vendor.email, `${trip.event_title}: ${tripDates(trip)}`, text) : undefined} aria-disabled={!trip} style={linkStyle()}><Mail size={14} /> Email</a>}
         <a href={trip ? whatsappLink(vendor.phone, text) : undefined} aria-disabled={!trip} target="_blank" rel="noreferrer" style={linkStyle("primary", { background: "#17803f" })}>
           <MessageCircle size={14} /> Open in WhatsApp
         </a>
