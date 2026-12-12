@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
 import BookingFilterBar from "./BookingFilterBar";
-import { applyFilters, groupAndSort, isFiltering, isPaid, momentText, NO_FILTERS } from "./bookingFilters";
+import { applyFilters, groupAndSort, isFiltering, isPaid, momentForSheet, momentText, NO_FILTERS, tripTimeForSheet } from "./bookingFilters";
 import { Dialog } from "../components/AdminDialog";
 import { AddOfflineBookingButton, BookingActionBar } from "./BookingActions";
 
@@ -195,8 +195,8 @@ export default function BookingsPage() {
 
   const exportCSV = (rows = filtered, filename = "event-bookings.csv") => {
     if (!rows.length) return;
-    const headers = ["Event", "Event date", "Booking ID", "User name", "User ID", "Phone", "Email", "People", "Price per person", "Subtotal", "Discount label", "Discount amount", "Coupon code", "Coupon discount", "Final amount", "Amount paid", "Currency", "Booking status", "Payment status", "Payment method", "Razorpay order ID", "Razorpay payment ID", "Refunded", "Came on trip", "Added in admin", "Cancel reason", "Booked at"];
-    const values = rows.map(b => [b.event_title, b.event_start_datetime, b.booking_id, b.user_name, b.user_id, b.user_phone, b.user_email, b.number_of_people, b.price_per_person, b.subtotal, b.discount_label, b.discount_amount, b.coupon_code, b.coupon_discount, b.final_amount, b.amount_paid, b.currency, b.booking_status, b.payment_status, b.payment_method, b.razorpay_order_id, b.razorpay_payment_id, b.refunded_amount, b.attended == null ? "" : (b.attended ? "Yes" : "No"), b.source === "OFFLINE" ? "Yes" : "", b.cancel_reason, b.created_at]);
+    const headers = ["Event", "Event date", "Booking ID", "User name", "User ID", "Phone", "Email", "People", "Pickup point", "Pickup city", "Pickup time", "Price per person", "Subtotal", "Discount label", "Discount amount", "Coupon code", "Coupon discount", "Final amount", "Amount paid", "Currency", "Booking status", "Payment status", "Payment method", "Razorpay order ID", "Razorpay payment ID", "Refunded", "Came on trip", "Added in admin", "Cancel reason", "Booked at"];
+    const values = rows.map(b => [b.event_title, tripTimeForSheet(b.event_start_datetime), b.booking_id, b.user_name, b.user_id, b.user_phone, b.user_email, b.number_of_people, b.pickup_point, b.pickup_city, tripTimeForSheet(b.pickup_datetime), b.price_per_person, b.subtotal, b.discount_label, b.discount_amount, b.coupon_code, b.coupon_discount, b.final_amount, b.amount_paid, b.currency, b.booking_status, b.payment_status, b.payment_method, b.razorpay_order_id, b.razorpay_payment_id, b.refunded_amount, b.attended == null ? "" : (b.attended ? "Yes" : "No"), b.source === "OFFLINE" ? "Yes" : "", b.cancel_reason, momentForSheet(b.created_at)]);
     const csv = [headers, ...values].map(row => row.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
     const a = document.createElement("a"); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
