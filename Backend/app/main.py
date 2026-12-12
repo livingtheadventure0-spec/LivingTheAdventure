@@ -79,6 +79,9 @@ _COLUMN_UPGRADES = (
     "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS audience_event_ids JSON",
     "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS audience_user_ids JSON",
     "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS show_to_customers BOOLEAN DEFAULT FALSE",
+    # Part payment only for a travel partner, on their coupon (see part_payment/service.py).
+    "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS part_advance INTEGER",
+    "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS part_due_days INTEGER",
     # Pay part now, rest later (see part_payment/).
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_plan VARCHAR",
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS advance_amount DOUBLE PRECISION",

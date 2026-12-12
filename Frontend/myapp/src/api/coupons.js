@@ -26,6 +26,7 @@ export const couponRules = (c, { withTrips = false } = {}) => {
     }
     if (c.min_people) parts.push(`Min ${c.min_people} people`);
     if (c.min_amount) parts.push(`Booking ₹${Math.round(c.min_amount).toLocaleString("en-IN")}+`);
+    if (c.part_payment) parts.push(`Part payment: ₹${c.part_payment.advance_per_person.toLocaleString("en-IN")} per person first`);
     if (c.ends_text) parts.push(c.ends_text);
     return parts.join(" · ");
 };

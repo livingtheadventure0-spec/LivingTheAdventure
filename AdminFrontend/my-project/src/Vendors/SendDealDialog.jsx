@@ -7,7 +7,7 @@ import { fmtDay, whatsappLink } from "../Trips/tripText";
 import { EmailButton, EmailStatus } from "./EmailSend";
 import EventPicker from "./EventPicker";
 import { useVendorEmail } from "./useVendorEmail";
-import { dealMessage, eventOffer, suggestCode } from "./vendorText";
+import { dealMessage, eventOffer, priceRange, suggestCode } from "./vendorText";
 
 /**
  * Share an event with travel partners: their commission, their own coupon for this event
@@ -44,11 +44,15 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
     type: share?.commission_type || client.commission_type || "percent",
     value: share?.commission_value ?? client.commission_value ?? "",
     ends_on: live ? share.ends_on : event?.offer.lastDay || "",
+    part: Boolean(share?.part_advance), // pay part now, rest later, only for this partner
+    advance: share?.part_advance ?? "",
+    days: share?.part_due_days ?? 7,
   };
   const deal = { ...start, ...drafts[key] };
   const taken = [...clients.flatMap((c) => c.shares), ...Object.values(saved).filter(Boolean)].map((x) => x.code);
   const code = drafts[key]?.code ?? share?.code ?? (event ? suggestCode(client, event, deal.value, taken) : "");
-  const changed = live && (deal.type !== share.commission_type || Number(deal.value) !== share.commission_value || deal.ends_on !== share.ends_on || code !== share.code);
+  const changed = live && (deal.type !== share.commission_type || Number(deal.value) !== share.commission_value || deal.ends_on !== share.ends_on || code !== share.code
+    || deal.part !== Boolean(share.part_advance) || (deal.part && (Number(deal.advance) !== share.part_advance || Number(deal.days) !== share.part_due_days)));
   // Only a saved coupon goes in the message, never one that doesn't work yet.
   const text = edited ?? (event ? dealMessage(event, event.offer, client, deal, note, live && !changed ? share : null) : "");
 
@@ -75,6 +79,15 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
         : "";
   const ready = Boolean(event) && !problem;
 
+  // What one person pays on the cheapest date, after the commission.
+  const lowest = event?.offer.prices ? event.offer.prices[0] - (deal.type === "percent" ? (event.offer.prices[0] * value) / 100 : value) : null;
+  const advance = Number(deal.advance);
+  const partProblem = !deal.part ? ""
+    : !(Number.isInteger(advance) && advance >= 100 && advance <= 100000) ? "Enter the advance per person, at least ₹100."
+      : !(Number.isInteger(Number(deal.days)) && Number(deal.days) >= 1 && Number(deal.days) <= 60) ? "Enter 1 to 60 days before the trip."
+        : lowest !== null && lowest - advance < 100 ? `The advance is too high. They pay ${priceRange([lowest, lowest])} per person after the commission.`
+          : "";
+
   const run = async (call, result) => {
     setBusy(true);
     setFailed(null);
@@ -93,6 +106,7 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
   };
   const saveCoupon = () => run(() => API.put(`/vendors/${client.id}/shares`, {
     event_id: chosen, code, commission_type: deal.type, commission_value: value, ends_on: deal.ends_on,
+    part_advance: deal.part ? advance : null, part_due_days: deal.part ? Number(deal.days) : null,
   }), (data) => data);
   const stopCoupon = () => run(() => API.delete(`/vendors/${client.id}/shares/${share.id}`), () => (share.bookings ? { ...share, status: "paused" } : null));
   const linkStyle = (kind, extra = {}) => ({ ...btn(kind), textDecoration: "none", justifyContent: "center", ...extra, ...(ready ? {} : { opacity: 0.45, pointerEvents: "none" }) });
@@ -149,9 +163,28 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
               <p style={{ margin: "10px 0 0", fontSize: 12, lineHeight: 1.5, color: C.muted }}>
                 Only {client.name} can use it, only on this event, for as many bookings as they want. The commission comes off when they pay, so don&apos;t pay it again later.
               </p>
+              <div style={{ borderTop: `1px solid ${C.border}`, marginTop: 12, paddingTop: 12 }}>
+                <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+                  <input type="checkbox" checked={deal.part} onChange={(e) => setDeal("part", e.target.checked)} /> Allow part payment for this partner
+                </label>
+                {deal.part && <>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 10 }}>
+                    <Field label="Pay now, per person (₹)">
+                      <input type="number" inputMode="numeric" min="100" step="100" value={deal.advance} placeholder="e.g. 500" onChange={(e) => setDeal("advance", e.target.value)} style={inputStyle} />
+                    </Field>
+                    <Field label="Rest due (days before trip)">
+                      <input type="number" inputMode="numeric" min="1" max="60" value={deal.days} onChange={(e) => setDeal("days", e.target.value)} style={inputStyle} />
+                    </Field>
+                  </div>
+                  {partProblem && <p role="alert" style={{ margin: "8px 0 0", fontSize: 13, color: C.red }}>{partProblem}</p>}
+                  <p style={{ margin: "8px 0 0", fontSize: 12, lineHeight: 1.5, color: C.muted }}>
+                    They see it on the website after they apply this code. Customers don&apos;t get it. If the trip is too near for the rest to be paid later, they pay in full.
+                  </p>
+                </>}
+              </div>
               {failed?.key === key && <p role="alert" style={{ margin: "10px 0 0", fontSize: 13, color: C.red }}>{failed.message}</p>}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 12 }}>
-                {(!live || changed) && <button type="button" onClick={saveCoupon} disabled={busy || Boolean(problem) || !code || !deal.ends_on} style={btn("primary")}>{busy ? "Saving…" : live ? "Save changes" : share ? "Turn on again" : "Make coupon"}</button>}
+                {(!live || changed) && <button type="button" onClick={saveCoupon} disabled={busy || Boolean(problem) || Boolean(partProblem) || !code || !deal.ends_on} style={btn("primary")}>{busy ? "Saving…" : live ? "Save changes" : share ? "Turn on again" : "Make coupon"}</button>}
                 {live && <button type="button" onClick={stopCoupon} disabled={busy} style={{ ...btn(), color: C.red }}>Stop coupon</button>}
                 {(!live || changed) && <span style={{ fontSize: 12, color: C.muted }}>{live ? "Save to put the code back in the message." : "Then the code is added to the message."}</span>}
               </div>

@@ -11,7 +11,7 @@ import API from "../api";
 const MODES = [
     { key: "default", label: "Same as website", hint: "Follows the main switch on the Part payments page" },
     { key: "on", label: "On for this event", hint: "Customers can pay part now, rest later" },
-    { key: "off", label: "Off for this event", hint: "Everyone pays in full" },
+    { key: "off", label: "Off for this event", hint: "Customers pay in full (a travel partner can have their own on their coupon)" },
 ];
 
 const inputClass =

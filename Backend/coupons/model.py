@@ -44,6 +44,10 @@ class Coupon(Base):
     # the client's phone number can use it, and a fixed value is taken off for each person.
     # audience is saved as "selected" with no one chosen, so nothing else can open it up.
     vendor_id = Column(Integer, nullable=True, index=True)
+    # Travel partners only: pay this much per person now and the rest this many days before
+    # the trip, even when part payment is off for customers. None = the event's own setting.
+    part_advance = Column(Integer, nullable=True)
+    part_due_days = Column(Integer, nullable=True)
 
     is_active = Column(Boolean, nullable=False, default=True)
     created_by = Column(String, nullable=True)

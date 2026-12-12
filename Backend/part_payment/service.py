@@ -113,6 +113,17 @@ def settings_for_event(db: Session, event_id) -> dict:
     return out
 
 
+def partner_terms(coupon) -> Optional[dict]:
+    """Part payment given to one travel partner on their coupon, or None."""
+    if not coupon or not coupon.vendor_id or not coupon.part_advance:
+        return None
+    return {
+        "enabled": True,
+        "advance_per_person": int(coupon.part_advance),
+        "due_days_before": int(coupon.part_due_days or DEFAULTS["due_days_before"]),
+    }
+
+
 def _start_date(start_datetime) -> Optional[date]:
     if not start_datetime:
         return None
