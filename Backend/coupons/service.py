@@ -140,7 +140,7 @@ AUDIENCE_LABELS = {
     "past_customers": "Past customers",
     "new_customers": "New customers (first trip)",
     "selected": "Chosen customers",
-    "b2b": "One B2B client",
+    "b2b": "One travel partner",
 }
 
 
@@ -153,7 +153,7 @@ def full_phone(phone: Optional[str]) -> Optional[str]:
 
 
 def b2b_client(db: Session, coupon: Coupon) -> Optional[Vendor]:
-    """The B2B client this code belongs to, while the team still works with them."""
+    """The travel partner this code belongs to, while the team still works with them."""
     return (
         db.query(Vendor)
         .filter(Vendor.id == coupon.vendor_id, Vendor.kind == "b2b", Vendor.is_active.isnot(False))

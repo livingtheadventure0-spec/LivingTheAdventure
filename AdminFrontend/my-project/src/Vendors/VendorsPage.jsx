@@ -13,13 +13,13 @@ import { commissionText } from "./vendorText";
 
 /**
  * Vendors and drivers, and the events they work on (an event can have many), and
- * B2B clients who sell the events for a commission per person. "Send trip details"
- * and "Send event deal" write a ready message for WhatsApp or email. A B2B client
+ * travel partners who sell the events for a commission per person. "Send trip details"
+ * and "Send event deal" write a ready message for WhatsApp or email. A travel partner
  * gets one coupon for each event shared with them, and "Bookings" lists what they booked.
  * Opens for one event with ?event=<event id>.
  */
 
-const TABS = [["all", "All"], ["vendor", "Vendors"], ["driver", "Drivers"], ["b2b", "B2B clients"], ["off", "Turned off"]];
+const TABS = [["all", "All"], ["vendor", "Vendors"], ["driver", "Drivers"], ["b2b", "Travel partners"], ["off", "Turned off"]];
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const inTab = (v, tab) => (tab === "off" ? !v.is_active : v.is_active && (tab === "all" || v.kind === tab));
 
@@ -57,16 +57,16 @@ export default function VendorsPage() {
   };
 
   const titles = useMemo(() => Object.fromEntries(data.events.map((e) => [e.event_id, e.title])), [data.events]);
-  const ofEvent = data.vendors.filter((v) => !eventId || v.kind === "b2b" || v.event_ids.includes(eventId)); // B2B clients sell every event
+  const ofEvent = data.vendors.filter((v) => !eventId || v.kind === "b2b" || v.event_ids.includes(eventId)); // Travel partners sell every event
   const clients = data.vendors.filter((v) => v.kind === "b2b" && v.is_active);
   const q = search.trim().toLowerCase();
   const shown = ofEvent.filter((v) => inTab(v, tab)).filter((v) => !q
-    || [v.name, v.contact_name, v.phone, v.service, v.area, v.vehicle_details].some((x) => String(x || "").toLowerCase().includes(q)));
+    || [v.name, v.contact_name, v.phone, v.service, v.area, v.vehicle_details, ...(v.shares || []).flatMap((x) => [x.code, titles[x.event_id]])].some((x) => String(x || "").toLowerCase().includes(q)));
 
   const add = (kind) => setEditing({ kind, event_ids: titles[eventId] ? [eventId] : [] });
   const addButtons = (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <button onClick={() => add("b2b")} disabled={Boolean(error) || loading} style={{ ...btn(), padding: "10px 14px" }}><Plus size={15} /> Add B2B client</button>
+      <button onClick={() => add("b2b")} disabled={Boolean(error) || loading} style={{ ...btn(), padding: "10px 14px" }}><Plus size={15} /> Add travel partner</button>
       <button onClick={() => add("driver")} disabled={Boolean(error) || loading} style={{ ...btn(), padding: "10px 14px" }}><Plus size={15} /> Add driver</button>
       <button onClick={() => add("vendor")} disabled={Boolean(error) || loading} style={{ ...btn("primary"), padding: "10px 14px" }}><Plus size={15} /> Add vendor</button>
     </div>
@@ -78,9 +78,9 @@ export default function VendorsPage() {
       <main style={{ padding: "clamp(16px, 3vw, 42px)", maxWidth: 1200, margin: "0 auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 14, marginBottom: 20, flexWrap: "wrap" }}>
           <div>
-            <h1 style={{ fontSize: "clamp(26px,4vw,38px)", margin: 0, fontWeight: 600 }}>Vendors, drivers & B2B</h1>
+            <h1 style={{ fontSize: "clamp(26px,4vw,38px)", margin: 0, fontWeight: 600 }}>Vendors, drivers & travel partners</h1>
             <p style={{ color: C.muted, margin: "8px 0 0", fontSize: 14, lineHeight: 1.5, maxWidth: 560 }}>
-              The people you work with on each event, and B2B clients who sell your events. Message them from here.
+              The people you work with on each event, and travel partners who sell your events. Message them from here.
             </p>
           </div>
           {data.vendors.length > 0 && addButtons}
@@ -97,7 +97,7 @@ export default function VendorsPage() {
               </select>
               <div style={{ position: "relative", flex: "1 1 240px" }}>
                 <Search size={15} aria-hidden="true" style={{ position: "absolute", left: 12, top: 12, color: C.muted }} />
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone, vehicle" aria-label="Search vendors" style={{ ...inputStyle, paddingLeft: 36, fontSize: 14 }} />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone, vehicle, coupon" aria-label="Search vendors" style={{ ...inputStyle, paddingLeft: 36, fontSize: 14 }} />
               </div>
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 18 }}>
@@ -115,7 +115,7 @@ export default function VendorsPage() {
         )}
 
         {tab === "b2b" && clients.length > 1 && (
-          <button onClick={() => setDealFor({})} style={{ ...btn("primary"), padding: "10px 14px", marginBottom: 14 }}><Send size={14} /> Send a deal to all B2B clients</button>
+          <button onClick={() => setDealFor({})} style={{ ...btn("primary"), padding: "10px 14px", marginBottom: 14 }}><Send size={14} /> Send a deal to all travel partners</button>
         )}
 
         {loading ? (
@@ -123,7 +123,7 @@ export default function VendorsPage() {
         ) : error && data.vendors.length === 0 ? null : data.vendors.length === 0 ? (
           <Empty>
             <p style={{ fontWeight: 700, color: C.ink, margin: "0 0 4px", fontSize: 15 }}>No vendors yet</p>
-            <p style={{ margin: "0 0 16px" }}>Add a vendor or driver and tick their events, or add a B2B client with their commission.</p>
+            <p style={{ margin: "0 0 16px" }}>Add a vendor or driver and tick their events, or add a travel partner with their commission.</p>
             <div style={{ display: "flex", justifyContent: "center" }}>{addButtons}</div>
           </Empty>
         ) : shown.length === 0 ? (
@@ -156,7 +156,7 @@ function VendorCard({ vendor: v, titles, onEdit, onSend, onBookings, onStop }) {
         <span aria-hidden="true" style={{ width: 40, height: 40, borderRadius: 10, background: "var(--bk-blue-bg)", color: "var(--bk-blue)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon size={19} /></span>
         <div style={{ minWidth: 0, flex: 1 }}>
           <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: C.navy, overflowWrap: "anywhere" }}>{v.name}</h2>
-          <p style={{ margin: "2px 0 0", fontSize: 13, color: C.muted }}>{isDriver ? "Driver" : isB2B ? "B2B client" : v.service || "Vendor"} · {v.phone}</p>
+          <p style={{ margin: "2px 0 0", fontSize: 13, color: C.muted }}>{isDriver ? "Driver" : isB2B ? "Travel partner" : v.service || "Vendor"} · {v.phone}</p>
           {about.some(Boolean) && <p style={{ margin: "2px 0 0", fontSize: 13, color: C.muted, overflowWrap: "anywhere" }}>{about.filter(Boolean).join(", ")}</p>}
         </div>
         <button onClick={onEdit} aria-label={`Edit ${v.name}`} style={{ ...btn(), padding: 10 }}><Pencil size={14} /></button>

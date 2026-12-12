@@ -31,7 +31,7 @@ function groupBy(list, keyOf) {
   return [...groups];
 }
 
-/** Everything one B2B client booked, event by event and day by day (newest first). */
+/** Everything one travel partner booked, event by event and day by day (newest first). */
 export default function B2BBookingsDialog({ client, onClose }) {
   const [bookings, setBookings] = useState(null);
   const [error, setError] = useState("");
