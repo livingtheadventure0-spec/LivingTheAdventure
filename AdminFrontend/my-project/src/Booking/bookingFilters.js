@@ -38,6 +38,12 @@ export const bookedDay = (b) => (b.created_at ? istDay.format(utc(b.created_at))
 export const momentText = (value) => (value
   ? utc(value).toLocaleString("en-IN", { timeZone: IST, day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
   : "—");
+// "2026-10-31 00:12": sorts properly and is read as a date by Excel and Google Sheets.
+export const momentForSheet = (value) => (value
+  ? `${istDay.format(utc(value))} ${utc(value).toLocaleTimeString("en-GB", { timeZone: IST, hour: "2-digit", minute: "2-digit" })}`
+  : "");
+// Trip and pickup times are already India time, so only tidied.
+export const tripTimeForSheet = (value) => String(value || "").slice(0, 16).replace("T", " ");
 export const todayIST = () => istDay.format(new Date());
 
 // One day (`from`), or a range when `to` is set too.
