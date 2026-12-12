@@ -19,6 +19,7 @@ import { calculateDiscount, money, partPlan } from "../utils/pricing.js";
 import { fetchPartSettings } from "../utils/payment.js";
 
 import usePayment from "../../hooks/usePayment.js";
+import BookingTicketPopup from "../../../BookingTicket/BookingTicketPopup.jsx";
 import SeatAlertCard from "../../../SeatAlerts/SeatAlertCard.jsx";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -150,6 +151,8 @@ function BookingSection({
         paymentLoading,
         paymentError,
         razorpayReady,
+        bookedTicket,
+        closeTicket,
     } = usePayment({
 
         user,
@@ -249,6 +252,15 @@ function BookingSection({
     return (
         <div className="space-y-10">
 
+            {bookedTicket && (
+                <BookingTicketPopup
+                    booking={bookedTicket}
+                    user={user}
+                    email={email.trim().toLowerCase()}
+                    justBooked
+                    onClose={closeTicket}
+                />
+            )}
 
             {/* PICKUPS */}
 

@@ -104,6 +104,12 @@ export const verifyPayment = async ({
     }
 };
 
+// One of the signed-in customer's own bookings, with all the ticket details.
+export const fetchMyBooking = async ({ booking_id, token }) => {
+    const { data } = await axios.get(apiUrl("/payments/my-bookings"), { headers: { Authorization: `Bearer ${token}` } });
+    return (data?.bookings || []).find((b) => String(b.booking_id) === String(booking_id)) || null;
+};
+
 // Does this coupon code work for this booking? Returns the new price.
 export const checkCoupon = async ({ code, event_id, schedule_id, pickup_uuid, number_of_people, token }) => {
     try {
