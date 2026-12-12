@@ -41,6 +41,7 @@ from coupons.service import (
 )
 from database.database import get_db
 from event.model.model import Event
+from part_payment.service import partner_terms
 from payment.model.Booking import Booking
 from payment.service.service import get_current_user
 from payment.utils.utils import calculate_discount, calculate_subtotal, find_best_discount, find_pickup
@@ -117,6 +118,7 @@ def check(payload: CheckIn, decoded=Depends(firebase_auth_dep), db: Session = De
         "group_discount": group_off,
         "coupon_discount": off,
         "final_amount": round(after_group - off, 2),
+        "part_payment": partner_terms(coupon),  # only on a travel partner's code, else None
     }
 
 
@@ -178,6 +180,7 @@ def my_coupons(
             "ends_text": f"Valid till {fmt_day(c.ends_on)}" if c.ends_on else None,
             "min_people": c.min_people,
             "min_amount": c.min_amount,
+            "part_payment": partner_terms(c),
             "event_ids": trips,
             "event_titles": [titles[e] for e in trips if e in titles],
         })

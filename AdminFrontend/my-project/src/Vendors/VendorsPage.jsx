@@ -182,6 +182,7 @@ function VendorCard({ vendor: v, titles, onEdit, onSend, onBookings, onStop }) {
                   <div style={{ color: C.muted, marginTop: 2, overflowWrap: "anywhere" }}>
                     <strong style={{ color: C.ink }}>{x.code}</strong> · {x.status === "active" ? (x.ends_on ? `till ${fmtDay(x.ends_on, { weekday: undefined })}` : "on") : x.status === "expired" ? "ended" : "stopped"}
                   </div>
+                  {x.part_advance && x.status === "active" && <div style={{ color: C.muted, marginTop: 2 }}>Part payment: ₹{x.part_advance.toLocaleString("en-IN")} per person first</div>}
                   <div style={{ color: C.muted, marginTop: 2 }}>{x.bookings ? `${plural(x.bookings, "booking")}, ${plural(x.people, "person", "people")}` : "No bookings yet"}</div>
                   {!x.event_id && x.status === "active" && <button type="button" onClick={() => onStop(x)} style={{ ...btn(), color: C.red, marginTop: 6 }}>Stop this code</button>}
                 </li>

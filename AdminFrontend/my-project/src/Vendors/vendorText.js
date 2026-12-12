@@ -63,6 +63,9 @@ export function commissionText(type, value) {
   return type === "percent" ? `${Number(value)}% per person` : `₹${Number(value).toLocaleString("en-IN")} per person`;
 }
 
+/** "pay ₹500 per person when you book, the rest by 7 days before the trip" */
+export const partText = (share) => `pay ${rupees(share.part_advance)} per person when you book, the rest by ${share.part_due_days} ${share.part_due_days === 1 ? "day" : "days"} before the trip`;
+
 /** Dates of this event that can be booked now, soonest first, and its price range. */
 export function eventOffer(event, departures) {
   const dates = departures.filter((d) => d.event_id === event.event_id && d.prices);
@@ -113,6 +116,7 @@ export function dealMessage(event, offer, client, deal, note = "", coupon = null
       "",
       `*Your coupon code:* ${coupon.code}`,
       `*Valid till:* ${fmtDay(coupon.ends_on)}`,
+      ...(coupon.part_advance ? [`*Part payment:* ${partText(coupon)}`] : []),
       `Open the link, sign in with ${client.phone} and use the code when you pay. It works only on your account and only for this event. You can book as many times as you want.`,
     );
   }

@@ -16,7 +16,7 @@ from upload.s3 import private_media_url
 
 from payment.service.booking_email import send_booking_confirmation
 from coupons.service import check_coupon
-from part_payment.service import balance_info, plan_for, settings_for_event as part_settings_for_event
+from part_payment.service import balance_info, partner_terms, plan_for, settings_for_event as part_settings_for_event
 from datetime import date
 
 from schedule.seats import take_seats
@@ -181,6 +181,7 @@ def create_payment_order(
     # 10b. Coupon code (taken off after the group discount)
     # ---------------------------------------------------------
 
+    coupon = None
     coupon_code = None
     coupon_discount = None
 
@@ -203,7 +204,8 @@ def create_payment_order(
     plan = None
     if getattr(payload, "pay_mode", "FULL") == "PART":
         plan = plan_for(
-            part_settings_for_event(db, payload.event_id),
+            # A travel partner's coupon can allow it when customers must pay in full.
+            partner_terms(coupon) or part_settings_for_event(db, payload.event_id),
             (schedule_data.get("basic_details") or {}).get("start_datetime"),
             final_amount,
             payload.number_of_people,

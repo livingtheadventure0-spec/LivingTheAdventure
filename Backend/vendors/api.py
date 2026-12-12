@@ -8,7 +8,8 @@ the admin's side; emails go out from the office mailbox (POST /vendors/{id}/emai
 Events are shared with a travel partner one by one, each with its own coupon (a row in
 coupons/ with vendor_id and that one event). It takes the commission off when they
 book on the website, as often as they like until its last day, and works only on
-the account with their phone number.
+the account with their phone number. The coupon can also let them pay part now and
+the rest later, even when customers must pay in full.
 
 Area: "bookings" (trip details include customers' contact details).
 """
@@ -32,7 +33,7 @@ from database.database import get_db
 from event.model.model import Event
 from logs.service.service import create_user_action_log
 from office_mail import api as mailbox, service as office_mail
-from part_payment.service import balance_left
+from part_payment.service import balance_left, settings_for_event
 from payment.model.Booking import Booking
 from payment.model.Payment import Payment
 from schedule.model.model import EventSchedule
@@ -75,6 +76,9 @@ class ShareIn(BaseModel):
     commission_type: Literal["percent", "fixed"]
     commission_value: float = Field(..., gt=0, le=100000, allow_inf_nan=False)
     ends_on: date
+    # Pay part now, rest later, only for this partner. Empty advance = no own part payment.
+    part_advance: Optional[int] = Field(None, ge=100, le=100000)
+    part_due_days: Optional[int] = Field(None, ge=1, le=60)
 
 
 class DriveIn(BaseModel):
@@ -118,6 +122,8 @@ def _share_dict(c: Coupon, booked: tuple[int, int] = (0, 0)) -> dict:
         "commission_type": "percent" if c.discount_type == "percentage" else "fixed",
         "commission_value": c.value,
         "ends_on": c.ends_on,
+        "part_advance": c.part_advance,
+        "part_due_days": c.part_due_days,
         "status": status_of(c, booked[0]),  # active | paused | expired
         "bookings": booked[0],
         "people": booked[1],
@@ -329,6 +335,11 @@ def share_event(vendor_id: int, payload: ShareIn, db: Session = Depends(get_db),
     coupon.discount_type = "percentage" if payload.commission_type == "percent" else "fixed"
     coupon.value = payload.commission_value
     coupon.ends_on = payload.ends_on
+    if "part_advance" in payload.model_fields_set:  # an admin page opened before this existed doesn't send it
+        coupon.part_advance = payload.part_advance
+        coupon.part_due_days = (
+            payload.part_due_days or settings_for_event(db, payload.event_id)["due_days_before"]
+        ) if payload.part_advance else None
     name, title = vendor.name, event.title
     try:
         db.commit()

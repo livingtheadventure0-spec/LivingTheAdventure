@@ -136,11 +136,14 @@ function BookingSection({
 
     const total = coupon ? coupon.final_amount : pricing.finalAmount;
 
+    // A travel partner's coupon can allow part payment when it's off for everyone else.
+    const partTerms = coupon?.part_payment || partSettings;
+
     const plan = useMemo(
         () => selectedPickup
-            ? partPlan(partSettings, schedule?.schedule_data?.basic_details?.start_datetime, total, numberOfPeople)
+            ? partPlan(partTerms, schedule?.schedule_data?.basic_details?.start_datetime, total, numberOfPeople)
             : null,
-        [partSettings, schedule, total, numberOfPeople, selectedPickup]
+        [partTerms, schedule, total, numberOfPeople, selectedPickup]
     );
 
     const payMode = plan ? payChoice : "FULL";
