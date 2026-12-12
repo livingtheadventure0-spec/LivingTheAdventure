@@ -19,6 +19,45 @@ const PAGE = { headline: "We run the camp. We build the park.", intro: "Adventur
 const cardLink = "group relative block h-full overflow-hidden rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-black";
 const railCard = "w-[68vw] max-w-72 shrink-0 snap-start sm:w-64";
 
+// Who a service is for: by its address where the form type is not exact enough.
+const WHO_BY_SLUG = { "adventure-park-development": "For landowners", "adventure-setup-for-resorts": "For resorts, farms and campsites" };
+const WHO = { school: "For schools", site: "For landowners and resorts", company: "For companies", general: "For schools, companies and groups" };
+
+/** "Zip line, Archery, Rain dance and 15 more" */
+const includes = (names) => (names.length > 4 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", "));
+
+/** Every service at a glance: how many there are, who each is for and what is in it. */
+function AllServices({ services }) {
+    const count = services.length;
+    // Five cards fill two rows: two wide ones, then three.
+    const wide = (i) => count === 2 || count === 4 || (count === 5 && i < 2);
+    return (
+        <section id="services" aria-labelledby="services-title" className="pt-8 sm:scroll-mt-24 sm:pt-20">
+            <Heading id="services-title">{count > 1 ? `Our ${count} services` : "Our service"}</Heading>
+            {count > 1 && <p className="mt-4 text-lg text-neutral-300">Choose the one you need.</p>}
+            <ul className="mt-6 grid gap-3 sm:mt-10 sm:grid-cols-2 sm:gap-5 lg:grid-cols-6">
+                {services.map((s, i) => (
+                    <li key={s.slug} className={wide(i) ? "lg:col-span-3" : "lg:col-span-2"}>
+                        <Link to={`/development/${s.slug}`} className="group flex h-full overflow-hidden sm:flex-col rounded-2xl bg-neutral-900 outline-none transition-colors hover:bg-neutral-800 focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-black">
+                            {s.cover_url && <Pic src={s.cover_url} alt="" loading="lazy" className={`w-24 shrink-0 object-cover sm:aspect-[2/1] sm:w-full ${wide(i) ? "" : "lg:aspect-[16/10]"}`} />}
+                            <span className="flex min-h-24 flex-1 items-center gap-3 p-4 sm:items-stretch sm:gap-4 sm:p-6">
+                                <span className="font-bebas text-4xl leading-[0.85] text-amber-300 sm:text-5xl" aria-hidden="true">{i + 1}</span>
+                                <span className="flex min-w-0 flex-1 flex-col">
+                                    <span className="text-lg font-semibold leading-tight text-white sm:text-2xl">{s.name}</span>
+                                    <span className="mt-1 text-sm font-medium text-amber-300 sm:mt-1.5 sm:text-base">{WHO_BY_SLUG[s.slug] || WHO[s.form_type] || WHO.general}</span>
+                                    {s.inside.length > 0 && <span className="mt-3 hidden text-base leading-relaxed text-neutral-300 sm:block">{includes(s.inside)}</span>}
+                                    <span className="mt-auto hidden items-center gap-2 pt-5 sm:inline-flex text-base font-semibold text-white">See details<FaArrowRight className="text-sm" aria-hidden="true" /></span>
+                                </span>
+                                <FaArrowRight className="shrink-0 text-sm text-neutral-400 sm:hidden" aria-hidden="true" />
+                            </span>
+                        </Link>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
 /** A main service: one large photo that opens its page, then what is inside it. */
 function Chapter({ service, attractions }) {
     const to = `/development/${service.slug}`;
@@ -70,7 +109,6 @@ export default function DevelopmentPage() {
     const services = data?.services || [];
     const attractions = data?.attractions || [];
     const main = services.filter((s) => s.featured);
-    const others = services.filter((s) => !s.featured);
     const page = data?.page?.headline ? data.page : PAGE;
 
     return (
@@ -79,17 +117,18 @@ export default function DevelopmentPage() {
             <div className="sticky top-0 z-50"><NavBar /></div>
 
             <main>
-                <header className="relative isolate flex min-h-[92svh] items-end overflow-hidden sm:min-h-svh sm:items-center">
+                <header className="relative isolate flex min-h-[86svh] items-end overflow-hidden sm:min-h-[88svh] sm:items-center">
                     {page.cover_url && <Pic src={page.cover_url} alt="" fetchPriority="high" className="absolute inset-0 -z-20 h-full w-full object-cover object-[52%_50%] sm:object-[62%_50%]" />}
                     <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black via-black/60 to-black/10 sm:bg-gradient-to-r sm:from-black sm:via-black/65 sm:to-transparent" aria-hidden="true" />
                     <div className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-black to-transparent" aria-hidden="true" />
-                    <div className="w-full px-4 pb-32 pt-40 sm:py-24 sm:pl-24 sm:pr-8">
+                    <div className="w-full px-4 pb-16 pt-40 sm:py-24 sm:pl-24 sm:pr-8">
                         <div className="mx-auto max-w-6xl">
                             <h1 className="max-w-[11ch] font-bebas text-[4.25rem] uppercase leading-[0.9] tracking-[0.01em]! sm:text-8xl lg:text-[8.5rem]">{page.headline.split(/(?<=[.?])\s+/).map((line) => <span key={line} className="block text-balance">{line}</span>)}</h1>
                             {page.intro && <p className="mt-6 max-w-md text-lg leading-relaxed text-neutral-100">{page.intro}</p>}
                             <div className="mt-8 flex flex-wrap gap-3">
-                                <a href="#enquiry" className={PRIMARY}>Send enquiry</a>
-                                <a href={whatsappLink("Hi Living The Adventure, I'd like to know about your camps and adventure parks.")} target="_blank" rel="noopener noreferrer" className={SECONDARY}><FaWhatsapp aria-hidden="true" />WhatsApp us</a>
+                                {(!data && !failed) || services.length > 0 ? <a href="#services" className={PRIMARY}>See our {services.length > 1 ? `${services.length} ` : ""}services</a> : null}
+                                <a href="#enquiry" className={SECONDARY}>Send enquiry</a>
+                                <a href={whatsappLink("Hi Living The Adventure, I'd like to know about your camps and adventure parks.")} target="_blank" rel="noopener noreferrer" className={`${SECONDARY} max-sm:hidden`}><FaWhatsapp aria-hidden="true" />WhatsApp us</a>
                             </div>
                         </div>
                     </div>
@@ -99,25 +138,9 @@ export default function DevelopmentPage() {
                     <div className="mx-auto max-w-6xl">
                         {!data && !failed && <div className="mt-20 h-[60svh] animate-pulse rounded-3xl bg-white/[0.06] motion-reduce:animate-none" aria-hidden="true" />}
 
-                        {main.map((s) => <Chapter key={s.slug} service={s} attractions={attractions} />)}
+                        {services.length > 0 && <AllServices services={services} />}
 
-                        {others.length > 0 && (
-                            <section aria-labelledby="others-title" className="mt-24 sm:mt-36">
-                                <Heading id="others-title">{main.length ? "More ways to go outside" : "What we do"}</Heading>
-                                <ul className="mt-10 grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-                                    {others.map((s) => (
-                                        <li key={s.slug}>
-                                            <Link to={`/development/${s.slug}`} className="group block rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-8 focus-visible:ring-offset-black">
-                                                {s.cover_url && <span className="block aspect-[4/3] overflow-hidden rounded-2xl bg-neutral-900 lg:aspect-[4/5]"><Pic src={s.cover_url} alt="" loading="lazy" className="h-full w-full object-cover transition-opacity duration-200 group-hover:opacity-80" /></span>}
-                                                <h3 className="mt-5 text-2xl font-semibold text-white">{s.name}</h3>
-                                                {s.tagline && <p className="mt-2 text-base leading-relaxed text-neutral-300">{s.tagline}</p>}
-                                                <span className="mt-4 inline-flex items-center gap-2 text-base font-semibold text-amber-300 group-hover:text-amber-200">See details<FaArrowRight className="text-sm" aria-hidden="true" /></span>
-                                            </Link>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </section>
-                        )}
+                        {main.map((s) => <Chapter key={s.slug} service={s} attractions={attractions} />)}
 
                         <section aria-labelledby="how-title" className="mt-24 sm:mt-36">
                             <Heading id="how-title">From first call to first jump</Heading>
