@@ -7,10 +7,10 @@ import { btn, C, errorText, inputStyle } from "../components/adminUi";
 const SERVICES = ["Stay / hotel", "Food", "Transport", "Equipment", "Local guide", "Activity", "Photography", "Other"];
 const EMPTY = {
   kind: "vendor", name: "", contact_name: "", phone: "", email: "", service: "Stay / hotel", area: "",
-  vehicle_details: "", seats: "", notes: "", is_active: true, event_ids: [],
+  vehicle_details: "", seats: "", commission_type: "percent", commission_value: "", notes: "", is_active: true, event_ids: [],
 };
 
-/** Add or edit a vendor or a driver, and tick the events they work on. */
+/** Add or edit a vendor, driver (and the events they work on) or B2B client (and their commission). */
 export default function VendorForm({ vendor, events, onClose, onSaved }) {
   const isNew = !vendor.id;
   const [form, setForm] = useState(() => ({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, vendor[k] ?? EMPTY[k]])) }));
@@ -21,7 +21,9 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
   const set = (key) => (e) => { const { value } = e.target; setForm((f) => ({ ...f, [key]: value })); };
 
   const isDriver = form.kind === "driver";
-  const word = isDriver ? "driver" : "vendor";
+  const isB2B = form.kind === "b2b";
+  const word = isDriver ? "driver" : isB2B ? "B2B client" : "vendor";
+  const percent = form.commission_type === "percent";
   const services = !form.service || SERVICES.includes(form.service) ? SERVICES : [form.service, ...SERVICES];
   const shownEvents = events.filter((e) => e.title.toLowerCase().includes(eventSearch.trim().toLowerCase()));
   const toggleEvent = (id) => setForm((f) => ({
@@ -34,7 +36,7 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
     setBusy(true);
     setError("");
     try {
-      const payload = { ...form, seats: form.seats === "" ? null : Number(form.seats) };
+      const payload = { ...form, seats: form.seats === "" ? null : Number(form.seats), commission_value: isB2B ? Number(form.commission_value) : null, commission_type: isB2B ? form.commission_type : null };
       if (isNew) await API.post("/vendors", payload);
       else await API.put(`/vendors/${vendor.id}`, payload);
       onSaved();
@@ -59,8 +61,8 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
   return (
     <Dialog title={isNew ? `Add ${word}` : `Edit ${vendor.name}`} onClose={onClose} wide>
       <form onSubmit={save}>
-        <div role="group" aria-label="Vendor or driver" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14 }}>
-          {[["vendor", "Vendor", "Hotel, food, equipment…"], ["driver", "Driver", "With a vehicle"]].map(([kind, label, hint]) => {
+        <div role="group" aria-label="Who are you adding?" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginBottom: 14 }}>
+          {[["vendor", "Vendor", "Hotel, food, equipment…"], ["driver", "Driver", "With a vehicle"], ["b2b", "B2B client", "Sells your events"]].map(([kind, label, hint]) => {
             const on = form.kind === kind;
             return (
               <button key={kind} type="button" aria-pressed={on} onClick={() => setForm((f) => ({ ...f, kind }))}
@@ -73,12 +75,25 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
         </div>
 
         <div className="vendor-form-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-          <Field label={isDriver ? "Driver's name" : "Business name"}><input required maxLength={120} value={form.name} onChange={set("name")} style={inputStyle} /></Field>
+          <Field label={isDriver ? "Driver's name" : isB2B ? "Company or person" : "Business name"}><input required maxLength={120} value={form.name} onChange={set("name")} style={inputStyle} /></Field>
           <Field label="Mobile number (WhatsApp)"><input required maxLength={30} value={form.phone} onChange={set("phone")} inputMode="tel" placeholder="10-digit number" style={inputStyle} /></Field>
           {isDriver ? (
             <>
               <Field label="Vehicle and number"><input maxLength={200} value={form.vehicle_details} onChange={set("vehicle_details")} placeholder="Tempo Traveller · MH-04 AB 1234" style={inputStyle} /></Field>
               <Field label="Seats (optional)"><input type="number" min="1" max="100" value={form.seats} onChange={set("seats")} placeholder="17" style={inputStyle} /></Field>
+            </>
+          ) : isB2B ? (
+            <>
+              <Field label="Commission type">
+                <select value={form.commission_type} onChange={set("commission_type")} style={inputStyle}>
+                  <option value="percent">% of the price</option>
+                  <option value="fixed">Fixed ₹ amount</option>
+                </select>
+              </Field>
+              <Field label={percent ? "Commission per person (%)" : "Commission per person (₹)"}>
+                <input required type="number" min="0.1" max={percent ? 100 : 100000} step="any" value={form.commission_value} onChange={set("commission_value")} placeholder={percent ? "10" : "300"} style={inputStyle} />
+              </Field>
+              <Field label="Contact person (optional)" full><input maxLength={120} value={form.contact_name} onChange={set("contact_name")} style={inputStyle} /></Field>
             </>
           ) : (
             <>
@@ -92,7 +107,7 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
           <Field label="Town or area (optional)"><input maxLength={120} value={form.area} onChange={set("area")} placeholder="e.g. Lonavala" style={inputStyle} /></Field>
         </div>
 
-        <fieldset style={{ border: 0, margin: "16px 0 0", padding: 0, minWidth: 0 }}>
+        {!isB2B && <fieldset style={{ border: 0, margin: "16px 0 0", padding: 0, minWidth: 0 }}>
           <legend style={{ fontSize: 13, fontWeight: 700, padding: 0, marginBottom: 8 }}>
             Events they work on <span style={{ fontWeight: 400, color: C.muted }}>({form.event_ids.length} chosen)</span>
           </legend>
@@ -106,7 +121,7 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
             ))}
             {shownEvents.length === 0 && <p style={{ fontSize: 13, color: C.muted, margin: "8px 0" }}>{events.length ? "No event matches." : "No events yet."}</p>}
           </div>
-        </fieldset>
+        </fieldset>}
 
         <div style={{ marginTop: 14 }}>
           <Field label="Notes for your team (optional)">
