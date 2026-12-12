@@ -33,6 +33,8 @@ const pageFiles = {
   PartPaymentsPage: () => import("./PartPayments/PartPaymentsPage"),
   CancelRequestsPage: () => import("./CancelRequests/CancelRequestsPage"),
   VendorsPage: () => import("./Vendors/VendorsPage"),
+  DevelopmentPage: () => import("./Development/DevelopmentPage"),
+  ServiceEditorPage: () => import("./Development/ServiceEditorPage"),
 };
 const HomeAnimation = lazy(pageFiles.HomeAnimation);
 const EventsListPage = lazy(pageFiles.EventsListPage);
@@ -60,6 +62,8 @@ const WaitlistPage = lazy(pageFiles.WaitlistPage);
 const PartPaymentsPage = lazy(pageFiles.PartPaymentsPage);
 const CancelRequestsPage = lazy(pageFiles.CancelRequestsPage);
 const VendorsPage = lazy(pageFiles.VendorsPage);
+const DevelopmentPage = lazy(pageFiles.DevelopmentPage);
+const ServiceEditorPage = lazy(pageFiles.ServiceEditorPage);
 
 /** After sign-in, download every admin page's code while the browser is idle. */
 function PreloadPages() {
@@ -213,6 +217,18 @@ function App() {
         <Route path="/admin/filters" element={
           <ProtectedRoute>
             <FiltersPage />
+          </ProtectedRoute>
+        }
+        />
+        <Route path="/admin/development" element={
+          <ProtectedRoute>
+            <DevelopmentPage />
+          </ProtectedRoute>
+        }
+        />
+        <Route path="/admin/development/:id" element={
+          <ProtectedRoute>
+            <ServiceEditorPage />
           </ProtectedRoute>
         }
         />

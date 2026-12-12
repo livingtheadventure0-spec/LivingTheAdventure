@@ -10,7 +10,7 @@ import fetchHero from '../Hero/FetchHero';
 import { fetchScheduleSummary } from '../Common/EventCard/eventCardData.js';
 
 // Pages in the menu (their banner type).
-const MENU_PAGES = ['home', 'trip', 'trek', 'adventure', 'peek', 'parkdev'];
+const MENU_PAGES = ['home', 'trip', 'trek', 'adventure', 'peek'];
 
 function Home({ heroType }) {
     const { user } = useAuth();

@@ -29,7 +29,7 @@ const TABS = [
 const MORE = [
     { href: '/events', label: 'Upcoming dates', hint: 'Every trip date, soonest first', Icon: FaRegCalendarAlt },
     { href: '/peak-expedition', label: 'Peak Expedition', hint: 'Summit climbs and expeditions', Icon: FaMountain },
-    { href: '/park-development-design', label: 'Park Development', hint: 'Adventure park design and build', Icon: FaTree },
+    { href: '/development', label: 'Development', hint: 'Camps, adventure parks and training', Icon: FaTree },
 ];
 
 // More menu: panel springs up, rows follow one after another.

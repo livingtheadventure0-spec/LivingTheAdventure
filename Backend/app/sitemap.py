@@ -1,4 +1,4 @@
-"""sitemap.xml for Google: the main website pages plus every published event.
+"""sitemap.xml for Google: the main website pages plus every published event and service.
 
 The website (www.livingtheadventure.in) forwards /sitemap.xml here, so new
 events are listed automatically without redeploying the site.
@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from database.database import get_db
 from event.model.model import Event
+from services.api import published_services
 
 SITE = "https://www.livingtheadventure.in"
 
@@ -23,7 +24,7 @@ MAIN_PAGES = (
     ("/trips", "0.8"),
     ("/adventure-activity", "0.8"),
     ("/peak-expedition", "0.8"),
-    ("/park-development-design", "0.5"),
+    ("/development", "0.7"),
 )
 
 router = APIRouter(include_in_schema=False)
@@ -44,6 +45,10 @@ def sitemap(db: Session = Depends(get_db)):
         if event.poster_horizontal_1_url or event.cover_image_url:
             image = f"<image:image><image:loc>{SITE}/api/events/{event.id}/share-image.jpg</image:loc></image:image>"
         rows.append(f"<url><loc>{loc}</loc>{lastmod}<changefreq>weekly</changefreq><priority>0.9</priority>{image}</url>")
+
+    for service in published_services(db):
+        lastmod = f"<lastmod>{service.updated_at.date().isoformat()}</lastmod>" if service.updated_at else ""
+        rows.append(f"<url><loc>{SITE}/development/{escape(service.slug)}</loc>{lastmod}<changefreq>monthly</changefreq><priority>0.7</priority></url>")
 
     body = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'

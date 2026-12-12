@@ -50,6 +50,9 @@ from push.api import router as push_router
 from office_mail.api import router as office_mail_router
 from vendors.model import Vendor, VendorEvent  # noqa: F401 - register vendors tables
 from vendors.api import router as vendors_router
+from services.model import Attraction, Service  # noqa: F401 - register development services tables
+from services.api import router as services_router
+from services.seed import seed_services
 
 Base.metadata.create_all(bind=engine)
 
@@ -113,6 +116,8 @@ _COLUMN_UPGRADES = (
     "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS commission_type VARCHAR",
     "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS commission_value DOUBLE PRECISION",
     "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS vendor_id INTEGER",
+    # Enquiries from the Development pages: school, students, month, chosen attractions…
+    "ALTER TABLE enquiries ADD COLUMN IF NOT EXISTS details JSON",
     # Multiple admins with limited access (see admin/service/access.py).
     "ALTER TABLE admins ADD COLUMN IF NOT EXISTS name VARCHAR",
     "ALTER TABLE admins ADD COLUMN IF NOT EXISTS role VARCHAR NOT NULL DEFAULT 'admin'",
@@ -144,6 +149,13 @@ try:
         seed_default_filters(_db)
 except Exception as _exc:  # noqa: BLE001
     logging.getLogger(__name__).warning("Default website filters skipped: %s", _exc)
+
+# The Development page's first services, added once; later edits in admin are kept.
+try:
+    with _SessionLocal() as _db:
+        seed_services(_db)
+except Exception as _exc:  # noqa: BLE001
+    logging.getLogger(__name__).warning("Development services skipped: %s", _exc)
 
 app = FastAPI()
 
@@ -199,6 +211,7 @@ app.include_router(whatsapp_router)
 app.include_router(receipts_router)
 app.include_router(push_router)
 app.include_router(vendors_router)
+app.include_router(services_router)
 
 
 @app.get("/")

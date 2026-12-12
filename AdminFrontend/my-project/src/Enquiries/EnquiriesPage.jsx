@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { BellRing, CheckCircle2, ExternalLink, Inbox, Mail, MessageCircle, Phone, RefreshCw, Search, StickyNote } from "lucide-react";
+import { BellRing, CheckCircle2, TreePine, ExternalLink, Inbox, Mail, MessageCircle, Phone, RefreshCw, Search, StickyNote } from "lucide-react";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
 import { btn, errorText, inputStyle } from "../components/adminUi";
 
 /**
- * Enquiries inbox: "Interested" clicks on launched trips and Contact us
- * messages from the website. Move each one from New to Contacted, then
+ * Enquiries inbox: "Interested" clicks on launched trips, Contact us messages
+ * and Development enquiries (school camps, adventure parks…) from the website. Move each one from New to Contacted, then
  * Booked or Closed. A green "Booked" tag appears by itself when the person
  * later pays for a trip.
  */
@@ -27,6 +27,17 @@ const TABS = [
   { id: "CLOSED", label: "Closed" },
   { id: "ALL", label: "All" },
 ];
+const KINDS = [
+  { id: "ALL", label: "All enquiries" },
+  { id: "SERVICE", label: "Development (camps, parks)" },
+  { id: "INTEREST", label: "Interested in a trip" },
+  { id: "CONTACT", label: "Contact form" },
+];
+const KIND_PILL = {
+  INTEREST: ["blue", BellRing, "Interested"],
+  SERVICE: ["green", TreePine, "Development"],
+  CONTACT: ["muted", Mail, "Contact form"],
+};
 const STATUS_TONE = {
   NEW: ["amber", "New"],
   CONTACTED: ["blue", "Contacted"],
@@ -59,6 +70,10 @@ function waMessage(e) {
     const link = e.event_page_id ? `${WEBSITE}/eventDetails/${e.event_page_id}` : WEBSITE;
     return `${hi}\n\nThanks for your interest in ${e.event_title || "our trip"}. Happy to answer any questions. You can book here: ${link}`;
   }
+  if (e.kind === "SERVICE") {
+    const what = e.details?.service_slug ? e.subject : "our camps and adventure parks";
+    return `${hi}\n\nThanks for your enquiry about ${what}. When is a good time to call you?`;
+  }
   return `${hi}\n\nThanks for your message${e.subject ? ` about "${e.subject}"` : ""}.`;
 }
 
@@ -74,6 +89,7 @@ export default function EnquiriesPage() {
   const [seenQ, setSeenQ] = useState(urlQ);
   const [tab, setTab] = useState(urlQ ? "ALL" : "NEW");
   const [search, setSearch] = useState(urlQ);
+  const [kind, setKind] = useState("ALL");
   if (seenQ !== urlQ) {
     setSeenQ(urlQ);
     setSearch(urlQ);
@@ -109,8 +125,9 @@ export default function EnquiriesPage() {
     const q = search.trim().toLowerCase();
     return items
       .filter((e) => tab === "ALL" || e.status === tab)
-      .filter((e) => !q || [e.name, e.phone, e.email, e.subject, e.message, e.event_title, e.admin_note].some((v) => String(v || "").toLowerCase().includes(q)));
-  }, [items, tab, search]);
+      .filter((e) => kind === "ALL" || e.kind === kind)
+      .filter((e) => !q || [e.name, e.phone, e.email, e.subject, e.message, e.event_title, e.admin_note, e.details?.organisation, e.details?.city, ...(e.details?.attractions || [])].some((v) => String(v || "").toLowerCase().includes(q)));
+  }, [items, tab, search, kind]);
 
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
 
@@ -137,7 +154,7 @@ export default function EnquiriesPage() {
           <div>
             <h1 style={{ fontSize: "clamp(26px,4vw,38px)", margin: 0, fontWeight: 600 }}>Enquiries</h1>
             <p style={{ color: C.muted, margin: "8px 0 0", fontSize: 13, lineHeight: 1.5, maxWidth: 620 }}>
-              "Interested" clicks and Contact us messages from the website. They're still emailed to you too.
+              "Interested" clicks, Contact us messages and Development enquiries from the website. They're still emailed to you too.
             </p>
           </div>
           <button className="enq-btn" onClick={reload} disabled={loading} style={btn()} aria-label="Refresh">
@@ -160,9 +177,14 @@ export default function EnquiriesPage() {
           })}
         </div>
 
-        <div style={{ position: "relative", marginBottom: 16 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
+        <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Kind of enquiry" style={{ ...inputStyle, width: "auto", flex: "0 1 230px", fontSize: 14 }}>
+          {KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+        </select>
+        <div style={{ position: "relative", flex: "1 1 240px" }}>
           <Search size={15} style={{ position: "absolute", left: 12, top: 12, color: C.muted }} />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone, trip, message…" aria-label="Search enquiries" style={{ ...inputStyle, paddingLeft: 36, fontSize: 14 }} />
+        </div>
         </div>
 
         {loading ? (
@@ -170,7 +192,7 @@ export default function EnquiriesPage() {
         ) : shown.length === 0 ? (
           <Empty>
             <Inbox size={28} style={{ color: C.muted, marginBottom: 8 }} />
-            {search ? "Nothing matches your search." : tab === "NEW" ? "No new enquiries. You're all caught up." : "Nothing here."}
+            {search || kind !== "ALL" ? "Nothing matches." : tab === "NEW" ? "No new enquiries. You're all caught up." : "Nothing here."}
           </Empty>
         ) : (
           <div style={{ display: "grid", gap: 12 }}>
@@ -190,6 +212,8 @@ function EnquiryCard({ enquiry: e, onUpdated }) {
   const [error, setError] = useState("");
   const [tone, statusLabel] = STATUS_TONE[e.status] || ["muted", e.status];
   const interest = e.kind === "INTEREST";
+  const service = e.kind === "SERVICE";
+  const [kindTone, kindIcon, kindLabel] = KIND_PILL[e.kind] || KIND_PILL.CONTACT;
   const longMessage = (e.message || "").length > 180;
 
   const save = async (changes) => {
@@ -211,7 +235,7 @@ function EnquiryCard({ enquiry: e, onUpdated }) {
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "start" }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
-            <Pill tone={interest ? "blue" : "muted"} icon={interest ? BellRing : Mail}>{interest ? "Interested" : "Contact form"}</Pill>
+            <Pill tone={kindTone} icon={kindIcon}>{kindLabel}</Pill>
             <Pill tone={tone}>{statusLabel}</Pill>
             {e.booked_trip && <Pill tone="green" icon={CheckCircle2}>Paid for {e.booked_trip}</Pill>}
           </div>
@@ -233,6 +257,7 @@ function EnquiryCard({ enquiry: e, onUpdated }) {
       ) : (
         <div style={{ marginTop: 10, background: C.soft, borderRadius: 9, padding: "10px 12px" }}>
           {e.subject && <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 4 }}>{e.subject}</div>}
+          {service && <ServiceDetails details={e.details || {}} />}
           <div className={`enq-msg${open ? " open" : ""}`} style={{ fontSize: 13, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{e.message}</div>
           {longMessage && (
             <button onClick={() => setOpen((v) => !v)} style={{ border: 0, background: "transparent", color: C.blue, fontSize: 12, fontWeight: 700, padding: "6px 0 0", cursor: "pointer" }}>
@@ -289,6 +314,23 @@ function EnquiryCard({ enquiry: e, onUpdated }) {
         {error && <div style={{ fontSize: 12, color: C.red, marginTop: 8 }}>{error}</div>}
       </div>
     </article>
+  );
+}
+
+/** What a school, company or landowner filled in on a Development page. */
+function ServiceDetails({ details: d }) {
+  const rows = [
+    ["School or company", d.organisation], ["People", d.people], ["Month", d.month], ["Place", d.city],
+    ["Attractions", (d.attractions || []).join(", ")],
+  ].filter(([, value]) => value);
+  if (!rows.length) return null;
+  return (
+    <dl style={{ margin: "2px 0 6px", display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "4px 14px", fontSize: 13 }}>
+      {rows.map(([label, value]) => [
+        <dt key={label} style={{ color: C.muted }}>{label}</dt>,
+        <dd key={`${label}-value`} style={{ margin: 0, overflowWrap: "anywhere" }}>{value}</dd>,
+      ])}
+    </dl>
   );
 }
 

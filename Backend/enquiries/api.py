@@ -3,6 +3,7 @@ here (they are still emailed too), so the team can follow each one up.
 
 Website:  POST /enquiries/interest  (signed-in user, one per trip)
           POST /enquiries/contact   (anyone; limited per IP)
+          POST /enquiries/service   (anyone; limited per IP)  Development pages
 Admin:    GET  /enquiries, PATCH /enquiries/{id}   area "bookings" or "customers"
 """
 from __future__ import annotations
@@ -22,6 +23,7 @@ from database.database import get_db
 from enquiries.model import Enquiry
 from event.model.model import Event
 from payment.model.Booking import Booking
+from services.model import Attraction, Service
 
 router = APIRouter(prefix="/enquiries", tags=["enquiries"])
 ADMIN = require_area("bookings", "customers")
@@ -42,6 +44,20 @@ class ContactIn(BaseModel):
     website: Optional[str] = None  # hidden field: people leave it empty, spam bots fill it
 
 
+class ServiceEnquiryIn(BaseModel):
+    service: Optional[str] = Field(None, max_length=80)  # slug; empty = not sure yet
+    name: str = Field(..., min_length=1, max_length=120)
+    phone: str = Field(..., min_length=1, max_length=30)
+    email: Optional[str] = Field(None, max_length=200)
+    organisation: Optional[str] = Field(None, max_length=160)
+    people: Optional[int] = Field(None, ge=1, le=100_000)
+    month: Optional[str] = Field(None, max_length=40)
+    city: Optional[str] = Field(None, max_length=160)
+    attractions: list[int] = Field(default_factory=list, max_length=100)
+    message: Optional[str] = Field(None, max_length=5000)
+    website: Optional[str] = None  # hidden field, as in ContactIn
+
+
 class EnquiryUpdate(BaseModel):
     status: Optional[Literal["NEW", "CONTACTED", "BOOKED", "CLOSED"]] = None
     admin_note: Optional[str] = Field(None, max_length=3000)
@@ -57,6 +73,15 @@ def _client_ip(request: Request) -> Optional[str]:
 def _clean(value: Optional[str]) -> Optional[str]:
     value = (value or "").strip()
     return value or None
+
+
+def _check_hourly_limit(db: Session, kind: str, ip: Optional[str]) -> None:
+    if not ip:
+        return
+    since = datetime.now(timezone.utc) - timedelta(hours=1)
+    recent = db.query(Enquiry).filter(Enquiry.kind == kind, Enquiry.ip == ip, Enquiry.created_at >= since).count()
+    if recent >= CONTACT_LIMIT_PER_HOUR:
+        raise HTTPException(status_code=429, detail="Too many messages. Please try again later or call us.")
 
 
 # ------------------------------------------------------------------
@@ -114,11 +139,7 @@ def contact_us(payload: ContactIn, request: Request, db: Session = Depends(get_d
         raise HTTPException(status_code=400, detail="Please give an email or phone number so we can reply.")
 
     ip = _client_ip(request)
-    if ip:
-        since = datetime.now(timezone.utc) - timedelta(hours=1)
-        recent = db.query(Enquiry).filter(Enquiry.kind == "CONTACT", Enquiry.ip == ip, Enquiry.created_at >= since).count()
-        if recent >= CONTACT_LIMIT_PER_HOUR:
-            raise HTTPException(status_code=429, detail="Too many messages. Please try again later or call us.")
+    _check_hourly_limit(db, "CONTACT", ip)
 
     db.add(Enquiry(
         kind="CONTACT",
@@ -127,6 +148,44 @@ def contact_us(payload: ContactIn, request: Request, db: Session = Depends(get_d
         phone=_clean(payload.phone),
         subject=_clean(payload.subject),
         message=payload.message.strip(),
+        ip=ip,
+    ))
+    db.commit()
+    return {"saved": True}
+
+
+@router.post("/service")
+def service_enquiry(payload: ServiceEnquiryIn, request: Request, db: Session = Depends(get_db)):
+    """Enquiry from a Development page: a school camp, an adventure park…"""
+    if payload.website:
+        return {"saved": True}
+    name = _clean(payload.name)
+    if not name:
+        raise HTTPException(status_code=400, detail="Please give your name.")
+    if not 10 <= sum(ch.isdigit() for ch in payload.phone) <= 15:
+        raise HTTPException(status_code=400, detail="Please give a phone number with at least 10 digits.")
+
+    ip = _client_ip(request)
+    _check_hourly_limit(db, "SERVICE", ip)
+
+    service = db.query(Service).filter(Service.slug == payload.service, Service.status == "published").first() if payload.service else None
+    chosen = (
+        [a.name for a in db.query(Attraction).filter(Attraction.id.in_(payload.attractions), Attraction.status == "published").order_by(Attraction.position, Attraction.id)]
+        if payload.attractions else []
+    )
+    details = {
+        "service_slug": service.slug if service else None,
+        "organisation": _clean(payload.organisation), "people": payload.people,
+        "month": _clean(payload.month), "city": _clean(payload.city), "attractions": chosen,
+    }
+    db.add(Enquiry(
+        kind="SERVICE",
+        name=name,
+        email=_clean(payload.email),
+        phone=payload.phone.strip(),
+        subject=service.name if service else "Development enquiry",
+        message=_clean(payload.message),
+        details={key: value for key, value in details.items() if value},
         ip=ip,
     ))
     db.commit()
@@ -165,6 +224,8 @@ def _booked_after(db: Session, rows: list[Enquiry]) -> dict[int, str]:
 
     out = {}
     for e in rows:
+        if e.kind == "SERVICE":
+            continue  # camps and parks aren't booked on the website
         uid = e.user_id or by_key.get(_phone_key(e.phone))
         if not uid:
             continue
@@ -189,6 +250,7 @@ def _dict(e: Enquiry, booked: dict[int, str]) -> dict:
         "email": e.email,
         "subject": e.subject,
         "message": e.message,
+        "details": e.details or {},
         "event_id": str(e.event_id) if e.event_id else None,
         "event_title": e.event_title,
         "admin_note": e.admin_note,

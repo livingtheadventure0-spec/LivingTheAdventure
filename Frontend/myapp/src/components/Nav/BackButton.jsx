@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { FaArrowLeft } from 'react-icons/fa';
 
 // Menu pages are the starting points, so they don't need a back button.
-const MENU_PAGES = ['/', '/treks', '/trips', '/adventure-activity', '/peak-expedition', '/park-development-design'];
+const MENU_PAGES = ['/', '/treks', '/trips', '/adventure-activity', '/peak-expedition', '/development'];
 
 function BackButton() {
     const location = useLocation();

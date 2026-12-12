@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, Integer, String, Text
+from sqlalchemy import JSON, Column, DateTime, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.sql import func
 
@@ -10,6 +10,7 @@ class Enquiry(Base):
 
     kind:   INTEREST = "Interested" button on a launched trip (signed-in user)
             CONTACT  = Contact us form (anyone)
+            SERVICE  = Development pages: school camp, adventure park… (anyone)
     status: NEW -> CONTACTED -> BOOKED or CLOSED (set by admins)
     """
 
@@ -28,6 +29,8 @@ class Enquiry(Base):
     email = Column(String, nullable=True)
     subject = Column(String, nullable=True)
     message = Column(Text, nullable=True)
+    # SERVICE only: {service_slug, organisation, people, month, city, attractions: [name]}
+    details = Column(JSON, nullable=True)
 
     admin_note = Column(Text, nullable=True)
     handled_by = Column(String, nullable=True)
