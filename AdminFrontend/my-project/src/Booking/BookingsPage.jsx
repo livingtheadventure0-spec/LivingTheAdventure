@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Search, RefreshCw, Download, CalendarDays, ExternalLink, MapPin, Users, CreditCard, ChevronDown } from "lucide-react";
+import { RefreshCw, Download, CalendarDays, ExternalLink, MapPin, Users, CreditCard, ChevronDown } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
+import BookingFilterBar from "./BookingFilterBar";
+import { applyFilters, groupAndSort, isFiltering, isPaid, NO_FILTERS } from "./bookingFilters";
 import { AddOfflineBookingButton, BookingActionBar } from "./BookingActions";
 
 // Colours come from CSS variables so the page follows light / dark mode (see index.css).
@@ -13,8 +15,6 @@ const C = {
   red: "var(--bk-red)", redBg: "var(--bk-red-bg)", blue: "var(--bk-blue)", blueBg: "var(--bk-blue-bg)",
   soft: "var(--bk-soft)", track: "var(--bk-track)", redBorder: "var(--bk-red-border)",
 };
-const bookingStatuses = ["All statuses", "PENDING", "CONFIRMED", "CANCELLED", "COMPLETED"];
-const paymentStatuses = ["All payments", "PENDING", "SUCCESS", "FAILED", "REFUNDED", "PARTIALLY_REFUNDED"];
 
 function money(value, currency = "INR") {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: currency || "INR", maximumFractionDigits: 2 }).format(Number(value || 0));
@@ -42,59 +42,48 @@ function StatusPill({ value }) {
   const tone = statusTone(value);
   return <span style={{ display: "inline-flex", borderRadius: 999, padding: "5px 10px", fontSize: 11, fontWeight: 700, letterSpacing: .35, color: tone.color, background: tone.background, whiteSpace: "nowrap" }}>{value || "UNKNOWN"}</span>;
 }
-function FilterSelect({ value, onChange, options }) {
-  return <div style={{ position: "relative" }}><select value={value} onChange={e => onChange(e.target.value)} style={{ appearance: "none", width: "100%", background: C.card, border: `1px solid ${C.border}`, borderRadius: 9, padding: "11px 34px 11px 12px", color: C.ink, fontSize: 13 }} >{options.map(x => <option key={x} value={x}>{x}</option>)}</select><ChevronDown size={14} style={{ position: "absolute", right: 11, top: 12, pointerEvents: "none", color: C.muted }} /></div>;
-}
 function Detail({ label, value, mono = false }) {
   return <div style={{ minWidth: 0 }}><div style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: .8, color: C.muted, marginBottom: 5 }}>{label}</div><div title={value == null ? "" : String(value)} style={{ fontSize: 12, color: C.ink, overflowWrap: "anywhere", fontFamily: mono ? "ui-monospace, SFMono-Regular, monospace" : "inherit" }}>{value || "—"}</div></div>;
 }
 
 export default function BookingsPage() {
   const [bookings, setBookings] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [limit] = useState(50);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   // Opened from the admin search with ?q=...: start with that search.
   const [searchParams] = useSearchParams();
   const urlQ = searchParams.get("q") || "";
   const [seenQ, setSeenQ] = useState(urlQ);
-  const [search, setSearch] = useState(urlQ);
+  const [filters, setFilters] = useState({ ...NO_FILTERS, search: urlQ });
+  const [sort, setSort] = useState("next");
 
   if (seenQ !== urlQ) {
     setSeenQ(urlQ);
-    setSearch(urlQ);
+    setFilters({ ...NO_FILTERS, search: urlQ });
   }
-  const [statusFilter, setStatusFilter] = useState("All statuses");
-  const [paymentFilter, setPaymentFilter] = useState("All payments");
-  const [eventDate, setEventDate] = useState("");
-  const [sort, setSort] = useState("Event date: newest first");
   const [expandedEvents, setExpandedEvents] = useState(() => new Set());
   const [expandedBookings, setExpandedBookings] = useState(() => new Set());
 
-  const loadBookings = useCallback(async (nextPage = 1) => {
+  // Loads every booking (the server gives at most 100 at a time), so the filters,
+  // search and totals cover all of them and not just one page.
+  const loadBookings = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const params = { page: nextPage, limit };
-      if (statusFilter !== "All statuses") params.booking_status = statusFilter;
-      if (paymentFilter !== "All payments") params.payment_status = paymentFilter;
-      if (eventDate) params.event_date = eventDate;
-      const response = await API.get("/payments/get-all-bookings", { params });
-      setBookings(response.data.bookings || []);
-      setTotal(response.data.total || 0);
-      setPage(response.data.page || nextPage);
+      const getPage = (page) => API.get("/payments/get-all-bookings", { params: { page, limit: 100 } }).then((r) => r.data);
+      const first = await getPage(1);
+      const pages = Math.ceil((first.total || 0) / 100);
+      const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => getPage(i + 2)));
+      const byId = new Map([first, ...rest].flatMap((d) => d.bookings || []).map((b) => [b.booking_id, b]));
+      setBookings([...byId.values()]);
     } catch (err) {
       setError(err.response?.data?.detail || err.message || "Couldn't load bookings. Please try again.");
-      setBookings([]);
-      setTotal(0);
     } finally {
       setLoading(false);
     }
-  }, [limit, statusFilter, paymentFilter, eventDate]);
+  }, []);
 
-  useEffect(() => { loadBookings(1); }, [loadBookings]);
+  useEffect(() => { loadBookings(); }, [loadBookings]);
 
   // Customers asking to cancel from their Profile (answered on the Cancel requests page).
   const [waitingCancels, setWaitingCancels] = useState(0);
@@ -106,43 +95,29 @@ export default function BookingsPage() {
     return () => { active = false; };
   }, []);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const rows = bookings.filter(b => !q || [
-      b.booking_id, b.user_id, b.user_name, b.user_phone, b.user_email,
-      b.event_id, b.event_title, b.schedule_id, b.razorpay_order_id, b.razorpay_payment_id,
-      b.pickup_point, b.pickup_city,
-    ].some(v => String(v || "").toLowerCase().includes(q)));
-    return rows.sort((a, b) => {
-      if (sort === "Event date: oldest first") return new Date(a.event_start_datetime || 0) - new Date(b.event_start_datetime || 0);
-      if (sort === "Booking date: newest first") return new Date(b.created_at || 0) - new Date(a.created_at || 0);
-      if (sort === "Amount: high to low") return Number(b.final_amount || 0) - Number(a.final_amount || 0);
-      if (sort === "Amount: low to high") return Number(a.final_amount || 0) - Number(b.final_amount || 0);
-      return new Date(b.event_start_datetime || 0) - new Date(a.event_start_datetime || 0);
-    });
-  }, [bookings, search, sort]);
+  const filtered = useMemo(() => applyFilters(bookings, filters), [bookings, filters]);
+  const groups = useMemo(() => groupAndSort(filtered, sort), [filtered, sort]);
 
-  const groups = useMemo(() => {
-    const map = new Map();
-    for (const b of filtered) {
-      const key = b.event_id || b.event_title || "unknown";
-      if (!map.has(key)) map.set(key, { key, event: b, bookings: [] });
-      map.get(key).bookings.push(b);
-    }
-    return [...map.values()].sort((a, b) => {
-      const liveA = ["in progress", "launched now!", "live"].includes(String(a.event.event_state || "").toLowerCase()) ? 1 : 0;
-      const liveB = ["in progress", "launched now!", "live"].includes(String(b.event.event_state || "").toLowerCase()) ? 1 : 0;
-      if (liveA !== liveB) return liveB - liveA;
-      return new Date(b.event.event_start_datetime || 0) - new Date(a.event.event_start_datetime || 0);
-    });
+  // While filtering, the matching bookings are opened so the result is visible at once.
+  // expandedEvents holds the events switched from that starting state by hand.
+  const filtering = isFiltering(filters);
+  const [wasFiltering, setWasFiltering] = useState(filtering);
+  if (wasFiltering !== filtering) {
+    setWasFiltering(filtering);
+    setExpandedEvents(new Set());
+  }
+  const isOpen = (key) => expandedEvents.has(key) !== filtering;
+
+  const stats = useMemo(() => {
+    const paid = filtered.filter(isPaid);
+    return {
+      bookings: filtered.length,
+      paid: paid.length,
+      revenue: paid.reduce((sum, b) => sum + Number(b.amount_paid ?? b.final_amount ?? 0), 0),
+      discounts: filtered.reduce((sum, b) => sum + Number(b.discount_amount || 0) + Number(b.coupon_discount || 0), 0),
+    };
   }, [filtered]);
-
-  const stats = useMemo(() => ({
-    bookings: total,
-    paid: bookings.filter(b => String(b.payment_status).toUpperCase() === "SUCCESS").length,
-    revenue: bookings.filter(b => String(b.payment_status).toUpperCase() === "SUCCESS").reduce((sum, b) => sum + Number(b.amount_paid ?? b.final_amount ?? 0), 0),
-    discounts: bookings.reduce((sum, b) => sum + Number(b.discount_amount || 0) + Number(b.coupon_discount || 0), 0),
-  }), [bookings, total]);
+  const firstLoad = loading && !bookings.length;
 
   const exportCSV = (rows = filtered, filename = "event-bookings.csv") => {
     if (!rows.length) return;
@@ -153,18 +128,17 @@ export default function BookingsPage() {
     const a = document.createElement("a"); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
   };
 
-  const totalPages = Math.max(1, Math.ceil(total / limit));
   const userSite = "https://livingtheadventure.in";
 
   return <div style={{ background: C.cream, minHeight: "100vh", fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", color: C.ink }}><Navbar /><main style={{ padding: "clamp(18px, 3vw, 42px)", maxWidth: 1600, margin: "0 auto" }}>
-    <style>{`@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap'); .booking-link:hover{opacity:.78;text-decoration:underline} .booking-input:focus,.booking-select:focus{outline:2px solid #1E4FB4;outline-offset:1px} @media(max-width:700px){.booking-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}.booking-filters{grid-template-columns:repeat(2,minmax(0,1fr))!important}.booking-filters>:first-child{grid-column:1/-1}.booking-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px 16px!important;padding:0 16px 16px!important}.booking-actions{display:grid!important;grid-template-columns:1fr 1fr;width:100%}.booking-actions>*{justify-content:center}.booking-row{grid-template-columns:minmax(0,1fr) auto!important;gap:8px 12px!important;padding:14px 16px!important}.booking-row-id,.booking-row-chevron{display:none!important}.booking-row-pills{grid-column:1/-1}.booking-row-amount{text-align:right}.booking-event-links{display:grid!important;grid-template-columns:1fr 1fr;width:100%}.booking-event-links>*{justify-content:center}.booking-tech-grid{grid-template-columns:1fr!important}.booking-tech{padding:0 16px 14px!important}.booking-event-title{font-size:19px!important;line-height:1.3}.booking-event-id{display:none}} .booking-event-meta>span{display:inline-flex;align-items:center;gap:5px} .booking-event-meta svg{margin-right:0!important;flex-shrink:0} .booking-tech summary{cursor:pointer;list-style:none} .booking-tech summary::-webkit-details-marker{display:none}`}</style>
+    <style>{`@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap'); .booking-link:hover{opacity:.78;text-decoration:underline} @media(max-width:700px){.booking-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}.booking-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px 16px!important;padding:0 16px 16px!important}.booking-actions{display:grid!important;grid-template-columns:1fr 1fr;width:100%}.booking-actions>*{justify-content:center}.booking-row{grid-template-columns:minmax(0,1fr) auto!important;gap:8px 12px!important;padding:14px 16px!important}.booking-row-id,.booking-row-chevron{display:none!important}.booking-row-pills{grid-column:1/-1}.booking-row-amount{text-align:right}.booking-event-links{display:grid!important;grid-template-columns:1fr 1fr;width:100%}.booking-event-links>*{justify-content:center}.booking-tech-grid{grid-template-columns:1fr!important}.booking-tech{padding:0 16px 14px!important}.booking-event-title{font-size:19px!important;line-height:1.3}.booking-event-id{display:none}} .booking-event-meta>span{display:inline-flex;align-items:center;gap:5px} .booking-event-meta svg{margin-right:0!important;flex-shrink:0} .booking-tech summary{cursor:pointer;list-style:none} .booking-tech summary::-webkit-details-marker{display:none}`}</style>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "end", gap: 16, flexWrap: "wrap", marginBottom: 26 }}>
       <div><div style={{ fontSize: 11, letterSpacing: 2.5, color: C.gold, fontWeight: 800, marginBottom: 7 }}>BASECAMP · OPERATIONS</div><h1 style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontSize: "clamp(30px,4vw,42px)", margin: 0, fontWeight: 600 }}>Event bookings</h1><p style={{ color: C.muted, margin: "8px 0 0", fontSize: 13 }}>Bookings grouped by event, with customer, discount and Razorpay details.</p></div>
       <div className="booking-actions" style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
         <Link to="/admin/bookings/unpaid" style={{...buttonStyle("light"),textDecoration:"none"}}>Unpaid follow-up</Link>
-        <button onClick={() => loadBookings(page)} disabled={loading} style={buttonStyle("light")}><RefreshCw size={15}/> Refresh</button>
-        <AddOfflineBookingButton onSaved={() => loadBookings(1)} style={buttonStyle("light")} />
-        <button onClick={exportCSV} disabled={!filtered.length} style={buttonStyle("dark")}><Download size={15}/> Export CSV</button>
+        <button onClick={() => loadBookings()} disabled={loading} style={buttonStyle("light")}><RefreshCw size={15}/> {loading ? "Refreshing…" : "Refresh"}</button>
+        <AddOfflineBookingButton onSaved={() => loadBookings()} style={buttonStyle("light")} />
+        <button onClick={() => exportCSV()} disabled={!filtered.length} style={buttonStyle("dark")}><Download size={15}/> Export CSV</button>
       </div>
     </div>
 
@@ -172,23 +146,16 @@ export default function BookingsPage() {
     {error && <div style={{ padding: 14, marginBottom: 18, background: C.redBg, border: `1px solid ${C.redBorder}`, borderRadius: 9, color: C.red, fontSize: 13 }}>{error}</div>}
 
     <div className="booking-stats" style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 12, marginBottom: 22 }}>
-      {[["Total bookings", stats.bookings],["Successful payments", stats.paid],["Paid amount on this page", money(stats.revenue)],["Discounts on this page", money(stats.discounts)]].map(([label,value])=>[label, loading ? "—" : value]).map(([label,value],i)=><div key={label} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: "18px 20px" }}><div style={{ fontSize: 10, color: C.muted, textTransform: "uppercase", letterSpacing: 1, marginBottom: 9 }}>{label}</div><div style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontSize: "clamp(20px,2.4vw,29px)", fontWeight: 600, color: i===2?C.gold:C.ink }}>{value}</div></div>)}
+      {[["Bookings", stats.bookings],["Paid bookings", stats.paid],["Paid amount", money(stats.revenue)],["Discounts given", money(stats.discounts)]].map(([label,value])=>[label, firstLoad ? "—" : value]).map(([label,value],i)=><div key={label} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: "18px 20px" }}><div style={{ fontSize: 10, color: C.muted, textTransform: "uppercase", letterSpacing: 1, marginBottom: 9 }}>{label}</div><div style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontSize: "clamp(20px,2.4vw,29px)", fontWeight: 600, color: i===2?C.gold:C.ink }}>{value}</div></div>)}
     </div>
 
-    <div className="booking-filters" style={{ display: "grid", gridTemplateColumns: "minmax(220px,2fr) repeat(4,minmax(145px,1fr))", gap: 10, marginBottom: 18, alignItems: "center" }}>
-      <div style={{ position: "relative" }}><Search size={15} style={{ position: "absolute", left: 12, top: 13, color: C.muted }}/><input className="booking-input" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search event, name, phone, IDs…" style={inputStyle({paddingLeft:36})}/></div>
-      <div style={{ position: "relative" }}><CalendarDays size={15} style={{ position: "absolute", left: 11, top: 12, color: C.muted, pointerEvents: "none" }}/><input className="booking-input" aria-label="Filter by event date" type="date" value={eventDate} onChange={e=>setEventDate(e.target.value)} style={inputStyle({paddingLeft:34})}/></div>
-      <FilterSelect value={statusFilter} onChange={setStatusFilter} options={bookingStatuses}/>
-      <FilterSelect value={paymentFilter} onChange={setPaymentFilter} options={paymentStatuses}/>
-      <FilterSelect value={sort} onChange={setSort} options={["Event date: newest first","Event date: oldest first","Booking date: newest first","Amount: high to low","Amount: low to high"]}/>
-    </div>
-    {groups.length > 0 && <section style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:12,padding:18,marginBottom:18}}>
-      <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginBottom:14}}><div><h2 style={{margin:0,fontSize:16,color:C.navy}}>Collection by event</h2><p style={{margin:"4px 0 0",fontSize:12,color:C.muted}}>Successful payment totals for the events currently shown.</p></div><span style={{fontSize:12,color:C.muted}}>{groups.length} events</span></div>
+    <BookingFilterBar bookings={bookings} filters={filters} onChange={setFilters} sort={sort} onSort={setSort} shown={filtered.length} />
+
+    {!filtering && groups.length > 0 && <section style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:12,padding:18,marginBottom:18}}>
+      <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginBottom:14}}><div><h2 style={{margin:0,fontSize:16,color:C.navy}}>Collection by event</h2><p style={{margin:"4px 0 0",fontSize:12,color:C.muted}}>Successful payment totals for the first 6 events below.</p></div><span style={{fontSize:12,color:C.muted}}>{groups.length} events</span></div>
       <div style={{display:"grid",gap:12}}>{groups.slice(0,6).map(g=>{const paid=g.bookings.filter(b=>String(b.payment_status).toUpperCase()==="SUCCESS").reduce((n,b)=>n+Number(b.amount_paid??b.final_amount??0),0);const max=Math.max(1,...groups.map(x=>x.bookings.filter(b=>String(b.payment_status).toUpperCase()==="SUCCESS").reduce((n,b)=>n+Number(b.amount_paid??b.final_amount??0),0)));return <div key={g.key} style={{display:"grid",gridTemplateColumns:"minmax(130px,1fr) minmax(100px,3fr) auto",alignItems:"center",gap:12}}><span style={{fontSize:12,color:C.ink,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{g.event.event_title||"Untitled event"}</span><div style={{height:9,background:C.track,borderRadius:99,overflow:"hidden"}}><div style={{height:"100%",width:`${Math.min(100,paid/max*100)}%`,background:C.gold,borderRadius:99}}/></div><strong style={{fontSize:12,whiteSpace:"nowrap"}}>{money(paid)}</strong></div>})}</div>
     </section>}
-    {eventDate && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 16, fontSize: 13, color: C.muted }}>Showing events scheduled for <strong style={{color:C.ink}}>{dateOnly(eventDate)}</strong><button onClick={()=>setEventDate("")} style={{border:0,background:"transparent",color:C.gold,cursor:"pointer",fontWeight:700}}>Clear date</button></div>}
-
-    {loading ? <div style={{ padding: 45, textAlign: "center", color: C.muted, background: C.card, borderRadius: 12 }}>Loading bookings…</div> : groups.length === 0 ? <div style={{ padding: 50, textAlign: "center", background: C.card, border: `1px solid ${C.border}`, borderRadius: 12 }}><CalendarDays size={28} color={C.muted}/><h3 style={{margin:"12px 0 5px"}}>No bookings found</h3><p style={{margin:0,color:C.muted,fontSize:13}}>Try another date or clear one of the filters.</p></div> : <div style={{display:"grid",gap:16}}>
+    {firstLoad ? <div style={{ padding: 45, textAlign: "center", color: C.muted, background: C.card, borderRadius: 12 }}>Loading bookings…</div> : groups.length === 0 ? <div style={{ padding: 50, textAlign: "center", background: C.card, border: `1px solid ${C.border}`, borderRadius: 12 }}><CalendarDays size={28} color={C.muted}/><h3 style={{margin:"12px 0 5px"}}>No bookings found</h3><p style={{margin:"0 0 14px",color:C.muted,fontSize:13}}>{filtering ? "No booking matches these filters." : "New bookings will show here."}</p>{filtering && <button onClick={()=>setFilters(NO_FILTERS)} style={buttonStyle("light")}>Clear filters</button>}</div> : <div style={{display:"grid",gap:16}}>
       {groups.map(group => {
         const event = group.event;
         const isLive = ["in progress","launched now!","live"].includes(String(event.event_state||"").toLowerCase());
@@ -197,19 +164,19 @@ export default function BookingsPage() {
         return <section key={group.key} style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:14,overflow:"hidden",boxShadow:"0 3px 12px rgba(27,36,54,.025)"}}>
           <div style={{padding:"18px 20px",background:C.soft,borderBottom:`1px solid ${C.border}`,display:"flex",justifyContent:"space-between",alignItems:"start",gap:18,flexWrap:"wrap"}}>
             <div style={{minWidth:220,flex:"1 1 300px"}}>
-              <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:7}}><span style={{fontSize:10,letterSpacing:1.1,textTransform:"uppercase",color:C.muted,fontWeight:800}}>Event</span>{isLive&&<span style={{fontSize:10,letterSpacing:.5,fontWeight:800,color:C.green,background:C.greenBg,borderRadius:999,padding:"4px 8px"}}>LIVE EVENT · PRIORITY</span>}</div>
+              <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:7}}><span style={{fontSize:10,letterSpacing:1.1,textTransform:"uppercase",color:C.muted,fontWeight:800}}>Event</span>{isLive&&<span style={{fontSize:10,letterSpacing:.5,fontWeight:800,color:C.green,background:C.greenBg,borderRadius:999,padding:"4px 8px"}}>LIVE EVENT</span>}</div>
               <h2 className="booking-event-title" style={{fontFamily:"'Plus Jakarta Sans', system-ui, sans-serif",fontSize:23,fontWeight:600,margin:"0 0 7px",color:C.navy}}>{event.event_title||"Untitled event"}</h2>
               <div className="booking-event-meta" style={{display:"flex",gap:"6px 14px",flexWrap:"wrap",fontSize:12,color:C.muted}}><span><CalendarDays size={13} style={{verticalAlign:-2,marginRight:5}}/> {dateOnly(event.event_start_datetime)}</span>{event.event_location&&<span><MapPin size={13} style={{verticalAlign:-2,marginRight:5}}/> {event.event_location}</span>}<span><Users size={13} style={{verticalAlign:-2,marginRight:5}}/> {group.bookings.length} booking{group.bookings.length===1?"":"s"}</span></div>
             </div>
             <div className="booking-event-links" style={{display:"flex",gap:8,flexWrap:"wrap"}}>
               <button onClick={()=>exportCSV(group.bookings, `${String(event.event_title||"event").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}-bookings.csv`)} style={linkStyle}><Download size={13}/> Export event CSV</button>
-              <button onClick={()=>setExpandedEvents(prev=>{const next=new Set(prev);next.has(group.key)?next.delete(group.key):next.add(group.key);return next})} style={linkStyle}><ChevronDown size={13}/>{expandedEvents.has(group.key)?"Hide bookings":"View bookings"}</button>
+              <button onClick={()=>setExpandedEvents(prev=>{const next=new Set(prev);next.has(group.key)?next.delete(group.key):next.add(group.key);return next})} style={linkStyle}><ChevronDown size={13}/>{isOpen(group.key)?"Hide bookings":"View bookings"}</button>
               <a className="booking-link" href={`${window.location.origin}/admin/events/${event.event_id || event.event_internal_id}`} target="_blank" rel="noreferrer" style={linkStyle}>Go to event admin <ExternalLink size={13}/></a>
               <a className="booking-link" href={`${userSite}/eventDetails/${event.event_id}`} target="_blank" rel="noreferrer" style={linkStyle}>Go to user event <ExternalLink size={13}/></a>
             </div>
           </div>
           <div style={{display:"flex",gap:22,flexWrap:"wrap",padding:"13px 20px",borderBottom:`1px solid ${C.border}`,fontSize:12}}><span style={{color:C.muted}}>Paid amount <strong style={{color:C.green,marginLeft:6}}>{money(eventPaid)}</strong></span><span style={{color:C.muted}}>Discounts <strong style={{color:C.ink,marginLeft:6}}>{money(eventDiscount)}</strong></span><span className="booking-event-id" style={{color:C.muted}}>Event ID <code style={{color:C.ink,marginLeft:6}}>{event.event_id||"—"}</code></span></div>
-          {expandedEvents.has(group.key) && <div style={{display:"grid",gap:0}}>
+          {isOpen(group.key) && <div style={{display:"grid",gap:0}}>
             {group.bookings.map((b,index)=><article key={b.booking_id} style={{borderBottom:index===group.bookings.length-1?"none":`1px solid ${C.border}`}}>
               <button
                 type="button"
@@ -271,7 +238,7 @@ export default function BookingsPage() {
                   {b.discount_type && <Detail label="Discount rule" value={[b.discount_type,b.discount_scope,b.discount_value].filter(v=>v!=null&&v!=="").join(" · ")}/>}
                 </div>
               </details>
-              <BookingActionBar booking={b} onChanged={() => loadBookings(page)}/>
+              <BookingActionBar booking={b} onChanged={() => loadBookings()}/>
               </>}
             </article>)}
           </div>}
@@ -279,15 +246,10 @@ export default function BookingsPage() {
       })}
     </div>}
 
-    {!loading && total > limit && <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,marginTop:18,fontSize:13,color:C.muted}}><span>Page {page} of {totalPages} · {total} matching bookings</span><div style={{display:"flex",gap:8}}><button style={buttonStyle("light")} disabled={page<=1} onClick={()=>loadBookings(page-1)}>Previous</button><button style={buttonStyle("light")} disabled={page>=totalPages} onClick={()=>loadBookings(page+1)}>Next</button></div></div>}
-    {!loading && total <= limit && <div style={{marginTop:16,fontSize:12,color:C.muted}}>{filtered.length} booking records shown{search ? " after search" : ""}.</div>}
     </main></div>;
 }
 
 function buttonStyle(kind) {
   return { display:"inline-flex",alignItems:"center",justifyContent:"center",gap:8,border:kind==="dark"?"none":`1px solid ${C.border}`,borderRadius:9,padding:"10px 14px",background:kind==="dark"?"#1E4FB4":C.card,color:kind==="dark"?"#fff":C.ink,fontSize:12,fontWeight:700,cursor:"pointer",opacity:1 };
-}
-function inputStyle(extra={}) {
-  return {boxSizing:"border-box",width:"100%",minWidth:0,border:`1px solid ${C.border}`,borderRadius:9,padding:"11px 12px",background:C.card,color:C.ink,fontSize:12,...extra};
 }
 const linkStyle = {display:"inline-flex",alignItems:"center",gap:7,padding:"9px 11px",borderRadius:8,border:`1px solid ${C.border}`,background:C.card,color:C.navy,textDecoration:"none",fontSize:11,fontWeight:700,whiteSpace:"nowrap"};
