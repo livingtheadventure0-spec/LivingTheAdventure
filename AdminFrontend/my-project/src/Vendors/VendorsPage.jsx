@@ -156,6 +156,18 @@ function VendorCard({ vendor: v, titles, onEdit, onSend }) {
           </ul>
         )}
       </div>
+      {isB2B && (
+        <div style={{ fontSize: 13 }}>
+          <p style={{ margin: "0 0 4px", fontSize: 12, color: C.muted }}>Own coupon code</p>
+          {v.coupon?.is_active ? (
+            <>
+              <strong style={{ fontSize: 15, letterSpacing: ".04em", overflowWrap: "anywhere" }}>{v.coupon.code}</strong>
+              <span style={{ color: C.muted }}> · {v.coupon.uses ? `used ${v.coupon.uses} ${v.coupon.uses === 1 ? "time" : "times"}` : "not used yet"}</span>
+              <p style={{ margin: "4px 0 0", color: C.muted }}>{v.has_account ? "Has an account on the website" : "Hasn't signed in on the website yet"}</p>
+            </>
+          ) : <span style={{ color: C.muted }}>{v.coupon ? `${v.coupon.code} is turned off` : "None"}</span>}
+        </div>
+      )}
       {v.notes && <p style={{ margin: 0, fontSize: 13, color: C.muted, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{v.notes}</p>}
 
       <div style={{ display: "flex", gap: 8, marginTop: "auto" }}>

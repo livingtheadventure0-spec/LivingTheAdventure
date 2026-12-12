@@ -107,6 +107,7 @@ _COLUMN_UPGRADES = (
     # B2B clients on the Vendors page (see vendors/).
     "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS commission_type VARCHAR",
     "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS commission_value DOUBLE PRECISION",
+    "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS vendor_id INTEGER",
     # Multiple admins with limited access (see admin/service/access.py).
     "ALTER TABLE admins ADD COLUMN IF NOT EXISTS name VARCHAR",
     "ALTER TABLE admins ADD COLUMN IF NOT EXISTS role VARCHAR NOT NULL DEFAULT 'admin'",

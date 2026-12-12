@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from coupons.model import Coupon
 from payment.model.Booking import Booking
+from vendors.model import Vendor
 
 IST = timezone(timedelta(hours=5, minutes=30))
 USED_STATUSES = ("CONFIRMED",)  # cancelled bookings give the use back
@@ -46,7 +47,7 @@ def offer_text(coupon: Coupon) -> str:
         if coupon.max_discount:
             text += f" (up to {money(coupon.max_discount)})"
         return text
-    return f"{money(coupon.value)} off"
+    return f"{money(coupon.value)} off" + (" per person" if coupon.vendor_id else "")
 
 
 def uses_by_code(db: Session, codes=None) -> dict[str, int]:
@@ -58,7 +59,7 @@ def uses_by_code(db: Session, codes=None) -> dict[str, int]:
     return {code: count for code, count in query.group_by(Booking.coupon_code).all()}
 
 
-def coupon_amount(coupon: Coupon, amount: float) -> float:
+def coupon_amount(coupon: Coupon, amount: float, people: int = 1) -> float:
     """What the coupon takes off `amount` (already after any group discount)."""
     if amount <= 1:
         return 0.0
@@ -67,7 +68,9 @@ def coupon_amount(coupon: Coupon, amount: float) -> float:
         if coupon.max_discount:
             off = min(off, float(coupon.max_discount))
     else:
-        off = float(coupon.value)
+        off = float(coupon.value) * (people if coupon.vendor_id else 1)
+    if coupon.vendor_id and off >= amount:
+        return 0.0  # a commission as big as the price is a mistake: never sell the trip for ₹1
     off = min(off, amount - 1)  # always leave at least ₹1 to pay
     return round(max(off, 0.0), 2)
 
@@ -119,7 +122,7 @@ def check_coupon(
         if mine >= coupon.per_customer:
             raise HTTPException(status_code=400, detail="You've already used this code.")
 
-    off = coupon_amount(coupon, amount)
+    off = coupon_amount(coupon, amount, people)
     if off <= 0:
         raise HTTPException(status_code=400, detail="This code doesn't take anything off this booking.")
     return coupon, off
@@ -137,10 +140,30 @@ AUDIENCE_LABELS = {
     "past_customers": "Past customers",
     "new_customers": "New customers (first trip)",
     "selected": "Chosen customers",
+    "b2b": "One B2B client",
 }
 
 
+def full_phone(phone: Optional[str]) -> Optional[str]:
+    """Digits with the country code, so +91 and +1 numbers never match each other."""
+    digits = re.sub(r"\D", "", phone or "").lstrip("0")
+    if len(digits) == 10:  # typed without a country code = India
+        return "91" + digits
+    return digits if len(digits) > 10 else None
+
+
+def b2b_client(db: Session, coupon: Coupon) -> Optional[Vendor]:
+    """The B2B client this code belongs to, while the team still works with them."""
+    return (
+        db.query(Vendor)
+        .filter(Vendor.id == coupon.vendor_id, Vendor.kind == "b2b", Vendor.is_active.isnot(False))
+        .first()
+    )
+
+
 def audience_of(coupon: Coupon) -> str:
+    if coupon.vendor_id:
+        return "b2b"
     return coupon.audience if coupon.audience in AUDIENCES else "everyone"
 
 
@@ -171,6 +194,14 @@ def audience_user_ids(db: Session, coupon: Coupon) -> Optional[set[str]]:
     """The customers this coupon is for, as user-id strings; None means everyone.
     (new_customers is "everyone except past customers": see is_for_user.)"""
     kind = audience_of(coupon)
+    if kind == "b2b":
+        from authentication.model.model import User
+
+        client = b2b_client(db, coupon)
+        phone = full_phone(client.phone) if client else None
+        if not phone:
+            return set()
+        return {str(row[0]) for row in db.query(User.user_id).filter(User.phone.in_([f"+{phone}", phone])).all()}
     if kind == "booked_events":
         return _paid_user_ids(db, coupon.audience_event_ids or [])
     if kind == "reviewed":

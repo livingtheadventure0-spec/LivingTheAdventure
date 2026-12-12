@@ -18,6 +18,7 @@ from admin.service.access import effective_areas, load_admin
 from admin.service.service import get_current_admin
 from authentication.model.model import User
 from coupons.model import Coupon
+from coupons.service import offer_text
 from database.database import get_db
 from enquiries.model import Enquiry
 from event.model.model import Event
@@ -162,7 +163,7 @@ def search_coupons(db: Session, q: str) -> list[dict]:
         "id": str(c.id),
         "title": c.code,
         "subtitle": " · ".join(x for x in (
-            f"{c.value:g}% off" if c.discount_type == "percentage" else f"₹{c.value:,.0f} off",
+            offer_text(c),
             c.description,
             None if c.is_active else "paused",
         ) if x),

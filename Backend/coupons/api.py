@@ -28,6 +28,7 @@ from coupons.service import (
     USED_STATUSES,
     audience_count,
     audience_of,
+    b2b_client,
     check_coupon,
     _uuids,
     fmt_day,
@@ -44,6 +45,7 @@ from payment.service.service import get_current_user
 from payment.utils.utils import calculate_discount, calculate_subtotal, find_best_discount, find_pickup
 from schedule.model.model import EventSchedule
 from authentication.model.model import User
+from vendors.model import Vendor
 
 router = APIRouter(prefix="/coupons", tags=["coupons"])
 ADMIN = require_area("bookings")
@@ -248,7 +250,7 @@ def _usage(db: Session) -> dict[str, dict]:
     return out
 
 
-def _dict(c: Coupon, usage: dict, titles: dict) -> dict:
+def _dict(c: Coupon, usage: dict, titles: dict, client: Optional[Vendor] = None) -> dict:
     u = usage.get(c.code) or {"uses": 0, "discount_given": 0.0, "revenue": 0.0, "people": 0, "recent": []}
     return {
         "id": c.id,
@@ -275,7 +277,8 @@ def _dict(c: Coupon, usage: dict, titles: dict) -> dict:
         "created_by": c.created_by,
         "created_at": c.created_at,
         "offer": offer_text(c),
-        "status": status_of(c, u["uses"]),
+        "client_name": client.name if client else None,  # a B2B client's own code
+        "status": "paused" if c.vendor_id and not client else status_of(c, u["uses"]),
         **{k: (round(v, 2) if isinstance(v, float) else v) for k, v in u.items()},
     }
 
@@ -285,7 +288,7 @@ def _titles(db: Session) -> dict[str, str]:
 
 
 def _one(db: Session, coupon: Coupon) -> dict:
-    return _dict(coupon, _usage(db), _titles(db))
+    return _dict(coupon, _usage(db), _titles(db), b2b_client(db, coupon) if coupon.vendor_id else None)
 
 
 @router.get("")
@@ -297,7 +300,8 @@ def list_coupons(db: Session = Depends(get_db), _: str = Depends(ADMIN)):
         {"event_id": str(e.event_id), "title": e.title, "status": e.status}
         for e in db.query(Event.event_id, Event.title, Event.status).filter(Event.event_id.isnot(None)).order_by(Event.title).all()
     ]
-    return {"coupons": [_dict(c, usage, titles) for c in coupons], "trips": trips, "today": today_ist()}
+    clients = {v.id: v for v in db.query(Vendor).filter(Vendor.kind == "b2b", Vendor.is_active.isnot(False)).all()}
+    return {"coupons": [_dict(c, usage, titles, clients.get(c.vendor_id)) for c in coupons], "trips": trips, "today": today_ist()}
 
 
 class AudienceIn(BaseModel):
@@ -369,6 +373,8 @@ def _get(db: Session, coupon_id: int) -> Coupon:
 @router.put("/{coupon_id}")
 def update_coupon(coupon_id: int, payload: CouponIn, db: Session = Depends(get_db), _: str = Depends(ADMIN)):
     coupon = _get(db, coupon_id)
+    if coupon.vendor_id:
+        raise HTTPException(status_code=400, detail="This code belongs to a B2B client. Change it on the Vendors & B2B page.")
     data = _clean(payload)
     if data["code"] != coupon.code:
         if _usage(db).get(coupon.code):
