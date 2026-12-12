@@ -29,7 +29,8 @@ class Coupon(Base):
     ends_on = Column(Date, nullable=True)
 
     max_uses = Column(Integer, nullable=True)  # total paid bookings allowed; None = no limit
-    per_customer = Column(Integer, nullable=True, default=1)  # None = no limit
+    # None = no limit. No default here: it would turn "no limit" on a new code into 1.
+    per_customer = Column(Integer, nullable=True)
 
     # Who can use it (and sees it in their Profile / at checkout when show_to_customers):
     #   everyone | booked_events (paid for one of audience_event_ids) | reviewed (wrote a review)
@@ -38,6 +39,11 @@ class Coupon(Base):
     audience_event_ids = Column(JSON, nullable=True)
     audience_user_ids = Column(JSON, nullable=True)
     show_to_customers = Column(Boolean, nullable=True, default=False)
+
+    # Set = this is a B2B client's own code (made on the Vendors page). Only the account with
+    # the client's phone number can use it, and a fixed value is taken off for each person.
+    # audience is saved as "selected" with no one chosen, so nothing else can open it up.
+    vendor_id = Column(Integer, nullable=True, index=True)
 
     is_active = Column(Boolean, nullable=False, default=True)
     created_by = Column(String, nullable=True)

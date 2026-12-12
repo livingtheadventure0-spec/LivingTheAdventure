@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, Mail, MessageCircle } from "lucide-react";
+import { Check, Copy, MessageCircle } from "lucide-react";
 import API from "../api";
 import { Dialog, Field } from "../components/AdminDialog";
 import { btn, C, errorText, inputStyle } from "../components/adminUi";
 import { tripDates, whatsappLink } from "../Trips/tripText";
-import { emailLink, vendorMessage } from "./vendorText";
+import { EmailButton, EmailStatus } from "./EmailSend";
+import { useVendorEmail } from "./useVendorEmail";
+import { vendorMessage } from "./vendorText";
 
 /** Send one trip date's details to a vendor or driver, on WhatsApp or email. Starts on `eventId`'s next trip, if given. */
 export default function SendTripDialog({ vendor, departures, eventId, onClose, onDriverSaved }) {
@@ -33,6 +35,8 @@ export default function SendTripDialog({ vendor, departures, eventId, onClose, o
   const trip = current?.trip;
   const ready = useMemo(() => (trip ? vendorMessage(trip, vendor, include, note) : ""), [trip, vendor, include, note]);
   const text = edited ?? ready;
+
+  const mail = useVendorEmail(vendor, trip ? `${trip.event_title}: ${tripDates(trip)}` : "", text);
 
   // Changing an option writes the message again, so hand edits are dropped.
   const change = (fn) => { fn(); setEdited(null); setCopied(false); };
@@ -117,9 +121,10 @@ export default function SendTripDialog({ vendor, departures, eventId, onClose, o
         </div>
       )}
 
+      <EmailStatus mail={mail} />
       <div className="bk-dialog-footer vendor-send-footer" style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
         <button type="button" onClick={copy} disabled={!trip} style={btn()}>{copied ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy</>}</button>
-        {vendor.email && <a href={trip ? emailLink(vendor.email, `${trip.event_title}: ${tripDates(trip)}`, text) : undefined} aria-disabled={!trip} style={linkStyle()}><Mail size={14} /> Email</a>}
+        {vendor.email && <EmailButton mail={mail} disabled={!trip || !text.trim()} />}
         <a href={trip ? whatsappLink(vendor.phone, text) : undefined} aria-disabled={!trip} target="_blank" rel="noreferrer" style={linkStyle("primary", { background: "#17803f" })}>
           <MessageCircle size={14} /> Open in WhatsApp
         </a>

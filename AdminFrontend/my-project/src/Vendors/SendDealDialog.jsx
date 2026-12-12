@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
-import { Check, Copy, Mail, MessageCircle } from "lucide-react";
+import { Check, Copy, MessageCircle } from "lucide-react";
 import { Dialog, Field } from "../components/AdminDialog";
 import { btn, C, inputStyle } from "../components/adminUi";
 import { whatsappLink } from "../Trips/tripText";
-import { commissionText, dealMessage, emailLink, eventOffer } from "./vendorText";
+import { EmailButton, EmailStatus } from "./EmailSend";
+import { useVendorEmail } from "./useVendorEmail";
+import { commissionText, dealMessage, eventOffer } from "./vendorText";
 
 const dealOf = (client) => ({ type: client.commission_type || "percent", value: client.commission_value ?? "" });
 
@@ -24,12 +26,17 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
   const [note, setNote] = useState("");
   const [edited, setEdited] = useState(null);
   const [copied, setCopied] = useState(false);
-  const [opened, setOpened] = useState([]); // "client:event" already opened in WhatsApp or email
+  const [opened, setOpened] = useState([]); // "client:event" already opened in WhatsApp or emailed
 
   const client = clients.find((c) => c.id === clientId) || clients[0];
   const event = choices.find((e) => e.event_id === chosen);
   const deal = deals[client.id] || dealOf(client);
-  const text = edited ?? (event ? dealMessage(event, event.offer, client, deal, note) : "");
+  // Their coupon gives the saved commission, so it can't go with a different one.
+  const changed = deal.type !== client.commission_type || Number(deal.value) !== client.commission_value;
+  const code = client.coupon?.is_active && !changed ? client.coupon.code : "";
+  const text = edited ?? (event ? dealMessage(event, event.offer, client, deal, note, code) : "");
+
+  const mail = useVendorEmail(client, `New event: ${event?.title || ""}`, text);
 
   // Changing anything above writes the message again, so hand edits are dropped.
   const change = (fn) => { fn(); setEdited(null); setCopied(false); };
@@ -67,7 +74,7 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
           {event && !event.offer.prices && <p style={{ margin: 0, fontSize: 13, color: "var(--bk-amber)" }}>This event has no coming date with a price, so the message has no dates or price.</p>}
 
           <div className="deal-grid" style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr", gap: 12 }}>
-            <Field label={clients.length > 1 ? `B2B client (${clients.filter(isOpened).length} of ${clients.length} opened)` : "B2B client"}>
+            <Field label={clients.length > 1 ? `B2B client (${clients.filter(isOpened).length} of ${clients.length} done)` : "B2B client"}>
               <select value={client.id} onChange={(e) => change(() => setClientId(Number(e.target.value)))} style={inputStyle}>
                 {clients.map((c) => <option key={c.id} value={c.id}>{isOpened(c) ? "✓ " : ""}{c.name}</option>)}
               </select>
@@ -83,7 +90,7 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
             </Field>
           </div>
           {problem ? <p role="alert" style={{ margin: "-4px 0 0", fontSize: 13, color: C.red }}>{problem}</p>
-            : deals[client.id] && <p style={{ margin: "-4px 0 0", fontSize: 12, color: C.muted }}>Changed for this message only. {client.name}&apos;s saved commission stays {commissionText(client.commission_type, client.commission_value)}.</p>}
+            : changed && <p style={{ margin: "-4px 0 0", fontSize: 12, color: C.muted }}>Changed for this message only. {client.name}&apos;s saved commission stays {commissionText(client.commission_type, client.commission_value)}.{client.coupon?.is_active ? " Their coupon code is left out, because it gives the saved commission." : ""}</p>}
 
           <Field label="Extra note (optional)">
             <input value={note} onChange={(e) => change(() => setNote(e.target.value))} placeholder="e.g. Deal is valid till 31 December" style={inputStyle} />
@@ -94,10 +101,11 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
         </div>
       )}
 
+      <EmailStatus mail={mail} />
       <div className="bk-dialog-footer deal-footer" style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
         {clients.length > 1 && <button type="button" onClick={() => change(() => setClientId(next.id))} style={{ ...btn(), marginRight: "auto" }}>Next client</button>}
         <button type="button" onClick={copy} disabled={!ready} style={btn()}>{copied ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy</>}</button>
-        {client.email && <a href={ready ? emailLink(client.email, `New event: ${event.title}`, text) : undefined} aria-disabled={!ready} onClick={markOpened} style={linkStyle()}><Mail size={14} /> Email</a>}
+        {client.email && <EmailButton mail={mail} disabled={!ready || !text.trim()} onSent={markOpened} />}
         <a href={ready ? whatsappLink(client.phone, text) : undefined} aria-disabled={!ready} onClick={markOpened} target="_blank" rel="noreferrer" style={linkStyle("primary", { background: "#17803f" })}>
           <MessageCircle size={14} /> Open in WhatsApp
         </a>

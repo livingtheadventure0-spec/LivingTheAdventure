@@ -51,13 +51,6 @@ export function vendorMessage(trip, vendor, include, note = "") {
   return lines.join("\n");
 }
 
-/** Opens the admin's own email app with the message ready. */
-export function emailLink(email, subject, text) {
-  // Email shows WhatsApp's *bold* marks as plain stars, so take them out.
-  const body = text.replace(/\*([^*\n]+)\*/g, "$1").replace(/\n/g, "\r\n");
-  return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-}
-
 const SITE = "https://www.livingtheadventure.in";
 const rupees = (n) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
 const range = ([low, high]) => (Math.round(low) === Math.round(high) ? rupees(low) : `${rupees(low)} to ${rupees(high)}`);
@@ -77,8 +70,17 @@ export function eventOffer(event, departures) {
   return { dates, prices };
 }
 
-/** "We launched this event, here is your deal": for one B2B client. `deal` = { type, value }. */
-export function dealMessage(event, offer, client, deal, note = "") {
+/** A first idea for a B2B client's coupon code: "Sample Travels" -> "SAMPLETRAV10". */
+export function suggestCode(name, value) {
+  const word = name.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
+  return word ? `${word}${Math.round(Number(value)) || "B2B"}` : "";
+}
+
+/**
+ * "We launched this event, here is your deal": for one B2B client. `deal` = { type, value }.
+ * With `code` (their own coupon) the commission comes off when they book on the website.
+ */
+export function dealMessage(event, offer, client, deal, note = "", code = "") {
   const lines = [
     `Hello ${(client.contact_name || client.name).trim()},`,
     "We have launched a new event:",
@@ -92,16 +94,22 @@ export function dealMessage(event, offer, client, deal, note = "") {
     lines.push(`*Price:* ${range(offer.prices)} per person`);
   }
   const value = Number(deal.value) || 0;
+  const earns = code ? "off" : "commission";
   if (value > 0) {
     lines.push("", "*Your deal*");
     if (deal.type === "percent") {
       const worth = offer.prices ? ` (${range(offer.prices.map((p) => (p * value) / 100))})` : "";
-      lines.push(`${value}% commission for each person you book${worth}`);
+      lines.push(`${value}% ${earns} for each person you book${worth}`);
     } else {
-      lines.push(`₹${value.toLocaleString("en-IN")} commission for each person you book`);
+      lines.push(`₹${value.toLocaleString("en-IN")} ${earns} for each person you book`);
     }
   }
+  if (code) {
+    lines.push("", `*Your coupon code:* ${code}`, `Open the link, sign in with ${client.phone} and use the code when you pay. It works only on your account.`);
+  }
   if (note.trim()) lines.push("", note.trim());
-  lines.push("", `*Event link:* ${eventPageLink(event)}`, "", "To book for your clients, reply to this message.", "Team Living The Adventure");
+  lines.push("", `*Event link:* ${eventPageLink(event)}`, "");
+  if (!code) lines.push("To book for your clients, reply to this message.");
+  lines.push("Team Living The Adventure");
   return lines.join("\n");
 }

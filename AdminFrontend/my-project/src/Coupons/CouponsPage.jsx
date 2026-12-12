@@ -86,6 +86,7 @@ function rulesText(c) {
 
 function audienceText(c) {
   const a = c.audience || "everyone";
+  if (a === "b2b") return c.client_name ? `Only ${c.client_name}` : "B2B client (removed or off)";
   if (a === "booked_events") {
     const n = c.audience_event_ids?.length || 0;
     return n === 1 ? `Booked ${c.audience_event_titles?.[0] || "1 trip"}` : `Booked one of ${n} trips`;
@@ -307,7 +308,9 @@ function CouponCard({ coupon: c, onEdit, onChanged }) {
           <div style={{ fontSize: 20, fontWeight: 600, color: C.ink, marginTop: 10 }}>{c.offer}</div>
           {c.description && <div style={{ fontSize: 12, color: C.muted, marginTop: 3, overflowWrap: "anywhere" }}>{c.description}</div>}
         </div>
-        <button onClick={onEdit} aria-label={`Edit ${c.code}`} style={{ ...btn(), padding: 8 }}><Pencil size={14} /></button>
+        {c.audience === "b2b"
+          ? <Link to="/admin/vendors" title="Change it on the Vendors & B2B page" aria-label={`Change ${c.code} on the Vendors & B2B page`} style={{ ...btn(), padding: 8 }}><Pencil size={14} /></Link>
+          : <button onClick={onEdit} aria-label={`Edit ${c.code}`} style={{ ...btn(), padding: 8 }}><Pencil size={14} /></button>}
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
