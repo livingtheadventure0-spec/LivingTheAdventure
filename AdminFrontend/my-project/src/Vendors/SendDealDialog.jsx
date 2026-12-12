@@ -2,16 +2,17 @@ import { useMemo, useState } from "react";
 import { Check, Copy, MessageCircle } from "lucide-react";
 import API from "../api";
 import { Dialog, Field } from "../components/AdminDialog";
-import { btn, C, errorText, inputStyle } from "../components/adminUi";
+import { btn, C, errorText, inputStyle, labelStyle } from "../components/adminUi";
 import { fmtDay, whatsappLink } from "../Trips/tripText";
 import { EmailButton, EmailStatus } from "./EmailSend";
+import EventPicker from "./EventPicker";
 import { useVendorEmail } from "./useVendorEmail";
 import { dealMessage, eventOffer, suggestCode } from "./vendorText";
 
 /**
- * Share an event with B2B clients: their commission, their own coupon for this event
+ * Share an event with travel partners: their commission, their own coupon for this event
  * (till the event date) and the message. WhatsApp opens one chat at a time, so
- * "Next client" moves down the list.
+ * "Next partner" moves down the list.
  */
 export default function SendDealDialog({ clients, firstId, events, departures, eventId, onClose, onShared }) {
   // Events on the website only: ones that can be booked first, newest first.
@@ -21,7 +22,8 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
     .sort((a, b) => Boolean(b.offer.prices) - Boolean(a.offer.prices) || b.page_id - a.page_id), [events, departures]);
 
   const [clientId, setClientId] = useState(firstId ?? clients[0].id);
-  const [chosen, setChosen] = useState(() => (choices.find((e) => e.event_id === eventId) || choices[0])?.event_id || "");
+  const [chosen, setChosen] = useState(() => choices.find((e) => e.event_id === eventId)?.event_id || "");
+  const [picking, setPicking] = useState(!chosen); // the event list is open
   const [drafts, setDrafts] = useState({}); // typed but not saved, by "client:event"
   const [saved, setSaved] = useState({}); // coupons made or stopped here, by "client:event"
   const [busy, setBusy] = useState(false);
@@ -34,7 +36,8 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
   const client = clients.find((c) => c.id === clientId) || clients[0];
   const event = choices.find((e) => e.event_id === chosen);
   const key = `${client.id}:${chosen}`;
-  const share = key in saved ? saved[key] : client.shares.find((x) => x.event_id === chosen);
+  const shareOf = (id) => (`${client.id}:${id}` in saved ? saved[`${client.id}:${id}`] : client.shares.find((x) => x.event_id === id));
+  const share = shareOf(chosen);
   const live = share?.status === "active";
   // The coupon as saved, or what a new one starts with: usual commission, till the last trip date.
   const start = {
@@ -100,15 +103,16 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
         <p style={{ fontSize: 13, color: C.muted }}>No event is published on the website yet.</p>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-          <Field label="Event">
-            <select value={chosen} onChange={(e) => change(() => setChosen(e.target.value))} style={inputStyle}>
-              {choices.map((e) => <option key={e.event_id} value={e.event_id}>{e.title}{e.offer.prices ? "" : " (no dates to book)"}</option>)}
-            </select>
-          </Field>
+          <div>
+            <span style={labelStyle}>{picking ? `Choose the event to share${clients.length > 1 ? "" : ` with ${client.name}`}` : "Event"}</span>
+            <EventPicker events={choices.map((e) => ({ ...e, share: shareOf(e.event_id) }))} chosen={chosen} clientName={client.name}
+              open={picking} onOpen={() => setPicking(true)} onChoose={(id) => change(() => { setChosen(id); setPicking(false); })} />
+          </div>
+          {!picking && <>
           {event && !event.offer.prices && <p style={{ margin: 0, fontSize: 13, color: "var(--bk-amber)" }}>This event has no coming date with a price, so the message has no dates or price.</p>}
 
           <div className="deal-grid" style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr", gap: 12 }}>
-            <Field label={clients.length > 1 ? `B2B client (${clients.filter(isOpened).length} of ${clients.length} done)` : "B2B client"}>
+            <Field label={clients.length > 1 ? `Travel partner (${clients.filter(isOpened).length} of ${clients.length} done)` : "Travel partner"}>
               <select value={client.id} onChange={(e) => change(() => setClientId(Number(e.target.value)))} style={inputStyle}>
                 {clients.map((c) => <option key={c.id} value={c.id}>{isOpened(c) ? "✓ " : ""}{c.name}</option>)}
               </select>
@@ -160,18 +164,21 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
           <Field label="Message (you can edit it)">
             <textarea value={text} onChange={(e) => { setEdited(e.target.value); setCopied(false); }} rows={13} style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit", lineHeight: 1.5 }} />
           </Field>
+          </>}
         </div>
       )}
 
+      {!picking && <>
       <EmailStatus mail={mail} />
       <div className="bk-dialog-footer deal-footer" style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
-        {clients.length > 1 && <button type="button" onClick={() => change(() => setClientId(next.id))} style={{ ...btn(), marginRight: "auto" }}>Next client</button>}
+        {clients.length > 1 && <button type="button" onClick={() => change(() => setClientId(next.id))} style={{ ...btn(), marginRight: "auto" }}>Next partner</button>}
         <button type="button" onClick={copy} disabled={!ready} style={btn()}>{copied ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy</>}</button>
         {client.email && <EmailButton mail={mail} disabled={!ready || !text.trim()} onSent={markOpened} />}
         <a href={ready ? whatsappLink(client.phone, text) : undefined} aria-disabled={!ready} onClick={markOpened} target="_blank" rel="noreferrer" style={linkStyle("primary", { background: "#17803f" })}>
           <MessageCircle size={14} /> Open in WhatsApp
         </a>
       </div>
+      </>}
       <style>{`
         @media (max-width: 560px) {
           .deal-grid { grid-template-columns: 1fr 1fr !important }

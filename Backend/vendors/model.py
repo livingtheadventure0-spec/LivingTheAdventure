@@ -6,7 +6,7 @@ from database.database import Base
 
 
 class Vendor(Base):
-    """A business or driver the team works with on trips, or a B2B client who sells them."""
+    """A business or driver the team works with on trips, or a travel partner who sells them."""
 
     __tablename__ = "vendors"
     __table_args__ = (UniqueConstraint("kind", "phone_key", name="uq_vendors_kind_phone"),)
@@ -22,7 +22,7 @@ class Vendor(Base):
     area = Column(String, nullable=True)  # town or area they work in
     vehicle_details = Column(String, nullable=True)  # drivers: "Tempo Traveller · MH-04 AB 1234"
     seats = Column(Integer, nullable=True)  # drivers: passenger seats
-    # B2B clients: what they earn for each person they book.
+    # Travel partners: what they earn for each person they book.
     commission_type = Column(String, nullable=True)  # "percent" of the price, or "fixed" rupees
     commission_value = Column(Float, nullable=True)
     notes = Column(Text, nullable=True)

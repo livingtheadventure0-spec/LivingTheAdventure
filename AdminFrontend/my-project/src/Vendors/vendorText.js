@@ -1,5 +1,5 @@
 // The messages sent from the Vendors page: a trip date's details for a vendor or
-// driver, and a new event's deal for a B2B client.
+// driver, and a new event's deal for a travel partner.
 import { fmtDay, fmtDayTime, tripDates } from "../Trips/tripText";
 
 const people = (n) => `${n} ${n === 1 ? "person" : "people"}`;
@@ -53,7 +53,7 @@ export function vendorMessage(trip, vendor, include, note = "") {
 
 const SITE = "https://www.livingtheadventure.in";
 const rupees = (n) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
-const range = ([low, high]) => (Math.round(low) === Math.round(high) ? rupees(low) : `${rupees(low)} to ${rupees(high)}`);
+export const priceRange = ([low, high]) => (Math.round(low) === Math.round(high) ? rupees(low) : `${rupees(low)} to ${rupees(high)}`);
 
 export const eventPageLink = (event) => `${SITE}/eventDetails/${event.page_id}`;
 
@@ -81,7 +81,7 @@ export function suggestCode(client, event, value, taken = []) {
 }
 
 /**
- * "We launched this event, here is your deal": for one B2B client. `deal` = { type, value }.
+ * "We launched this event, here is your deal": for one travel partner. `deal` = { type, value }.
  * With `coupon` ({ code, ends_on }, theirs for this event) the commission comes off when they book on the website.
  */
 export function dealMessage(event, offer, client, deal, note = "", coupon = null) {
@@ -95,14 +95,14 @@ export function dealMessage(event, offer, client, deal, note = "", coupon = null
   if (offer.dates.length) {
     const shown = offer.dates.slice(0, 5).map((d) => tripDates(d));
     lines.push(`*${shown.length === 1 ? "Date" : "Dates"}:* ${shown.join(" | ")}${offer.dates.length > 5 ? ` and ${offer.dates.length - 5} more` : ""}`);
-    lines.push(`*Price:* ${range(offer.prices)} per person`);
+    lines.push(`*Price:* ${priceRange(offer.prices)} per person`);
   }
   const value = Number(deal.value) || 0;
   const earns = coupon ? "off" : "commission";
   if (value > 0) {
     lines.push("", "*Your deal*");
     if (deal.type === "percent") {
-      const worth = offer.prices ? ` (${range(offer.prices.map((p) => (p * value) / 100))})` : "";
+      const worth = offer.prices ? ` (${priceRange(offer.prices.map((p) => (p * value) / 100))})` : "";
       lines.push(`${value}% ${earns} for each person you book${worth}`);
     } else {
       lines.push(`₹${value.toLocaleString("en-IN")} ${earns} for each person you book`);

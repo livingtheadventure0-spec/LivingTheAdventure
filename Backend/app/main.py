@@ -106,7 +106,7 @@ _COLUMN_UPGRADES = (
     "ALTER TABLE trip_coordinators ADD COLUMN IF NOT EXISTS emergency_contact VARCHAR",
     "ALTER TABLE trip_coordinators ADD COLUMN IF NOT EXISTS notes TEXT",
     "ALTER TABLE trip_coordinators ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE",
-    # B2B clients on the Vendors page (see vendors/).
+    # Travel partners on the Vendors page (see vendors/).
     "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS commission_type VARCHAR",
     "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS commission_value DOUBLE PRECISION",
     "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS vendor_id INTEGER",

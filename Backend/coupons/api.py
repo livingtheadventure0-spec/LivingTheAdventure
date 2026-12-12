@@ -8,6 +8,7 @@ The code is applied for real when the payment order is made
 """
 from __future__ import annotations
 
+import re
 from datetime import date
 from typing import Literal, Optional
 from uuid import UUID
@@ -255,7 +256,8 @@ def _dict(c: Coupon, usage: dict, titles: dict, client: Optional[Vendor] = None)
     return {
         "id": c.id,
         "code": c.code,
-        "description": c.description,
+        # Codes made before the rename were saved as "B2B client: …".
+        "description": re.sub(r"^B2B client:", "Travel partner:", c.description) if c.vendor_id and c.description else c.description,
         "discount_type": c.discount_type,
         "value": c.value,
         "max_discount": c.max_discount,
@@ -277,7 +279,7 @@ def _dict(c: Coupon, usage: dict, titles: dict, client: Optional[Vendor] = None)
         "created_by": c.created_by,
         "created_at": c.created_at,
         "offer": offer_text(c),
-        "client_name": client.name if client else None,  # a B2B client's own code
+        "client_name": client.name if client else None,  # a travel partner's own code
         "status": "paused" if c.vendor_id and not client else status_of(c, u["uses"]),
         **{k: (round(v, 2) if isinstance(v, float) else v) for k, v in u.items()},
     }
@@ -374,7 +376,7 @@ def _get(db: Session, coupon_id: int) -> Coupon:
 def update_coupon(coupon_id: int, payload: CouponIn, db: Session = Depends(get_db), _: str = Depends(ADMIN)):
     coupon = _get(db, coupon_id)
     if coupon.vendor_id:
-        raise HTTPException(status_code=400, detail="This code belongs to a B2B client. Change it on the Vendors & B2B page.")
+        raise HTTPException(status_code=400, detail="This code belongs to a travel partner. Change it on the Vendors & Partners page.")
     data = _clean(payload)
     if data["code"] != coupon.code:
         if _usage(db).get(coupon.code):

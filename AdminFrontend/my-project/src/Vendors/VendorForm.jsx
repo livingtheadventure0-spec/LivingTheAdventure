@@ -10,7 +10,7 @@ const EMPTY = {
   vehicle_details: "", seats: "", commission_type: "percent", commission_value: "", notes: "", is_active: true, event_ids: [],
 };
 
-/** Add or edit a vendor, driver (and the events they work on) or B2B client (and their commission). */
+/** Add or edit a vendor, driver (and the events they work on) or travel partner (and their commission). */
 export default function VendorForm({ vendor, events, onClose, onSaved }) {
   const isNew = !vendor.id;
   const [form, setForm] = useState(() => ({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, vendor[k] ?? EMPTY[k]])) }));
@@ -22,7 +22,7 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
 
   const isDriver = form.kind === "driver";
   const isB2B = form.kind === "b2b";
-  const word = isDriver ? "driver" : isB2B ? "B2B client" : "vendor";
+  const word = isDriver ? "driver" : isB2B ? "travel partner" : "vendor";
   const percent = form.commission_type === "percent";
   const services = !form.service || SERVICES.includes(form.service) ? SERVICES : [form.service, ...SERVICES];
   const shownEvents = events.filter((e) => e.title.toLowerCase().includes(eventSearch.trim().toLowerCase()));
@@ -62,7 +62,7 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
     <Dialog title={isNew ? `Add ${word}` : `Edit ${vendor.name}`} onClose={onClose} wide>
       <form onSubmit={save}>
         <div role="group" aria-label="Who are you adding?" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginBottom: 14 }}>
-          {[["vendor", "Vendor", "Hotel, food, equipment…"], ["driver", "Driver", "With a vehicle"], ["b2b", "B2B client", "Sells your events"]].map(([kind, label, hint]) => {
+          {[["vendor", "Vendor", "Hotel, food, equipment…"], ["driver", "Driver", "With a vehicle"], ["b2b", "Travel partner", "Sells your events"]].map(([kind, label, hint]) => {
             const on = form.kind === kind;
             return (
               <button key={kind} type="button" aria-pressed={on} onClick={() => setForm((f) => ({ ...f, kind }))}

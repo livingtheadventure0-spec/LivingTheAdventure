@@ -40,7 +40,7 @@ class Coupon(Base):
     audience_user_ids = Column(JSON, nullable=True)
     show_to_customers = Column(Boolean, nullable=True, default=False)
 
-    # Set = this is a B2B client's own code (made on the Vendors page). Only the account with
+    # Set = this is a travel partner's own code (made on the Vendors page). Only the account with
     # the client's phone number can use it, and a fixed value is taken off for each person.
     # audience is saved as "selected" with no one chosen, so nothing else can open it up.
     vendor_id = Column(Integer, nullable=True, index=True)

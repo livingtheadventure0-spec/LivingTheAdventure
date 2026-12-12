@@ -1,11 +1,11 @@
-"""Vendors, drivers and B2B clients.
+"""Vendors, drivers and travel partners.
 
 A vendor or driver can work on many events, and an event can have many of them.
-A B2B client sells any event and earns a commission per person. The admin app
+A travel partner sells any event and earns a commission per person. The admin app
 builds the messages (a trip's details, or a new event's deal). WhatsApp opens on
 the admin's side; emails go out from the office mailbox (POST /vendors/{id}/email).
 
-Events are shared with a B2B client one by one, each with its own coupon (a row in
+Events are shared with a travel partner one by one, each with its own coupon (a row in
 coupons/ with vendor_id and that one event). It takes the commission off when they
 book on the website, as often as they like until its last day, and works only on
 the account with their phone number.
@@ -42,7 +42,7 @@ from vendors.model import Vendor, VendorEvent
 
 router = APIRouter(prefix="/vendors", tags=["vendors"])
 ACCESS = require_area("bookings")
-KINDS = {"vendor": "vendor", "driver": "driver", "b2b": "B2B client"}
+KINDS = {"vendor": "vendor", "driver": "driver", "b2b": "travel partner"}
 IST = timezone(timedelta(hours=5, minutes=30))  # trip times are saved as India time
 
 
@@ -69,7 +69,7 @@ class EmailIn(BaseModel):
 
 
 class ShareIn(BaseModel):
-    """One event shared with a B2B client: their coupon for it."""
+    """One event shared with a travel partner: their coupon for it."""
     event_id: uuid.UUID
     code: str = Field(..., max_length=40)
     commission_type: Literal["percent", "fixed"]
@@ -125,7 +125,7 @@ def _share_dict(c: Coupon, booked: tuple[int, int] = (0, 0)) -> dict:
 
 
 def _b2b_extras(db: Session, vendors: list[Vendor]) -> dict[int, tuple[list, bool]]:
-    """Each B2B client's shared events, and whether they have an account on the website."""
+    """Each travel partner's shared events, and whether they have an account on the website."""
     clients = {v.id: full_phone(v.phone) for v in vendors if v.kind == "b2b"}
     if not clients:
         return {}
@@ -250,7 +250,7 @@ def _save(db: Session, vendor: Vendor, payload: VendorIn) -> dict:
     vendor.commission_value = payload.commission_value if b2b else None
     vendor.is_active = payload.is_active
 
-    wanted = set() if b2b else set(payload.event_ids)  # B2B clients can sell every event
+    wanted = set() if b2b else set(payload.event_ids)  # travel partners can sell every event
     if wanted:
         wanted = {row.event_id for row in db.query(Event.event_id).filter(Event.event_id.in_(wanted)).all()}
     try:
@@ -296,10 +296,10 @@ def delete_vendor(vendor_id: int, db: Session = Depends(get_db), admin_id: str =
 
 @router.put("/{vendor_id}/shares")
 def share_event(vendor_id: int, payload: ShareIn, db: Session = Depends(get_db), admin_id: str = Depends(ACCESS)):
-    """Share one event with a B2B client, or change the coupon they have for it."""
+    """Share one event with a travel partner, or change the coupon they have for it."""
     vendor = _vendor_or_404(db, vendor_id)
     if vendor.kind != "b2b":
-        raise HTTPException(status_code=400, detail="Only a B2B client can have coupons.")
+        raise HTTPException(status_code=400, detail="Only a travel partner can have coupons.")
     event = db.query(Event).filter(Event.event_id == payload.event_id).first()
     if not event:
         raise HTTPException(status_code=404, detail="Event not found.")
@@ -325,7 +325,7 @@ def share_event(vendor_id: int, payload: ShareIn, db: Session = Depends(get_db),
             raise HTTPException(status_code=400, detail=f"{coupon.code} is already on bookings, so its name can't change.")
         coupon.code = code
     coupon.is_active = True
-    coupon.description = f"B2B client: {vendor.name}"
+    coupon.description = f"Travel partner: {vendor.name}"
     coupon.discount_type = "percentage" if payload.commission_type == "percent" else "fixed"
     coupon.value = payload.commission_value
     coupon.ends_on = payload.ends_on
@@ -353,10 +353,10 @@ def stop_sharing(vendor_id: int, share_id: int, db: Session = Depends(get_db), a
 
 @router.get("/{vendor_id}/bookings")
 def b2b_bookings(vendor_id: int, db: Session = Depends(get_db), _: str = Depends(ACCESS)):
-    """Everything a B2B client booked: with their coupons, or in any way on their own account."""
+    """Everything a travel partner booked: with their coupons, or in any way on their own account."""
     vendor = _vendor_or_404(db, vendor_id)
     if vendor.kind != "b2b":
-        raise HTTPException(status_code=400, detail="Only B2B clients have bookings here.")
+        raise HTTPException(status_code=400, detail="Only travel partners have bookings here.")
     codes = [row[0] for row in db.query(Coupon.code).filter(Coupon.vendor_id == vendor_id).all()]
     phone = full_phone(vendor.phone)
     users = [row[0] for row in db.query(User.user_id).filter(User.phone.in_([f"+{phone}", phone])).all()] if phone else []
