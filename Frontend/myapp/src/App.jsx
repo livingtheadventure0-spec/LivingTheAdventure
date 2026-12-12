@@ -20,6 +20,8 @@ const RefundPolicy = lazy(() => import('./components/Legal/RefundPolicy.jsx'));
 const HelpCenter = lazy(() => import('./components/Legal/HelpCenter.jsx'));
 const NotFound = lazy(() => import('./components/Legal/NotFound.jsx'));
 const RateTrip = lazy(() => import('./components/Reviews/RateTrip.jsx'));
+const DevelopmentPage = lazy(() => import('./components/Development/DevelopmentPage.jsx'));
+const ServicePage = lazy(() => import('./components/Development/ServicePage.jsx'));
 
 function App() {
   return (
@@ -33,7 +35,10 @@ function App() {
           <Route path="/trips" element={<Home heroType="trip" />} />
           <Route path="/adventure-activity" element={<Home heroType="adventure" />} />
           <Route path="/peak-expedition" element={<Home heroType="peek" />} />
-          <Route path="/park-development-design" element={<Home heroType="parkdev" />} />
+          <Route path="/development" element={<DevelopmentPage />} />
+          <Route path="/development/:slug" element={<ServicePage />} />
+          {/* The page's old address, kept for links people already have */}
+          <Route path="/park-development-design" element={<Navigate to="/development" replace />} />
           <Route path="/eventDetails/:id" element={<EventDetail />} />
 
           <Route path="/adventure" element={<ViewAll event_type="adventure" />} />

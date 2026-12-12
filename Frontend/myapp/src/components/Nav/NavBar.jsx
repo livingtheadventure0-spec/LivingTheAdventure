@@ -35,7 +35,7 @@ const SECTIONS = [
     ],
     [
         { to: '/peak-expedition', label: 'Peak Expedition', Icon: FaMountain, also: ['/peak', '/peek'] },
-        { to: '/park-development-design', label: 'Park Development', aria: 'Park Development and Design', Icon: FaTree },
+        { to: '/development', label: 'Development', aria: 'Development: camps, adventure parks and training', Icon: FaTree },
     ],
 ];
 

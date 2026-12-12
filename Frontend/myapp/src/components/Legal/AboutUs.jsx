@@ -44,7 +44,7 @@ const sections = [
                 <li><span className="text-gray-200 font-medium">Trips</span> — Guided group and private travel experiences</li>
                 <li><span className="text-gray-200 font-medium">Adventure Activities</span> — Paragliding, river rafting, rock climbing, and more</li>
                 <li><span className="text-gray-200 font-medium">Peak Expeditions</span> — Technical climbs and summit challenges</li>
-                <li><span className="text-gray-200 font-medium">Park & Wilderness Programs</span> — Eco-tourism and conservation experiences</li>
+                <li><span className="text-gray-200 font-medium">Development</span> — School summer camps, adventure parks, team building and training workshops</li>
             </ul>
         ),
     },

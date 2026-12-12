@@ -6,7 +6,7 @@ import { loadEvents, loadHeroes, rememberedEvents, rememberedHeroes } from "../u
 import Navbar from "../components/Navbar/NavBar";
 import ImageUploadField from "../CreateEvent/Imageuploadfield";
 
-const HERO_TYPES = [{ value:"Home", label:"Home page" }, { value:"Trip", label:"Trips" }, { value:"Trek", label:"Treks" }, { value:"Adventure", label:"Adventure activity" }, { value:"peek", label:"Peak expedition" }, { value:"parkdev", label:"Park development" }, { value:"Track", label:"Track (legacy)" }];
+const HERO_TYPES = [{ value:"Home", label:"Home page" }, { value:"Trip", label:"Trips" }, { value:"Trek", label:"Treks" }, { value:"Adventure", label:"Adventure activity" }, { value:"peek", label:"Peak expedition" }, { value:"Track", label:"Track (legacy)" }];
 const EMPTY = { event_id:"", title:"", rank:1, hero_type:"Home", video_url:"", thumbnail_image_url:"", description:"", details:[], genres:[], status:"draft", active:true };
 const inputClass = "w-full rounded-xl border border-[#0F172A]/15 bg-white px-3 py-2.5 text-sm text-[#0F172A] outline-none transition focus:border-[#1E4FB4] focus:ring-2 focus:ring-[#1E4FB4]/10";
 const labelClass = "mb-2 block text-xs font-semibold uppercase tracking-[.12em] text-[#5B6475]";

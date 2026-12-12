@@ -19,6 +19,35 @@
             "dest": "https://living-the-adventure.vercel.app/sitemap.xml"
         },
         {
+            "src": "/park-development-design/?",
+            "status": 308,
+            "headers": {
+                "Location": "/development"
+            }
+        },
+        {
+            "src": "/development/?",
+            "has": [
+                {
+                    "type": "header",
+                    "key": "user-agent",
+                    "value": ".*(Googlebot|Google-InspectionTool|Storebot-Google|GoogleOther|bingbot|DuckDuckBot|YandexBot|Baiduspider|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest).*"
+                }
+            ],
+            "dest": "https://living-the-adventure.vercel.app/services/page"
+        },
+        {
+            "src": "/development/([a-z0-9-]+)/?",
+            "has": [
+                {
+                    "type": "header",
+                    "key": "user-agent",
+                    "value": ".*(Googlebot|Google-InspectionTool|Storebot-Google|GoogleOther|bingbot|DuckDuckBot|YandexBot|Baiduspider|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest).*"
+                }
+            ],
+            "dest": "https://living-the-adventure.vercel.app/services/page/$1"
+        },
+        {
             "src": "/eventDetails/(\\d+)/?",
             "has": [
                 {

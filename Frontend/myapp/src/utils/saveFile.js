@@ -18,11 +18,20 @@ export async function saveFile(blob, name) {
     if (await share(file) === "needs-tap") askForTap(file);
 }
 
-async function share(file) {
+/** Whether this browser's share menu accepts this kind of file. Ask before making the file. */
+export const canShareFile = (name, type) => Boolean(navigator.canShare?.({ files: [new File(["x"], name, { type })] }));
+
+/** Opens the share menu (WhatsApp, email…) with the file itself. `details`: { title, text }. */
+export async function shareFile(blob, name, details) {
+    const file = new File([blob], name, { type: blob.type });
+    if (await share(file, details) === "needs-tap") askForTap(file, details);
+}
+
+async function share(file, details = {}) {
     try {
-        await navigator.share({ files: [file] });
+        await navigator.share({ ...details, files: [file] });
     } catch (err) {
-        // Making the file took a while, so the iPhone wants a fresh tap first.
+        // Making the file took a while, so the browser wants a fresh tap first.
         if (err?.name === "NotAllowedError") return "needs-tap";
         // AbortError: the menu was simply closed.
         if (err?.name !== "AbortError") throw err;
@@ -41,8 +50,8 @@ function download(file) {
     window.setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-// A small "PDF is ready" bar at the bottom of the screen.
-function askForTap(file) {
+// A small "file is ready" bar at the bottom of the screen.
+function askForTap(file, details) {
     document.getElementById("save-file-bar")?.remove();
     const bar = document.createElement("div");
     bar.id = "save-file-bar";
@@ -50,7 +59,7 @@ function askForTap(file) {
     bar.className = "fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-[200] mx-auto flex max-w-sm items-center gap-2 rounded-2xl border border-white/20 bg-neutral-900 p-3 pl-4 text-white shadow-2xl shadow-black";
     const text = document.createElement("span");
     text.className = "flex-1 text-sm font-medium";
-    text.textContent = "Your PDF is ready";
+    text.textContent = "Your file is ready";
     const button = (label, className) => {
         const b = document.createElement("button");
         b.type = "button";
@@ -60,9 +69,9 @@ function askForTap(file) {
     };
     const close = button("Close", "text-neutral-300");
     close.onclick = () => bar.remove();
-    const save = button("Save", "bg-amber-300 text-black");
+    const save = button(details ? "Share" : "Save", "bg-amber-300 text-black");
     save.onclick = () => {
-        share(file).catch(() => download(file)).finally(() => bar.remove());
+        share(file, details).catch(() => download(file)).finally(() => bar.remove());
     };
     bar.append(text, close, save);
     document.body.appendChild(bar);

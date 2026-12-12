@@ -55,6 +55,7 @@ ALLOWED_TYPES = {
     "video/mp4": ".mp4",
     "video/webm": ".webm",
     "application/pdf": ".pdf",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
 }
 MAX_BYTES = 100 * 1024 * 1024
 PRESIGNED_URL_TTL_SECONDS = 900
@@ -94,10 +95,10 @@ def validate_media(folder: str, content_type: str, size_bytes: int) -> None:
             detail="Choose an MP4 or WebM video.",
         )
 
-    if folder == "document" and content_type != "application/pdf":
+    if folder == "document" and ALLOWED_TYPES[content_type] not in {".pdf", ".pptx"}:
         raise HTTPException(
             status_code=400,
-            detail="Documents must be PDF files.",
+            detail="Documents must be PDF or PowerPoint files.",
         )
 
 

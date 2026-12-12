@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { FaChevronRight } from "react-icons/fa";
 import Footer from "../Footer/Footer";
 import { API_BASE_URL } from "../../api/config.js";
+import { postForm, saveAndEmail } from "../../api/officeEmail.js";
 
 // The office's own Google Maps listing ("LIVING THE ADVENTURE", Dhayari, Pune).
 const MAPS_URL = "https://maps.app.goo.gl/uYPaxFnfbht46rFX9";
@@ -21,41 +22,12 @@ export default function ContactUs() {
         setSending(true);
         setError("");
 
-        const formData = new FormData();
-
-        // Your Web3Forms Access Key
-        formData.append("access_key", "9eba54f3-c273-4d08-939b-0fedcc697d8d");
-
-        formData.append("name", form.name);
-        formData.append("email", form.email);
-        formData.append("phone", form.phone);
-        formData.append("subject", form.subject || "Contact Form");
-        formData.append("message", form.message);
-
-        // Saved in the admin's Enquiries inbox, and emailed as before.
-        // Either one working is enough.
-        const [saved, emailed] = await Promise.allSettled([
-            fetch(`${API_BASE_URL}/enquiries/contact`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(form),
-            }).then(async (r) => {
-                if (!r.ok) {
-                    const body = await r.json().catch(() => ({}));
-                    throw new Error(typeof body.detail === "string" ? body.detail : "not saved");
-                }
-            }),
-            form.website
-                ? Promise.reject(new Error("skipped"))
-                : fetch("https://api.web3forms.com/submit", { method: "POST", body: formData })
-                    .then((r) => r.json())
-                    .then((data) => { if (!data.success) throw new Error(data.message || "Something went wrong."); }),
-        ]);
-
         try {
-            if (saved.status === "rejected" && emailed.status === "rejected") {
-                throw new Error(saved.reason?.message !== "not saved" ? saved.reason.message : emailed.reason?.message || "Network error. Please try again.");
-            }
+            await saveAndEmail({
+                save: () => postForm(`${API_BASE_URL}/enquiries/contact`, form),
+                email: { name: form.name, email: form.email, phone: form.phone, subject: form.subject || "Contact Form", message: form.message },
+                spam: Boolean(form.website),
+            });
             setSent(true);
             setForm({ name: "", email: "", phone: "", subject: "", message: "", website: "" });
         } catch (err) {
