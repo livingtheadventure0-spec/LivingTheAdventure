@@ -7,6 +7,7 @@ import Navbar from "../components/Navbar/NavBar";
 import EventScheduleSection from "../CreateEvent/Eventschedulesection";
 import EventPartPayment from "./EventPartPayment";
 import { downloadEventPdf } from "../utils/eventPdf.js";
+import { useAccess } from "../access";
 
 const EASE = [0.16, 1, 0.3, 1];
 
@@ -180,6 +181,7 @@ export default function EventDetailPage() {
     const { eventId } = useParams();
     const navigate = useNavigate();
     const location = useLocation();
+    const { can } = useAccess();
 
     const [event, setEvent] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -297,6 +299,14 @@ export default function EventDetailPage() {
                         Events
                     </Link>
                     <div className="flex flex-wrap items-center gap-2">
+                        {can.path("/admin/vendors") && (
+                            <Link
+                                to={`/admin/vendors?event=${event.event_id}`}
+                                className="inline-flex items-center border border-[#0F172A]/25 bg-white px-4 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#0F3D91]/[0.04] rounded-xl"
+                            >
+                                Vendors
+                            </Link>
+                        )}
                         <button
                             type="button"
                             onClick={() => downloadEventPdf(event)}

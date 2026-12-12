@@ -7,7 +7,7 @@ import { NAV_GROUPS } from "./components/Navbar/menu";
 export const AREAS = [
     { key: "events", label: "Events", hint: "Events, dates & prices, special lists" },
     { key: "heroes", label: "Home banners", hint: "The big banners on the website" },
-    { key: "bookings", label: "Bookings", hint: "Bookings, trip calendar, rosters & coupon codes" },
+    { key: "bookings", label: "Bookings", hint: "Bookings, trip calendar, rosters, vendors & coupon codes" },
     { key: "customers", label: "Customers", hint: "Customer accounts list" },
     { key: "insights", label: "Insights", hint: "Dashboard and Analytics" },
     { key: "logs", label: "Logs", hint: "Who did what in the admin" },
@@ -19,7 +19,7 @@ export function areaForPath(pathname) {
     if (pathname.startsWith("/admin/admins")) return "super";
     if (pathname.startsWith("/admin/home") || pathname.startsWith("/admin/events") || pathname.startsWith("/admin/guides") || pathname.startsWith("/admin/filters")) return "events";
     if (pathname.startsWith("/admin/heroes")) return "heroes";
-    if (pathname.startsWith("/admin/bookings") || pathname.startsWith("/admin/trips") || pathname.startsWith("/admin/enquiries") || pathname.startsWith("/admin/coupons") || pathname.startsWith("/admin/reviews") || pathname.startsWith("/admin/waitlist") || pathname.startsWith("/admin/cancel-requests") || pathname.startsWith("/admin/part-payments")) return "bookings";
+    if (pathname.startsWith("/admin/bookings") || pathname.startsWith("/admin/trips") || pathname.startsWith("/admin/enquiries") || pathname.startsWith("/admin/coupons") || pathname.startsWith("/admin/reviews") || pathname.startsWith("/admin/waitlist") || pathname.startsWith("/admin/cancel-requests") || pathname.startsWith("/admin/part-payments") || pathname.startsWith("/admin/vendors")) return "bookings";
     if (pathname.startsWith("/admin/users")) return "customers";
     if (pathname.startsWith("/admin/dashboard") || pathname.startsWith("/admin/analytics")) return "insights";
     if (pathname.startsWith("/admin/logs")) return "logs";
