@@ -48,6 +48,8 @@ from receipts.api import router as receipts_router
 from push.model import PushDevice  # noqa: F401 - register push_devices table
 from push.api import router as push_router
 from office_mail.api import router as office_mail_router
+from vendors.model import Vendor, VendorEvent  # noqa: F401 - register vendors tables
+from vendors.api import router as vendors_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -187,6 +189,7 @@ app.include_router(finish_booking_router)
 app.include_router(whatsapp_router)
 app.include_router(receipts_router)
 app.include_router(push_router)
+app.include_router(vendors_router)
 
 
 @app.get("/")
