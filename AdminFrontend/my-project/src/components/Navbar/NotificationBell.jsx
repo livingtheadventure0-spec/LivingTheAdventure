@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Bell, CircleAlert, CircleCheck } from "lucide-react";
+import { Ban, Bell, CalendarX, CircleAlert, CircleCheck } from "lucide-react";
 import API from "../../api";
 
 /**
- * Notifications bell: shows bookings that came in since the admin last looked.
- * - Paid booking  -> "New paid booking"
- * - Not paid yet  -> "Payment not finished" (someone started booking but didn't pay)
+ * Notifications bell: what happened with bookings since the admin last looked.
+ * - Paid booking    -> "New paid booking"
+ * - Not paid yet    -> "Payment not finished" (someone started booking but didn't pay)
+ * - Cancel request  -> "Wants to cancel" (stays on top until the team answers)
+ * - Cancelled       -> "Booking cancelled"
  * "Last looked" is kept in this browser (localStorage), so each computer tracks its own.
- * Tapping one opens that booking's details and marks it as read.
+ * Tapping one opens that booking (or cancel request) and marks it as read.
  * Read-only: it never changes any booking.
  */
 
@@ -17,6 +19,7 @@ const EASE = [0.16, 1, 0.3, 1];
 const SEEN_KEY = "admin_notifications_seen_at";
 const READ_KEY = "admin_notifications_read"; // ones opened one by one since then
 const REFRESH_MS = 2 * 60 * 1000; // check again every 2 minutes
+const FRESH_MS = 15 * 1000; // opening the panel checks again if older than this
 const SHOW = 12; // newest items listed in the panel
 const FIRST_VISIT_DAYS = 7; // first time on a computer: count the last week as new
 
@@ -48,30 +51,75 @@ const tidyTitle = (t) => {
     return s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s(/-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : s;
 };
 
-function toItem(b) {
-    const paid = String(b.payment_status || "").toUpperCase() === "SUCCESS";
-    const when = parseTime(paid ? b.paid_at || b.created_at : b.created_at);
+const KINDS = {
+    paid: { title: "New paid booking", Icon: CircleCheck, tone: "bg-[#15803D]/10 text-[#15803D]" },
+    unpaid: { title: "Payment not finished", Icon: CircleAlert, tone: "bg-[#FFF8EB] text-[#8A5A11]" },
+    asked: { title: "Wants to cancel", Icon: CalendarX, tone: "bg-[#C2362F]/10 text-[#C2362F]" },
+    cancelled: { title: "Booking cancelled", Icon: Ban, tone: "bg-[#C2362F]/10 text-[#C2362F]" },
+};
+// Refunded bookings were paid too.
+const PAID = ["SUCCESS", "REFUNDED", "PARTIALLY_REFUNDED"];
+
+const rupees = (value) => `₹${Math.round(Number(value) || 0).toLocaleString("en-IN")}`;
+const peopleAndTrip = (row) => {
+    const count = Number(row.number_of_people) || 1;
+    return `${count} ${count === 1 ? "person" : "people"} · ${tidyTitle(row.event_title)}`;
+};
+
+function bookingItem(b) {
+    const cancelled = String(b.booking_status || "").toUpperCase() === "CANCELLED";
+    const paid = PAID.includes(String(b.payment_status || "").toUpperCase());
+    const when = parseTime(cancelled ? b.cancelled_at : paid ? b.paid_at || b.created_at : b.created_at);
     if (!when) return null;
-    const count = Number(b.number_of_people) || 1;
-    const amount = Math.round(Number(b.amount_paid ?? b.final_amount) || 0).toLocaleString("en-IN");
     return {
-        id: b.booking_id,
-        paid,
+        // A booking can notify more than once: started, paid, cancelled.
+        key: `${b.booking_id}-${cancelled ? "cancelled" : paid}`,
+        kind: cancelled ? "cancelled" : paid ? "paid" : "unpaid",
+        to: `/admin/bookings?booking=${encodeURIComponent(b.booking_id)}`,
         when,
         name: b.user_name || "Someone",
-        text: `${count} ${count === 1 ? "person" : "people"} · ${tidyTitle(b.event_title)}`,
-        amount: `₹${amount}`,
+        text: peopleAndTrip(b),
+        amount: cancelled
+            ? (Number(b.refunded_amount) > 0 ? `${rupees(b.refunded_amount)} refunded` : "No refund")
+            : rupees(b.amount_paid ?? b.final_amount),
     };
 }
 
-async function fetchItems() {
+function requestItem(r) {
+    const when = parseTime(r.created_at);
+    if (!when) return null;
+    return {
+        key: `cancel-request-${r.id}`,
+        kind: "asked",
+        to: `/admin/cancel-requests?request=${encodeURIComponent(r.id)}`,
+        when,
+        name: r.customer_name || "A customer",
+        text: peopleAndTrip(r),
+        amount: `${rupees(r.amount_paid)} paid`,
+    };
+}
+
+async function fetchBookings() {
     const all = [];
     for (let page = 1; page <= 20; page += 1) {
         const { data } = await API.get("/payments/get-all-bookings", { params: { page, limit: 100 } });
         all.push(...(data.bookings || []));
         if (all.length >= (data.total || 0) || !(data.bookings || []).length) break;
     }
-    return all.map(toItem).filter(Boolean).sort((a, b) => b.when - a.when);
+    return all;
+}
+
+async function fetchItems() {
+    const [bookings, requests] = await Promise.all([
+        fetchBookings(),
+        API.get("/cancel-requests/admin", { params: { status: "PENDING" } }).then(({ data }) => data?.requests || []),
+    ]);
+    const newest = (a, b) => b.when - a.when;
+    return [
+        // Someone is waiting for an answer, so these come first.
+        ...requests.map(requestItem).filter(Boolean).sort(newest),
+        ...bookings.map(bookingItem).filter(Boolean).sort(newest),
+    ];
 }
 
 function readSeen() {
@@ -90,9 +138,6 @@ function readOpened() {
         return [];
     }
 }
-
-// A booking can notify twice: when it's started, and again when it's paid.
-const itemKey = (item) => `${item.id}-${item.paid}`;
 
 export default function NotificationBell() {
     const [open, setOpen] = useState(false);
@@ -116,7 +161,7 @@ export default function NotificationBell() {
             setItems(next);
             setError("");
         } catch {
-            setError("Couldn't check for new bookings.");
+            setError("Couldn't check for new notifications.");
         } finally {
             setLoading(false);
             setNow(Date.now());
@@ -144,13 +189,13 @@ export default function NotificationBell() {
         };
     }, []);
 
-    const isUnread = (item) => item.when > seenAt && !opened.includes(itemKey(item));
+    const isUnread = (item) => item.when > seenAt && !opened.includes(item.key);
     const unreadCount = items.filter(isUnread).length;
 
     const openItem = (item) => {
         setOpen(false);
         if (!isUnread(item)) return;
-        const next = [...opened, itemKey(item)];
+        const next = [...opened, item.key];
         localStorage.setItem(READ_KEY, JSON.stringify(next));
         setOpened(next);
     };
@@ -165,6 +210,7 @@ export default function NotificationBell() {
 
     const toggle = () => {
         setNow(Date.now());
+        if (!open && Date.now() - cache.at > FRESH_MS) load(true);
         setOpen((v) => !v);
     };
 
@@ -207,27 +253,28 @@ export default function NotificationBell() {
                         </div>
 
                         <div className="max-h-[22rem] overflow-y-auto">
-                            {loading && <p className="px-4 py-6 text-center text-sm text-[#5B6475]">Checking for new bookings…</p>}
+                            {loading && <p className="px-4 py-6 text-center text-sm text-[#5B6475]">Checking for news…</p>}
                             {!loading && error && <p className="px-4 py-6 text-center text-sm text-[#C2362F]">{error}</p>}
                             {!loading && !error && items.length === 0 && (
                                 <p className="px-4 py-6 text-center text-sm text-[#5B6475]">No bookings yet.</p>
                             )}
                             {!loading && !error && items.slice(0, SHOW).map((item) => {
                                 const isNew = isUnread(item);
+                                const { title, Icon, tone } = KINDS[item.kind];
                                 return (
                                     <Link
-                                        key={itemKey(item)}
-                                        to={`/admin/bookings?booking=${encodeURIComponent(item.id)}`}
+                                        key={item.key}
+                                        to={item.to}
                                         onClick={() => openItem(item)}
                                         className={`flex gap-3 border-b border-[#E3E8F0] px-4 py-3 last:border-b-0 transition-colors hover:bg-[#F8FAFD] ${isNew ? "bg-[#F5F8FE]" : ""}`}
                                     >
-                                        <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${item.paid ? "bg-[#15803D]/10 text-[#15803D]" : "bg-[#FFF8EB] text-[#8A5A11]"}`}>
-                                            {item.paid ? <CircleCheck size={16} aria-hidden="true" /> : <CircleAlert size={16} aria-hidden="true" />}
+                                        <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${tone}`}>
+                                            <Icon size={16} aria-hidden="true" />
                                         </span>
                                         <span className="min-w-0 flex-1">
                                             <span className="flex items-center justify-between gap-2">
                                                 <span className="text-sm font-medium text-[#0F172A]">
-                                                    {item.paid ? "New paid booking" : "Payment not finished"}
+                                                    {title}
                                                 </span>
                                                 {isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-[#1E4FB4]" aria-label="New" />}
                                             </span>
