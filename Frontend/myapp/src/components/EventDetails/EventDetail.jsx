@@ -17,7 +17,7 @@ import Policy from "./components/Widgets/Policy.jsx";
 
 import fetchEventByID from "./components/FetchEventByID.jsx";
 import ShareSheet from "./components/ShareSheet.jsx";
-import fetchScheduleByID from "./components/FetchScheduleByID.jsx";
+import fetchScheduleByID, { fetchSeatsLeft } from "./components/FetchScheduleByID.jsx";
 
 import ScheduleHeader from "./components/EventSchedule/ScheduleHeader.jsx";
 import BookingSection from "./components/EventSchedule/BookingSection.jsx";
@@ -216,6 +216,24 @@ function EventDetail() {
         };
     }, [event]);
 
+    // The dates come from a saved copy: put today's seats on them.
+    const eventUuid = event?.event_id;
+    const refreshSeats = useCallback(async () => {
+        if (!eventUuid) return;
+        try {
+            const seats = await fetchSeatsLeft(eventUuid);
+            const update = (item) => {
+                const left = seats?.[item?.schedule_id];
+                const capacity = item?.schedule_data?.capacity_pricing;
+                if (left === undefined || left === null || Number(capacity?.seats_available) === left) return item;
+                return { ...item, schedule_data: { ...item.schedule_data, capacity_pricing: { ...capacity, seats_available: left } } };
+            };
+            setEventSchedules((items) => items.map(update));
+            setEventSchedule((item) => item && update(item));
+        } catch { /* keep the saved numbers; the server checks seats again at payment */ }
+    }, [eventUuid]);
+
+
     // =========================================================
     // FETCH SCHEDULE
     // =========================================================
@@ -283,6 +301,7 @@ function EventDetail() {
                     || schedules[0]
                     || null
                 );
+                refreshSeats();
 
 
             } catch (err) {
@@ -900,6 +919,8 @@ function EventDetail() {
                                     }
 
                                     otherDates={eventSchedules.length > 1}
+
+                                    onSeatsChanged={refreshSeats}
 
                                 />
 

@@ -562,6 +562,9 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null, initial = n
         }
 
         const payload = buildPayload(form, eventId, schedule?.schedule_id);
+        // Seats as they were when this form opened, so saving doesn't undo bookings made since.
+        const seatsSeen = schedule?.schedule_data?.capacity_pricing?.seats_available;
+        if (Number.isInteger(seatsSeen)) payload.seats_seen = seatsSeen;
 
         try {
             const res = schedule?.id
@@ -640,7 +643,7 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null, initial = n
 
             <Step step={3} title="Seats & starting price">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                    <Field label="Seats left" hint="Shown on the event page. One booking can't be bigger than this.">
+                    <Field label="Seats left" hint="Goes down with each booking and back up when one is cancelled. Change it only for seats sold elsewhere.">
                         <input type="number" min="0" value={form.capacity_pricing.seats_available} onChange={setCapacity("seats_available")} placeholder="20" className={inputClass} />
                     </Field>
                     <Field label="Total group size" hint="For your records and the event PDF.">

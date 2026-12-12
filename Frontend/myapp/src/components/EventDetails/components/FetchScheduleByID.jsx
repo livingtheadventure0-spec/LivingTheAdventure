@@ -17,4 +17,8 @@ const fetchScheduleByID = async (event_uuid) => {
     }
 };
 
+/** Seats left on each date right now: { schedule_id: seats }. The dates above can be a saved copy. */
+export const fetchSeatsLeft = async (event_uuid) =>
+    (await axios.get(apiUrl(`/event-schedules/seats/${event_uuid}`))).data;
+
 export default fetchScheduleByID;

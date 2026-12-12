@@ -19,6 +19,7 @@ from coupons.service import check_coupon
 from part_payment.service import balance_info, plan_for, settings_for_event as part_settings_for_event
 from datetime import date
 
+from schedule.seats import take_seats
 from payment.utils.utils import (
     find_pickup,
     validate_capacity,
@@ -463,6 +464,7 @@ def verify_payment(
     # ---------------------------------------------------------
 
     booking.booking_status = "CONFIRMED"
+    take_seats(db, booking)
 
     try:
 

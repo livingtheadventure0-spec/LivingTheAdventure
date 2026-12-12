@@ -31,6 +31,7 @@ function BookingSection({
     user,
     navigate,
     otherDates = false,
+    onSeatsChanged,
 }) {
 
     const [
@@ -40,7 +41,7 @@ function BookingSection({
 
 
     const [
-        numberOfPeople,
+        peopleWanted,
         setNumberOfPeople
     ] = useState(1);
 
@@ -108,6 +109,9 @@ function BookingSection({
 
             20
         ));
+
+    // Seats can go down while the page is open.
+    const numberOfPeople = Math.min(peopleWanted, maxParticipants);
 
 
     // =====================================================
@@ -177,6 +181,13 @@ function BookingSection({
     });
 
 
+    // Booked, or refused (maybe someone took the last seats): show the seats left now.
+    const bookedId = bookedTicket?.booking_id;
+    useEffect(() => {
+        if (bookedId || paymentError) onSeatsChanged?.();
+    }, [bookedId, paymentError, onSeatsChanged]);
+
+
     // Save the email first (if new), then open payment.
     const handlePayWithEmail = async () => {
         setEmailError("");
@@ -211,25 +222,13 @@ function BookingSection({
 
     const increasePeople = () => {
 
-        setNumberOfPeople(
-            (current) =>
-                Math.min(
-                    current + 1,
-                    maxParticipants
-                )
-        );
+        setNumberOfPeople(Math.min(numberOfPeople + 1, maxParticipants));
     };
 
 
     const decreasePeople = () => {
 
-        setNumberOfPeople(
-            (current) =>
-                Math.max(
-                    current - 1,
-                    1
-                )
-        );
+        setNumberOfPeople(Math.max(numberOfPeople - 1, 1));
     };
 
 
@@ -237,30 +236,35 @@ function BookingSection({
     // RENDER
     // =====================================================
 
+    const ticket = bookedTicket && (
+        <BookingTicketPopup
+            booking={bookedTicket}
+            user={user}
+            email={email.trim().toLowerCase()}
+            justBooked
+            onClose={closeTicket}
+        />
+    );
+
     if (isFull) {
         return (
-            <SeatAlertCard
-                schedule={schedule}
-                user={user}
-                defaultEmail={savedEmail}
-                otherDates={otherDates}
-                navigate={navigate}
-            />
+            <>
+                {ticket /* they may have just booked the last seat */}
+                <SeatAlertCard
+                    schedule={schedule}
+                    user={user}
+                    defaultEmail={savedEmail}
+                    otherDates={otherDates}
+                    navigate={navigate}
+                />
+            </>
         );
     }
 
     return (
         <div className="space-y-10">
 
-            {bookedTicket && (
-                <BookingTicketPopup
-                    booking={bookedTicket}
-                    user={user}
-                    email={email.trim().toLowerCase()}
-                    justBooked
-                    onClose={closeTicket}
-                />
-            )}
+            {ticket}
 
             {/* PICKUPS */}
 

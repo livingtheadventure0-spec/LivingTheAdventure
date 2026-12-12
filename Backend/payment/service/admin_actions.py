@@ -16,6 +16,7 @@ from payment.razorpay_client import get_razorpay_client
 from payment.service.booking_email import send_booking_confirmation
 from payment.utils.utils import find_pickup, validate_capacity
 from schedule.model.model import EventSchedule
+from schedule.seats import give_back_seats, take_seats
 
 OFFLINE_METHODS = {"CASH", "UPI", "BANK_TRANSFER", "OTHER"}
 
@@ -136,6 +137,7 @@ def cancel_booking(db: Session, booking_id: str, admin_id: str, reason: str | No
     booking.cancelled_at = datetime.utcnow()
     booking.cancel_reason = (reason or "").strip() or None
     booking.cancelled_by = _admin_label(db, admin_id)
+    seats_opened = give_back_seats(db, booking)
 
     try:
         db.commit()
@@ -148,6 +150,15 @@ def cancel_booking(db: Session, booking_id: str, admin_id: str, reason: str | No
                 detail="The refund was made in Razorpay, but saving the cancellation failed. Don't refund again; try cancelling with refund 0.",
             ) from exc
         raise
+
+    if seats_opened:
+        # A full date has seats again: email the people waiting for one.
+        from seat_alerts.api import notify_after_schedule_change
+
+        schedule = db.query(EventSchedule).filter(EventSchedule.schedule_id == booking.schedule_id).first()
+        result = _status(booking, payment)
+        notify_after_schedule_change(db, schedule)
+        return result
     return _status(booking, payment)
 
 
@@ -246,6 +257,7 @@ def create_offline_booking(db: Session, payload, admin_id: str) -> dict:
     )
     db.add(booking)
     db.flush()
+    take_seats(db, booking)
 
     payment = Payment(
         booking_id=booking.booking_id,

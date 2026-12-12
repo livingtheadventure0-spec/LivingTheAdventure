@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { BusFront, Handshake, Pencil, Phone, Plus, Search, Send, Store } from "lucide-react";
+import { BusFront, CalendarCheck, Handshake, Pencil, Phone, Plus, Search, Send, Store } from "lucide-react";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
 import { btn, C, errorText, inputStyle } from "../components/adminUi";
+import { fmtDay } from "../Trips/tripText";
+import B2BBookingsDialog from "./B2BBookingsDialog";
 import SendDealDialog from "./SendDealDialog";
 import SendTripDialog from "./SendTripDialog";
 import VendorForm from "./VendorForm";
@@ -12,11 +14,13 @@ import { commissionText } from "./vendorText";
 /**
  * Vendors and drivers, and the events they work on (an event can have many), and
  * B2B clients who sell the events for a commission per person. "Send trip details"
- * and "Send event deal" open a ready message in WhatsApp or email.
+ * and "Send event deal" write a ready message for WhatsApp or email. A B2B client
+ * gets one coupon for each event shared with them, and "Bookings" lists what they booked.
  * Opens for one event with ?event=<event id>.
  */
 
 const TABS = [["all", "All"], ["vendor", "Vendors"], ["driver", "Drivers"], ["b2b", "B2B clients"], ["off", "Turned off"]];
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const inTab = (v, tab) => (tab === "off" ? !v.is_active : v.is_active && (tab === "all" || v.kind === tab));
 
 export default function VendorsPage() {
@@ -30,6 +34,7 @@ export default function VendorsPage() {
   const [tab, setTab] = useState("all");
   const [editing, setEditing] = useState(null); // null = closed, no id = new
   const [sending, setSending] = useState(null);
+  const [bookingsOf, setBookingsOf] = useState(null);
   const [dealFor, setDealFor] = useState(null); // { id } of the first client to message
 
   useEffect(() => {
@@ -41,6 +46,15 @@ export default function VendorsPage() {
     return () => { cancelled = true; };
   }, [reloadKey]);
   const reload = () => setReloadKey((k) => k + 1);
+
+  const stop = async (vendor, share) => {
+    try {
+      await API.delete(`/vendors/${vendor.id}/shares/${share.id}`);
+      reload();
+    } catch (err) {
+      setError(errorText(err, "Couldn't stop the code."));
+    }
+  };
 
   const titles = useMemo(() => Object.fromEntries(data.events.map((e) => [e.event_id, e.title])), [data.events]);
   const ofEvent = data.vendors.filter((v) => !eventId || v.kind === "b2b" || v.event_ids.includes(eventId)); // B2B clients sell every event
@@ -116,19 +130,20 @@ export default function VendorsPage() {
           <Empty>{q ? "No one matches your search." : eventId ? `No one here yet for ${titles[eventId] || "this event"}.` : "No one here yet."}</Empty>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(330px, 100%), 1fr))", gap: 14 }}>
-            {shown.map((v) => <VendorCard key={v.id} vendor={v} titles={titles} onEdit={() => setEditing(v)} onSend={() => (v.kind === "b2b" ? setDealFor({ id: v.id }) : setSending(v))} />)}
+            {shown.map((v) => <VendorCard key={v.id} vendor={v} titles={titles} onEdit={() => setEditing(v)} onBookings={() => setBookingsOf(v)} onStop={(share) => stop(v, share)} onSend={() => (v.kind === "b2b" ? setDealFor({ id: v.id }) : setSending(v))} />)}
           </div>
         )}
       </main>
 
       {editing && <VendorForm vendor={editing} events={data.events} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
-      {dealFor && <SendDealDialog clients={dealFor.id ? clients.filter((c) => c.id === dealFor.id) : clients} firstId={dealFor.id} events={data.events} departures={data.departures} eventId={eventId} onClose={() => setDealFor(null)} />}
+      {dealFor && <SendDealDialog clients={dealFor.id ? clients.filter((c) => c.id === dealFor.id) : clients} firstId={dealFor.id} events={data.events} departures={data.departures} eventId={eventId} onClose={() => setDealFor(null)} onShared={reload} />}
+      {bookingsOf && <B2BBookingsDialog client={bookingsOf} onClose={() => setBookingsOf(null)} />}
       {sending && <SendTripDialog vendor={sending} departures={data.departures} eventId={eventId} onClose={() => setSending(null)} onDriverSaved={reload} />}
     </div>
   );
 }
 
-function VendorCard({ vendor: v, titles, onEdit, onSend }) {
+function VendorCard({ vendor: v, titles, onEdit, onSend, onBookings, onStop }) {
   const isDriver = v.kind === "driver";
   const isB2B = v.kind === "b2b";
   const Icon = isDriver ? BusFront : isB2B ? Handshake : Store;
@@ -148,7 +163,7 @@ function VendorCard({ vendor: v, titles, onEdit, onSend }) {
       </div>
 
       <div style={{ fontSize: 13 }}>
-        <p style={{ margin: "0 0 4px", fontSize: 12, color: C.muted }}>{isB2B ? "Commission" : "Events"}</p>
+        <p style={{ margin: "0 0 4px", fontSize: 12, color: C.muted }}>{isB2B ? "Usual commission" : "Events"}</p>
         {isB2B ? <strong style={{ fontSize: 15 }}>{commissionText(v.commission_type, v.commission_value)}</strong> : v.event_ids.length === 0 ? <span style={{ color: C.muted }}>Not linked to an event yet</span> : (
           <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 3 }}>
             {v.event_ids.slice(0, 4).map((id) => <li key={id} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{titles[id]}</li>)}
@@ -158,20 +173,28 @@ function VendorCard({ vendor: v, titles, onEdit, onSend }) {
       </div>
       {isB2B && (
         <div style={{ fontSize: 13 }}>
-          <p style={{ margin: "0 0 4px", fontSize: 12, color: C.muted }}>Own coupon code</p>
-          {v.coupon?.is_active ? (
-            <>
-              <strong style={{ fontSize: 15, letterSpacing: ".04em", overflowWrap: "anywhere" }}>{v.coupon.code}</strong>
-              <span style={{ color: C.muted }}> · {v.coupon.uses ? `used ${v.coupon.uses} ${v.coupon.uses === 1 ? "time" : "times"}` : "not used yet"}</span>
-              <p style={{ margin: "4px 0 0", color: C.muted }}>{v.has_account ? "Has an account on the website" : "Hasn't signed in on the website yet"}</p>
-            </>
-          ) : <span style={{ color: C.muted }}>{v.coupon ? `${v.coupon.code} is turned off` : "None"}</span>}
+          <p style={{ margin: "0 0 4px", fontSize: 12, color: C.muted }}>Shared events{v.has_account ? "" : " · hasn't signed in on the website yet"}</p>
+          {v.shares.length === 0 ? <span style={{ color: C.muted }}>None yet. Click Send event deal.</span> : (
+            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
+              {v.shares.map((x) => (
+                <li key={x.id}>
+                  <div style={{ fontWeight: 700, overflowWrap: "anywhere" }}>{x.event_id ? titles[x.event_id] || "Deleted event" : "Every event"}</div>
+                  <div style={{ color: C.muted, marginTop: 2, overflowWrap: "anywhere" }}>
+                    <strong style={{ color: C.ink }}>{x.code}</strong> · {x.status === "active" ? (x.ends_on ? `till ${fmtDay(x.ends_on, { weekday: undefined })}` : "on") : x.status === "expired" ? "ended" : "stopped"}
+                  </div>
+                  <div style={{ color: C.muted, marginTop: 2 }}>{x.bookings ? `${plural(x.bookings, "booking")}, ${plural(x.people, "person", "people")}` : "No bookings yet"}</div>
+                  {!x.event_id && x.status === "active" && <button type="button" onClick={() => onStop(x)} style={{ ...btn(), color: C.red, marginTop: 6 }}>Stop this code</button>}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       {v.notes && <p style={{ margin: 0, fontSize: 13, color: C.muted, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{v.notes}</p>}
 
-      <div style={{ display: "flex", gap: 8, marginTop: "auto" }}>
+      <div style={{ display: "flex", gap: 8, marginTop: "auto", flexWrap: "wrap" }}>
         {v.is_active && <button onClick={onSend} style={{ ...btn("primary"), flex: 1, justifyContent: "center", padding: "10px 12px" }}><Send size={14} /> {isB2B ? "Send event deal" : "Send trip details"}</button>}
+        {isB2B && <button onClick={onBookings} style={{ ...btn(), padding: "10px 12px" }}><CalendarCheck size={14} /> Bookings</button>}
         <a href={`tel:${v.phone}`} aria-label={`Call ${v.name}`} style={{ ...btn(), textDecoration: "none", padding: "10px 12px" }}><Phone size={14} /> Call</a>
       </div>
     </article>
