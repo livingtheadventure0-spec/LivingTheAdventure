@@ -3,6 +3,9 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { loadAllEvents as loadEvents, rememberedAllEvents as rememberedEvents } from "../utils/sharedData";
 import Navbar from "../components/Navbar/NavBar";
+import { Check, Link2, QrCode } from "lucide-react";
+import { eventLink } from "../Share/eventQr";
+import ShareEventDialog from "../Share/ShareEventDialog";
 
 /**
  * Same "Basecamp" palette as the login page and navbar — ink / paper /
@@ -109,6 +112,7 @@ export default function EventsListPage() {
     const [events, setEvents] = useState(() => rememberedEvents() || []);
     const [loading, setLoading] = useState(() => !rememberedEvents());
     const [error, setError] = useState("");
+    const [sharing, setSharing] = useState(null); // event whose QR and link are open
 
     const [searchParams, setSearchParams] = useSearchParams();
     const [search, setSearch] = useState("");
@@ -122,6 +126,17 @@ export default function EventsListPage() {
     const [pageSize, setPageSize] = useState(25);
 
     const navigate = useNavigate();
+
+    const [copiedId, setCopiedId] = useState(null); // event whose link was just copied
+    const copyLink = async (event) => {
+        try {
+            await navigator.clipboard.writeText(eventLink(event));
+            setCopiedId(event.event_id);
+            setTimeout(() => setCopiedId((id) => (id === event.event_id ? null : id)), 2000);
+        } catch {
+            setSharing(event); // copying is blocked here: show the link instead
+        }
+    };
 
     useEffect(() => {
         let cancelled = false;
@@ -371,11 +386,11 @@ export default function EventsListPage() {
                         const bucket = stateBucket(event.state);
                         const meta = [difficultyOf(event), `${event.duration_days}D / ${event.duration_nights}N`, event.max_participants_allowed ? `${event.max_participants_allowed} seats` : null].filter(Boolean);
                         return (
+                            <div key={event.event_id} className="relative">
                             <button
-                                key={event.event_id}
                                 type="button"
                                 onClick={() => navigate(`/admin/events/${event.event_id}`)}
-                                className="flex w-full gap-3 rounded-2xl border border-[#0F172A]/8 bg-white p-3 text-left transition-colors active:bg-[#F3F6FB]"
+                                className="flex w-full gap-3 rounded-2xl border border-[#0F172A]/8 bg-white p-3 pr-14 text-left transition-colors active:bg-[#F3F6FB]"
                             >
                                 <img
                                     src={event.cover_image_url || event.poster_horizontal_1_url || event.poster_vertical_3_url}
@@ -398,6 +413,15 @@ export default function EventsListPage() {
                                     </div>
                                 </div>
                             </button>
+                            <button
+                                type="button"
+                                onClick={() => setSharing(event)}
+                                aria-label={`QR code and link for ${event.title}`}
+                                className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-xl text-[#1E4FB4] active:bg-[#1E4FB4]/10"
+                            >
+                                <QrCode size={20} />
+                            </button>
+                            </div>
                         );
                     })}
                 </div>
@@ -469,6 +493,28 @@ export default function EventsListPage() {
                                                             <p className="text-[#5B6475] text-xs truncate">
                                                                 {event.location}
                                                             </p>
+                                                        </div>
+                                                        <div className="ml-auto flex shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                                            {event.status === "published" && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => copyLink(event)}
+                                                                    title="Copy link"
+                                                                    aria-label={`Copy link for ${event.title}`}
+                                                                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#0F172A]/12 bg-white text-[#1E4FB4] transition-colors hover:border-[#1E4FB4]"
+                                                                >
+                                                                    {copiedId === event.event_id ? <Check size={15} /> : <Link2 size={15} />}
+                                                                </button>
+                                                            )}
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setSharing(event)}
+                                                                title="QR code & link"
+                                                                aria-label={`QR code and link for ${event.title}`}
+                                                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#0F172A]/12 bg-white text-[#1E4FB4] transition-colors hover:border-[#1E4FB4]"
+                                                            >
+                                                                <QrCode size={15} />
+                                                            </button>
                                                         </div>
                                                     </div>
                                                 </td>
@@ -557,6 +603,7 @@ export default function EventsListPage() {
                     </div>
                 )}
             </main>
+            {sharing && <ShareEventDialog event={sharing} onClose={() => setSharing(null)} />}
         </div>
     );
 }

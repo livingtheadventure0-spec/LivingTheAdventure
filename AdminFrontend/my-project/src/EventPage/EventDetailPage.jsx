@@ -8,6 +8,8 @@ import EventScheduleSection from "../CreateEvent/Eventschedulesection";
 import EventPartPayment from "./EventPartPayment";
 import { downloadEventPdf } from "../utils/eventPdf.js";
 import { useAccess } from "../access";
+import { QrCode } from "lucide-react";
+import ShareEventDialog from "../Share/ShareEventDialog";
 
 const EASE = [0.16, 1, 0.3, 1];
 
@@ -187,6 +189,7 @@ export default function EventDetailPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [deletingEvent, setDeletingEvent] = useState(false);
+    const [sharing, setSharing] = useState(false);
 
     useEffect(() => {
         let cancelled = false;
@@ -307,6 +310,13 @@ export default function EventDetailPage() {
                                 Vendors
                             </Link>
                         )}
+                        <button
+                            type="button"
+                            onClick={() => setSharing(true)}
+                            className="inline-flex items-center gap-2 border border-[#0F172A]/25 bg-white px-4 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#0F3D91]/[0.04] rounded-xl"
+                        >
+                            <QrCode size={16} /> QR &amp; link
+                        </button>
                         <button
                             type="button"
                             onClick={() => downloadEventPdf(event)}
@@ -555,6 +565,7 @@ export default function EventDetailPage() {
 
                 <div className="mb-16" />
             </main>
+            {sharing && <ShareEventDialog event={event} onClose={() => setSharing(false)} />}
         </div >
     );
 }
