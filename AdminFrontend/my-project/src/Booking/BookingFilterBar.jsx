@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { ArrowUpDown, CalendarDays, ChevronDown, Mountain, Search, X } from "lucide-react";
 import { applyFilters, eventKey, isFiltering, NO_FILTERS, SORTS, STATUS_TABS, WHEN_OPTIONS } from "./bookingFilters";
+import BookedDatePicker from "./BookedDatePicker";
 
 const css = `
 .bf{background:var(--bk-card);border:1px solid var(--bk-border);border-radius:14px;padding:14px;margin-bottom:18px;display:grid;gap:12px}
@@ -46,6 +47,8 @@ export default function BookingFilterBar({ bookings, filters, onChange, sort, on
       .sort((a, b) => a.title.localeCompare(b.title));
   }, [bookings, filters]);
 
+  const dateRows = useMemo(() => applyFilters(bookings, filters, "booked"), [bookings, filters]);
+
   return <section className="bf" aria-label="Find bookings">
     <style>{css}</style>
 
@@ -60,6 +63,7 @@ export default function BookingFilterBar({ bookings, filters, onChange, sort, on
     </div>
 
     <div className="bf-row">
+      <BookedDatePicker rows={dateRows} from={filters.from} to={filters.to} onChange={set} />
       <div className={`bf-field${filters.eventId ? " is-on" : ""}`}>
         <Mountain size={16} />
         <select aria-label="Event" value={filters.eventId} onChange={(e) => set({ eventId: e.target.value })}>
@@ -70,15 +74,11 @@ export default function BookingFilterBar({ bookings, filters, onChange, sort, on
       </div>
       <div className={`bf-field${filters.when !== "any" ? " is-on" : ""}`}>
         <CalendarDays size={16} />
-        <select aria-label="Trip date" value={filters.when} onChange={(e) => set({ when: e.target.value, date: "" })}>
+        <select aria-label="Trip date" value={filters.when} onChange={(e) => set({ when: e.target.value })}>
           {WHEN_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
         </select>
         <ChevronDown className="bf-arrow" size={15} />
       </div>
-      {filters.when === "pick" && <div className={`bf-field${filters.date ? " is-on" : ""}`}>
-        <CalendarDays size={16} />
-        <input type="date" aria-label="Pick a trip date" value={filters.date} onChange={(e) => set({ date: e.target.value })} />
-      </div>}
       <div className="bf-field">
         <ArrowUpDown size={16} />
         <select aria-label="Sort by" value={sort} onChange={(e) => onSort(e.target.value)}>

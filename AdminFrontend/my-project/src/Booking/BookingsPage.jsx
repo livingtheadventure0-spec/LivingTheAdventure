@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Download, CalendarDays, ExternalLink, MapPin, Users, CreditCard, ChevronDown } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
 import BookingFilterBar from "./BookingFilterBar";
-import { applyFilters, groupAndSort, isFiltering, isPaid, NO_FILTERS } from "./bookingFilters";
+import { applyFilters, groupAndSort, isFiltering, isPaid, momentText, NO_FILTERS } from "./bookingFilters";
+import { Dialog } from "../components/AdminDialog";
 import { AddOfflineBookingButton, BookingActionBar } from "./BookingActions";
 
 // Colours come from CSS variables so the page follows light / dark mode (see index.css).
@@ -46,12 +47,69 @@ function Detail({ label, value, mono = false }) {
   return <div style={{ minWidth: 0 }}><div style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: .8, color: C.muted, marginBottom: 5 }}>{label}</div><div title={value == null ? "" : String(value)} style={{ fontSize: 12, color: C.ink, overflowWrap: "anywhere", fontFamily: mono ? "ui-monospace, SFMono-Regular, monospace" : "inherit" }}>{value || "—"}</div></div>;
 }
 
+// Everything about one booking: under its row in the list, and in the pop-up.
+function BookingDetails({ booking: b, onChanged }) {
+  return <>
+    <div style={{padding:"0 20px 14px",fontSize:11,color:C.muted}}>Booked {momentText(b.created_at)}</div>
+    <div className="booking-card-grid" style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:"17px 22px",padding:"0 20px 20px"}}>
+      <Detail label="Phone number" value={b.user_phone}/>
+      <Detail label="Email" value={b.user_email}/>
+      <Detail label="Participants" value={b.number_of_people}/>
+      <Detail label="Pickup" value={[b.pickup_point,b.pickup_city].filter(Boolean).join(", ")}/>
+      <Detail label="Pickup time" value={dateTime(b.pickup_datetime)}/>
+      <Detail label="Final amount" value={money(b.final_amount,b.currency)}/>
+      <Detail label="Amount paid" value={money(b.amount_paid,b.currency)}/>
+      <Detail label="Paid at" value={momentText(b.paid_at)}/>
+      {b.payment_plan === "PART" && <Detail label="Part payment" value={b.balance_due > 0 ? `${money(b.balance_due,b.currency)} due by ${b.balance_due_by || "—"}` : `Fully paid${b.balance_method ? ` (balance: ${b.balance_method.toLowerCase().replace("_"," ")})` : ""}`}/>}
+      <Detail label="Payment method" value={b.payment_method || (b.razorpay_payment_id ? "Online (Razorpay)" : null)}/>
+      <Detail label="Price per person" value={money(b.price_per_person,b.currency)}/>
+      <Detail label="Subtotal" value={money(b.subtotal,b.currency)}/>
+      {Number(b.discount_amount) > 0 && <Detail label="Discount" value={b.discount_label ? `${b.discount_label} · ${money(b.discount_amount,b.currency)}` : money(b.discount_amount,b.currency)}/>}
+      {Number(b.coupon_discount) > 0 && <Detail label="Coupon code" value={`${b.coupon_code} · ${money(b.coupon_discount,b.currency)}`}/>}
+      {b.source === "OFFLINE" && <Detail label="Added in admin" value={b.admin_note || "Yes"}/>}
+      {b.refunded_amount > 0 && <Detail label="Refunded" value={`${money(b.refunded_amount,b.currency)} · ${momentText(b.refunded_at)}`}/>}
+      {b.refund_id && <Detail label="Razorpay refund ID" value={b.refund_id} mono/>}
+      {String(b.booking_status).toUpperCase()==="CANCELLED" && b.cancelled_at && <Detail label="Cancelled" value={[momentText(b.cancelled_at), b.cancelled_by && `by ${b.cancelled_by}`, b.cancel_reason].filter(Boolean).join(" · ")}/>}
+    </div>
+    <details className="booking-tech" style={{padding:"0 20px 14px"}}>
+      <summary style={{fontSize:12,fontWeight:700,color:C.gold,display:"inline-flex",alignItems:"center",gap:5}}><ChevronDown size={13}/> Technical details (IDs)</summary>
+      <div className="booking-tech-grid" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:"14px 22px",padding:"14px 0 0"}}>
+        <Detail label="Booking ID" value={b.booking_id} mono/>
+        <Detail label="User ID" value={b.user_id} mono/>
+        <Detail label="Schedule ID" value={b.schedule_id} mono/>
+        <Detail label="Razorpay order ID" value={b.razorpay_order_id} mono/>
+        <Detail label="Razorpay payment ID" value={b.razorpay_payment_id} mono/>
+        {b.discount_type && <Detail label="Discount rule" value={[b.discount_type,b.discount_scope,b.discount_value].filter(v=>v!=null&&v!=="").join(" · ")}/>}
+      </div>
+    </details>
+    <BookingActionBar booking={b} onChanged={onChanged}/>
+  </>;
+}
+
+// One booking on its own, opened from the notifications bell (?booking=<id>).
+function BookingPopup({ booking: b, loading, onClose, onChanged }) {
+  return <Dialog title="Booking details" onClose={onClose} wide>
+    {!b ? <p style={{margin:0,fontSize:13,color:C.muted}}>{loading ? "Loading booking…" : "This booking couldn't be found. It may have been removed."}</p> : <div className="booking-popup">
+      <style>{`.booking-popup .booking-card-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important}.booking-popup>div,.booking-popup>details,.booking-popup .booking-card-grid{padding-left:0!important;padding-right:0!important}`}</style>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"start",gap:12,flexWrap:"wrap",paddingBottom:14}}>
+        <div style={{minWidth:0}}>
+          <div style={{fontSize:20,fontWeight:700,color:C.navy,overflowWrap:"anywhere"}}>{b.user_name || "Customer name unavailable"}</div>
+          <div style={{fontSize:13,color:C.ink,marginTop:4}}>{b.event_title || "Untitled event"}</div>
+          <div style={{fontSize:12,color:C.muted,marginTop:4}}>Trip date: {dateOnly(b.event_start_datetime)}</div>
+        </div>
+        <div style={{display:"flex",gap:5,flexWrap:"wrap"}}><StatusPill value={b.booking_status}/><StatusPill value={b.payment_status}/></div>
+      </div>
+      <BookingDetails booking={b} onChanged={onChanged}/>
+    </div>}
+  </Dialog>;
+}
+
 export default function BookingsPage() {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   // Opened from the admin search with ?q=...: start with that search.
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const urlQ = searchParams.get("q") || "";
   const [seenQ, setSeenQ] = useState(urlQ);
   const [filters, setFilters] = useState({ ...NO_FILTERS, search: urlQ });
@@ -84,6 +142,22 @@ export default function BookingsPage() {
   }, []);
 
   useEffect(() => { loadBookings(); }, [loadBookings]);
+
+  // Opened from the notifications bell with ?booking=...: show that booking on its own.
+  const popupId = searchParams.get("booking");
+  const popupBooking = popupId ? bookings.find((b) => b.booking_id === popupId) : null;
+  // The bell can know about a booking made after this page was loaded: look again, once.
+  const lookedFor = useRef("");
+  useEffect(() => {
+    if (!popupId || popupBooking || loading || lookedFor.current === popupId) return;
+    lookedFor.current = popupId;
+    loadBookings();
+  }, [popupId, popupBooking, loading, loadBookings]);
+  const closePopup = () => setSearchParams((now) => {
+    const next = new URLSearchParams(now);
+    next.delete("booking");
+    return next;
+  }, { replace: true });
 
   // Customers asking to cancel from their Profile (answered on the Cancel requests page).
   const [waitingCancels, setWaitingCancels] = useState(0);
@@ -205,47 +279,14 @@ export default function BookingsPage() {
                 <span className="booking-row-pills" style={{display:"flex",gap:5,flexWrap:"wrap"}}><StatusPill value={b.booking_status}/><StatusPill value={b.payment_status}/>{b.source==="OFFLINE"&&<StatusPill value={b.payment_method||"OFFLINE"}/>}{b.attended===false&&<StatusPill value="NO-SHOW"/>}</span>
                 <ChevronDown className="booking-row-chevron" size={16} style={{color:C.muted,transform:expandedBookings.has(b.booking_id)?"rotate(180deg)":"rotate(0deg)",transition:"transform .15s"}}/>
               </button>
-              {expandedBookings.has(b.booking_id) && <>
-              <div style={{padding:"0 20px 14px",fontSize:11,color:C.muted}}>Booked {dateTime(b.created_at)}</div>
-              <div className="booking-card-grid" style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:"17px 22px",padding:"0 20px 20px"}}>
-                <Detail label="Phone number" value={b.user_phone}/>
-                <Detail label="Email" value={b.user_email}/>
-                <Detail label="Participants" value={b.number_of_people}/>
-                <Detail label="Pickup" value={[b.pickup_point,b.pickup_city].filter(Boolean).join(", ")}/>
-                <Detail label="Pickup time" value={dateTime(b.pickup_datetime)}/>
-                <Detail label="Final amount" value={money(b.final_amount,b.currency)}/>
-                <Detail label="Amount paid" value={money(b.amount_paid,b.currency)}/>
-                <Detail label="Paid at" value={dateTime(b.paid_at)}/>
-                {b.payment_plan === "PART" && <Detail label="Part payment" value={b.balance_due > 0 ? `${money(b.balance_due,b.currency)} due by ${b.balance_due_by || "—"}` : `Fully paid${b.balance_method ? ` (balance: ${b.balance_method.toLowerCase().replace("_"," ")})` : ""}`}/>}
-                <Detail label="Payment method" value={b.payment_method || (b.razorpay_payment_id ? "Online (Razorpay)" : null)}/>
-                <Detail label="Price per person" value={money(b.price_per_person,b.currency)}/>
-                <Detail label="Subtotal" value={money(b.subtotal,b.currency)}/>
-                {Number(b.discount_amount) > 0 && <Detail label="Discount" value={b.discount_label ? `${b.discount_label} · ${money(b.discount_amount,b.currency)}` : money(b.discount_amount,b.currency)}/>}
-                {Number(b.coupon_discount) > 0 && <Detail label="Coupon code" value={`${b.coupon_code} · ${money(b.coupon_discount,b.currency)}`}/>}
-                {b.source === "OFFLINE" && <Detail label="Added in admin" value={b.admin_note || "Yes"}/>}
-                {b.refunded_amount > 0 && <Detail label="Refunded" value={`${money(b.refunded_amount,b.currency)} · ${dateTime(b.refunded_at)}`}/>}
-                {b.refund_id && <Detail label="Razorpay refund ID" value={b.refund_id} mono/>}
-                {String(b.booking_status).toUpperCase()==="CANCELLED" && b.cancelled_at && <Detail label="Cancelled" value={[dateTime(b.cancelled_at), b.cancelled_by && `by ${b.cancelled_by}`, b.cancel_reason].filter(Boolean).join(" · ")}/>}
-              </div>
-              <details className="booking-tech" style={{padding:"0 20px 14px"}}>
-                <summary style={{fontSize:12,fontWeight:700,color:C.gold,display:"inline-flex",alignItems:"center",gap:5}}><ChevronDown size={13}/> Technical details (IDs)</summary>
-                <div className="booking-tech-grid" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:"14px 22px",padding:"14px 0 0"}}>
-                  <Detail label="Booking ID" value={b.booking_id} mono/>
-                  <Detail label="User ID" value={b.user_id} mono/>
-                  <Detail label="Schedule ID" value={b.schedule_id} mono/>
-                  <Detail label="Razorpay order ID" value={b.razorpay_order_id} mono/>
-                  <Detail label="Razorpay payment ID" value={b.razorpay_payment_id} mono/>
-                  {b.discount_type && <Detail label="Discount rule" value={[b.discount_type,b.discount_scope,b.discount_value].filter(v=>v!=null&&v!=="").join(" · ")}/>}
-                </div>
-              </details>
-              <BookingActionBar booking={b} onChanged={() => loadBookings()}/>
-              </>}
+              {expandedBookings.has(b.booking_id) && <BookingDetails booking={b} onChanged={loadBookings}/>}
             </article>)}
           </div>}
         </section>;
       })}
     </div>}
 
+    {popupId && <BookingPopup booking={popupBooking} loading={loading} onClose={closePopup} onChanged={loadBookings} />}
     </main></div>;
 }
 
