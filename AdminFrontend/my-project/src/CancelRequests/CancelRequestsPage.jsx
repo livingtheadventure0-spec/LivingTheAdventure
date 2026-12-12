@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Ban, Check, MessageCircle, Phone, RefreshCw, X } from "lucide-react";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
@@ -44,7 +44,17 @@ export default function CancelRequestsPage() {
   const [data, setData] = useState({ requests: [], counts: {} });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState("PENDING");
+  // Opened from the notifications bell with ?request=...: show that one.
+  const [searchParams] = useSearchParams();
+  const focusId = searchParams.get("request");
+  const focused = focusId ? data.requests.find((r) => String(r.id) === focusId) : null;
+  const [pickedTab, setTab] = useState("");
+  const [seenFocus, setSeenFocus] = useState(focusId);
+  if (seenFocus !== focusId) {
+    setSeenFocus(focusId);
+    setTab("");
+  }
+  const tab = pickedTab || (focused && focused.status !== "PENDING" ? "DONE" : "PENDING");
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -111,7 +121,7 @@ export default function CancelRequestsPage() {
           <Empty>{tab === "PENDING" ? "Nothing waiting. When a customer asks to cancel, it shows up here and you get an email." : "No answered requests yet."}</Empty>
         ) : (
           <div style={{ display: "grid", gap: 14 }}>
-            {shown.map((r) => <RequestCard key={r.id} r={r} onDone={reload} />)}
+            {shown.map((r) => <RequestCard key={r.id} r={r} onDone={reload} highlight={r === focused} />)}
           </div>
         )}
       </main>
@@ -128,13 +138,17 @@ function Fact({ label, children }) {
   );
 }
 
-function RequestCard({ r, onDone }) {
+function RequestCard({ r, onDone, highlight }) {
+  const card = useRef(null);
+  useEffect(() => {
+    if (highlight) card.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [highlight]);
   const [dialog, setDialog] = useState(null); // "approve" | "decline"
   const pill = PILL[r.status] || PILL.PENDING;
   const wa = waNumber(r.customer_phone);
 
   return (
-    <article style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16, display: "grid", gap: 14 }}>
+    <article ref={card} style={{ background: C.card, border: `1px solid ${highlight ? C.blue : C.border}`, boxShadow: highlight ? `0 0 0 3px ${C.blueBg}` : undefined, borderRadius: 14, padding: 16, display: "grid", gap: 14 }}>
       <div style={{ display: "flex", gap: 10, alignItems: "start", flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, flex: "1 1 260px" }}>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
