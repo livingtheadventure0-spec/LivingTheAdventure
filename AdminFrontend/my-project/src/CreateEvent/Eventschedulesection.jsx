@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import API from "../api";
 import TagListInput from "./Taglistinput";
@@ -303,8 +303,211 @@ function formFromSchedule(schedule) {
     };
 }
 
-function ScheduleForm({ onCancel, onSaved, eventId, schedule = null }) {
-    const [form, setForm] = useState(() => formFromSchedule(schedule));
+/** What the backend stores for one date. */
+function buildPayload(form, eventId, scheduleId) {
+    return {
+        event_id: eventId,
+        schedule_id: scheduleId || crypto.randomUUID(),
+        status: form.status,
+        schedule_data: {
+            basic_details: {
+                ...form.basic_details,
+                duration_days: Number(form.basic_details.duration_days) || 0,
+            },
+            capacity_pricing: {
+                currency: form.capacity_pricing.currency,
+                seats_available: Number(form.capacity_pricing.seats_available) || 0,
+                max_participants: Number(form.capacity_pricing.max_participants) || 0,
+                base_price_per_person: Number(form.capacity_pricing.base_price_per_person) || 0,
+            },
+            // Store only completed itinerary days; an empty departure itinerary stays empty
+            // so legacy events can continue using their general itinerary as a fallback.
+            extra_options: {
+                ...form.extra_options,
+                itinerary: (() => {
+                    const days = parseScheduleItinerary(form.extra_options.itinerary)
+                        .filter((day) => (day.title || "").trim() || (day.description || "").trim())
+                        .map((day, index) => ({ day: index + 1, title: (day.title || "").trim(), description: (day.description || "").trim() }));
+                    return days.length ? JSON.stringify(days) : "";
+                })(),
+            },
+            pickups: form.pickups.map((p, i) => ({
+                ...p,
+                order_number: i + 1,
+                price_per_person: Number(p.price_per_person) || 0,
+                discounts: p.discounts.map((d) => ({
+                    ...d,
+                    value: Number(d.value) || 0,
+                    min_group_size: Number(d.min_group_size) || 0,
+                })),
+            })),
+        },
+    };
+}
+
+/* ---------- Add another date: copy the last one, only the date changes ---------- */
+
+const dayOf = (value) => String(value || "").slice(0, 10);
+const dayNumber = (day) => {
+    const [y, m, d] = day.split("-").map(Number);
+    return Date.UTC(y, m - 1, d) / 86400000;
+};
+/** Move "2026-12-19T22:00" by whole days, keeping its time. */
+function shiftDays(value, days) {
+    if (!value) return "";
+    return new Date((dayNumber(dayOf(value)) + days) * 86400000).toISOString().slice(0, 10) + value.slice(10);
+}
+
+/**
+ * The same trip starting on another day: pickups, end, prices, discounts and plan
+ * stay the same, and every time moves by the same number of days (so a pickup the
+ * night before stays the night before). All seats are open again.
+ */
+function copyForDate(source, day) {
+    const form = formFromSchedule(source);
+    const days = dayNumber(day) - dayNumber(dayOf(form.basic_details.start_datetime));
+    return {
+        ...form,
+        status: "active",
+        basic_details: {
+            ...form.basic_details,
+            start_datetime: shiftDays(form.basic_details.start_datetime, days),
+            end_datetime: shiftDays(form.basic_details.end_datetime, days),
+        },
+        capacity_pricing: {
+            ...form.capacity_pricing,
+            seats_available: Number(form.capacity_pricing.max_participants) || form.capacity_pricing.seats_available,
+        },
+        pickups: form.pickups.map((p) => ({ ...p, pickup_uuid: crypto.randomUUID(), pickup_datetime: shiftDays(p.pickup_datetime, days) })),
+    };
+}
+
+const startOf = (s) => String(s.schedule_data?.basic_details?.start_datetime || "");
+const showDay = (value) => new Date(value).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const showTime = (value) => new Date(value).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const rupees = (value) => `₹${(Number(value) || 0).toLocaleString("en-IN")}`;
+
+/** When a pickup is, compared with the trip's start. */
+function pickupNote(start, pickup) {
+    const diff = dayNumber(dayOf(start)) - dayNumber(dayOf(pickup));
+    return diff === 0 ? "same day" : diff === 1 ? "day before" : diff > 1 ? `${diff} days before` : "after the start";
+}
+
+function QuickDateForm({ eventId, schedules, onCancel, onEdit, onBlank, onSaved }) {
+    // Dates that can be copied, latest first; open ones before hidden or cancelled ones.
+    const sources = schedules.filter(startOf).sort((a, b) =>
+        (b.status === "active") - (a.status === "active") || startOf(b).localeCompare(startOf(a)));
+    const [sourceId, setSourceId] = useState(sources[0].id);
+    const [day, setDay] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
+    const [today] = useState(() => toDateTimeInput(new Date()).slice(0, 10));
+
+    const source = sources.find((s) => s.id === sourceId) || sources[0];
+    const complete = /^\d{4}-\d\d-\d\d$/.test(day);
+    const past = complete && day < today;
+    const taken = complete && schedules.some((s) => dayOf(startOf(s)) === day && s.status !== "cancelled");
+    const ready = complete && !past && !taken;
+    const copy = complete && !past ? copyForDate(source, day) : null;
+
+    const save = async (e) => {
+        e.preventDefault();
+        if (!ready || saving) return;
+        setSaving(true);
+        setError("");
+        try {
+            const res = await API.post("/event-schedules/", buildPayload(copy, eventId), { headers: getAuthHeaders() });
+            onSaved(res.data);
+        } catch (err) {
+            const detail = err.readableMessage || err.response?.data?.detail;
+            setError(typeof detail === "string" ? detail : "Couldn't save the date. Please try again.");
+            setSaving(false);
+        }
+    };
+
+    return (
+        <form onSubmit={save} className="mb-5 rounded-2xl border border-[#1E4FB4]/30 bg-[#F8FAFD] p-4 md:p-5">
+            <h4 className="text-base font-semibold text-[#0F172A]">Add another date</h4>
+            <p className="mt-0.5 text-sm text-[#5B6475]">Choose the new date. Pickups, prices and everything else are copied.</p>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                <Field label="New trip date" required>
+                    <input type="date" min={today} value={day} onChange={(e) => setDay(e.target.value)} className={inputClass} aria-label="New trip date" autoFocus />
+                </Field>
+                {sources.length > 1 ? (
+                    <Field label="Copy details from">
+                        <select value={sourceId} onChange={(e) => setSourceId(Number(e.target.value))} className={inputClass} aria-label="Copy details from">
+                            {sources.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                    {showDay(startOf(s))}{s.status === "active" ? "" : ` (${STATUS_LABELS[s.status] || s.status})`}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                ) : (
+                    <p className="self-end pb-2.5 text-sm text-[#5B6475]">Copied from {showDay(startOf(source))}</p>
+                )}
+            </div>
+
+            {past && <p role="alert" className="mt-3 text-sm text-[#C2362F]">This date has passed. Choose a coming date.</p>}
+            {taken && !past && <p role="alert" className="mt-3 text-sm text-[#C2362F]">This event already has {showDay(day)}. Choose another date, or edit that one below.</p>}
+
+            {copy && !taken && (
+                <div className="mt-4 rounded-xl border border-[#E3E8F0] bg-white p-4">
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm md:grid-cols-4">
+                        {[
+                            ["Starts", showTime(copy.basic_details.start_datetime)],
+                            ["Ends", copy.basic_details.end_datetime ? showTime(copy.basic_details.end_datetime) : "—"],
+                            ["Seats", copy.capacity_pricing.seats_available || "—"],
+                            ["Starting price", rupees(copy.capacity_pricing.base_price_per_person)],
+                        ].map(([label, value]) => (
+                            <div key={label}>
+                                <dt className="text-xs text-[#5B6475]">{label}</dt>
+                                <dd className="mt-0.5 font-medium text-[#0F172A]">{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                    <p className="mt-4 text-xs text-[#5B6475]">Pickups</p>
+                    {copy.pickups.length === 0 && <p className="mt-1 text-sm text-[#8A5A11]">No pickup points to copy. Use “Edit details” to add one, or customers can't book.</p>}
+                    <ul className="mt-1 divide-y divide-[#E3E8F0]">
+                        {copy.pickups.map((p) => (
+                            <li key={p.pickup_uuid} className="flex items-start justify-between gap-3 py-2 text-sm">
+                                <span className="min-w-0">
+                                    <span className="block font-medium text-[#0F172A]">{[p.pickup_point, p.city_name].filter(Boolean).join(", ")}</span>
+                                    <span className="block text-xs text-[#5B6475]">
+                                        {p.pickup_datetime ? `${showTime(p.pickup_datetime)} (${pickupNote(copy.basic_details.start_datetime, p.pickup_datetime)})` : "No pickup time"}
+                                    </span>
+                                </span>
+                                <span className="shrink-0 font-medium text-[#0F172A]">{rupees(p.price_per_person)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+
+            {error && <p role="alert" className="mt-3 text-sm text-[#C2362F]">{error}</p>}
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button type="submit" disabled={!ready || saving} className="rounded-xl bg-[#0F3D91] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#1E4FB4] disabled:opacity-50">
+                    {saving ? "Saving…" : "Save date"}
+                </button>
+                <button type="button" disabled={!ready || saving} onClick={() => onEdit(copy)} className="rounded-xl border border-[#0F172A]/25 bg-white px-4 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#0F3D91]/[0.04] disabled:opacity-50">
+                    Edit details
+                </button>
+                <button type="button" onClick={onCancel} className="px-3 py-2.5 text-sm font-medium text-[#5B6475] hover:text-[#C2362F]">Cancel</button>
+                <button type="button" onClick={onBlank} className="ml-auto py-2.5 text-xs font-medium text-[#1E4FB4] hover:underline">Start with an empty form</button>
+            </div>
+            <p className="mt-2 text-xs text-[#5B6475]">“Save date” opens it for booking on the website straight away.</p>
+        </form>
+    );
+}
+
+// `initial` is a filled-in form for a new date (copied from another one).
+function ScheduleForm({ onCancel, onSaved, eventId, schedule = null, initial = null }) {
+    const [form, setForm] = useState(() => initial || formFromSchedule(schedule));
+    const top = useRef(null);
+    // The form opens below the list of dates: bring it into view.
+    useEffect(() => { top.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, []);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
     const [openedAt] = useState(() => Date.now());
@@ -358,49 +561,12 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null }) {
             return;
         }
 
-        const payload = {
-            event_id: eventId,
-            ...(schedule?.schedule_id ? { schedule_id: schedule.schedule_id } : {}),
-            status: form.status,
-            schedule_data: {
-                basic_details: {
-                    ...form.basic_details,
-                    duration_days: Number(form.basic_details.duration_days) || 0,
-                },
-                capacity_pricing: {
-                    currency: form.capacity_pricing.currency,
-                    seats_available: Number(form.capacity_pricing.seats_available) || 0,
-                    max_participants: Number(form.capacity_pricing.max_participants) || 0,
-                    base_price_per_person: Number(form.capacity_pricing.base_price_per_person) || 0,
-                },
-                // Store only completed itinerary days; an empty departure itinerary stays empty
-                // so legacy events can continue using their general itinerary as a fallback.
-                extra_options: {
-                    ...form.extra_options,
-                    itinerary: (() => {
-                        const days = parseScheduleItinerary(form.extra_options.itinerary)
-                            .filter((day) => (day.title || "").trim() || (day.description || "").trim())
-                            .map((day, index) => ({ day: index + 1, title: (day.title || "").trim(), description: (day.description || "").trim() }));
-                        return days.length ? JSON.stringify(days) : "";
-                    })(),
-                },
-                pickups: form.pickups.map((p, i) => ({
-                    ...p,
-                    order_number: i + 1,
-                    price_per_person: Number(p.price_per_person) || 0,
-                    discounts: p.discounts.map((d) => ({
-                        ...d,
-                        value: Number(d.value) || 0,
-                        min_group_size: Number(d.min_group_size) || 0,
-                    })),
-                })),
-            },
-        };
+        const payload = buildPayload(form, eventId, schedule?.schedule_id);
 
         try {
             const res = schedule?.id
                 ? await API.put(`/event-schedules/${schedule.id}`, payload, { headers: getAuthHeaders() })
-                : await API.post("/event-schedules/", { ...payload, schedule_id: crypto.randomUUID() }, { headers: getAuthHeaders() });
+                : await API.post("/event-schedules/", payload, { headers: getAuthHeaders() });
             onSaved(res.data);
         } catch (err) {
             setError(
@@ -422,7 +588,7 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null }) {
     const endsInPast = Number.isFinite(new Date(form.basic_details.end_datetime).getTime()) && new Date(form.basic_details.end_datetime).getTime() < openedAt;
 
     return (
-        <form onSubmit={handleSubmit} className="mt-2 space-y-4 border-t border-[#0F172A]/8 pt-6">
+        <form ref={top} onSubmit={handleSubmit} className="scroll-mt-20 mt-2 space-y-4 border-t border-[#0F172A]/8 pt-6">
             <div>
                 <h4 className="text-base font-semibold text-[#0F172A]">{schedule ? "Edit this date" : "Add a new date"}</h4>
                 <p className="mt-0.5 text-sm text-[#5B6475]">One schedule = one departure. Add another schedule for each new date.</p>
@@ -761,6 +927,16 @@ export default function EventScheduleSection({ eventId }) {
     const [error, setError] = useState("");
     const [showForm, setShowForm] = useState(false);
     const [editingSchedule, setEditingSchedule] = useState(null);
+    const [quickAdd, setQuickAdd] = useState(false); // the small "only choose the date" box
+    const [copied, setCopied] = useState(null); // its details, opened in the full form
+
+    const openForm = (schedule = null, details = null) => {
+        setQuickAdd(false);
+        setEditingSchedule(schedule);
+        setCopied(details);
+        setShowForm(true);
+    };
+    const canCopy = schedules.some(startOf);
 
     const loadSchedules = async () => {
         setLoading(true);
@@ -800,15 +976,26 @@ export default function EventScheduleSection({ eventId }) {
                         Each schedule is one departure date, with its seats, pickup points and prices.
                     </p>
                 </div>
-                {!showForm && !loading && (
+                {!showForm && !quickAdd && !loading && (
                     <button
-                        onClick={() => { setEditingSchedule(null); setShowForm(true); }}
+                        onClick={() => (canCopy ? setQuickAdd(true) : openForm())}
                         className="bg-[#0F3D91] hover:bg-[#1E4FB4] text-white text-sm font-medium px-4 py-2 rounded-xl transition-colors"
                     >
                         {schedules.length === 0 ? "+ Add a date" : "+ Add another date"}
                     </button>
                 )}
             </div>
+
+            {quickAdd && canCopy && (
+                <QuickDateForm
+                    eventId={eventId}
+                    schedules={schedules}
+                    onCancel={() => setQuickAdd(false)}
+                    onEdit={(details) => openForm(null, details)}
+                    onBlank={() => openForm()}
+                    onSaved={() => { setQuickAdd(false); loadSchedules(); }}
+                />
+            )}
 
             {loading && (
                 <div className="space-y-3">
@@ -833,7 +1020,7 @@ export default function EventScheduleSection({ eventId }) {
                     <ScheduleCard
                         key={s.schedule_id || s.id}
                         schedule={s}
-                        onEdit={() => { setEditingSchedule(s); setShowForm(true); }}
+                        onEdit={() => openForm(s)}
                         onDelete={async () => {
                             const startDate = s.schedule_data?.basic_details?.start_datetime;
                             const label = startDate ? fmtDateTime(startDate) : "this schedule";
@@ -854,6 +1041,7 @@ export default function EventScheduleSection({ eventId }) {
                 <ScheduleForm
                     key={editingSchedule?.id || "new-schedule"}
                     schedule={editingSchedule}
+                    initial={copied}
                     eventId={eventId}
                     onCancel={() => { setShowForm(false); setEditingSchedule(null); }}
                     onSaved={() => {
