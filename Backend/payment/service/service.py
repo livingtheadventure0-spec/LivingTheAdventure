@@ -497,6 +497,11 @@ def verify_payment(
 
         send_whatsapp(db, booking, user.phone, details)
 
+        # "Event booked" on the customer's phone, if they allowed notifications
+        from push.service import send_booked
+
+        send_booked(db, user.user_id, details)
+
     return {
         "success": True,
         "booking_id": booking.booking_id,

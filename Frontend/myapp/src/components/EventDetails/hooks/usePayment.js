@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 
 import {
     createPaymentOrder,
+    fetchMyBooking,
     verifyPayment,
 } from "../components/utils/payment.js";
+import { refreshPush } from "../../../utils/push.js";
 
 
 function usePayment({
@@ -22,6 +24,10 @@ function usePayment({
         useState(false);
 
     const [error, setError] =
+        useState(null);
+
+    // The booking just made, shown as a ticket over the page.
+    const [bookedTicket, setBookedTicket] =
         useState(null);
 
     const [razorpayReady, setRazorpayReady] =
@@ -179,6 +185,9 @@ function usePayment({
 
             setLoading(true);
 
+            // Notifications already allowed? Make sure this device gets "Event booked".
+            refreshPush(user);
+
 
             // -------------------------------------------------
             // FIREBASE TOKEN
@@ -309,22 +318,36 @@ function usePayment({
                                 "SUCCESS"
                             ) {
 
-                                const restLine =
-                                    order.payment_plan === "PART"
-                                        ? ` Pay the rest (₹${(Number(order.final_amount) - Number(order.pay_now)).toLocaleString("en-IN")}) from your Profile before the due date.`
-                                        : "";
+                                // Show the ticket straight away from what we know,
+                                // then fill in the saved booking from the server.
+                                const basic = schedule.schedule_data?.basic_details || {};
+                                const part = order.payment_plan === "PART";
 
-                                alert(
-                                    (contactEmail
-                                        ? `Payment successful! Your booking is confirmed. A confirmation email is on its way to ${contactEmail}.`
-                                        : "Payment successful! Your booking is confirmed.") + restLine
-                                );
+                                setBookedTicket({
+                                    booking_id: order.booking_id,
+                                    event_id: event.event_id,
+                                    event_title: event.title,
+                                    event_location: event.location,
+                                    start_datetime: basic.start_datetime,
+                                    end_datetime: basic.end_datetime,
+                                    pickup_point: selectedPickup.pickup_point,
+                                    pickup_city: selectedPickup.city_name,
+                                    pickup_datetime: selectedPickup.pickup_datetime,
+                                    number_of_people: numberOfPeople,
+                                    final_amount: order.final_amount ?? order.amount / 100,
+                                    amount_paid: order.amount / 100,
+                                    balance_due: part ? Number(order.final_amount) - Number(order.pay_now) : 0,
+                                    currency: order.currency || "INR",
+                                    booking_status: "CONFIRMED",
+                                    payment_status: "SUCCESS",
+                                    created_at: new Date().toISOString(),
+                                });
 
-                                /*
-                                navigate(
-                                    `/booking/${order.booking_id}`
-                                );
-                                */
+                                fetchMyBooking({ booking_id: order.booking_id, token: freshToken })
+                                    .then((saved) => {
+                                        if (saved) setBookedTicket((open) => open && saved);
+                                    })
+                                    .catch(() => { /* the ticket above is enough */ });
 
                             } else {
 
@@ -418,6 +441,8 @@ function usePayment({
         paymentLoading: loading,
         paymentError: error,
         razorpayReady,
+        bookedTicket,
+        closeTicket: () => setBookedTicket(null),
     };
 }
 

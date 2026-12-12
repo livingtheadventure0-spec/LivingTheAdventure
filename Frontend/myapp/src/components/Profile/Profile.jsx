@@ -1,12 +1,12 @@
 import { useAuth } from '../../context/AuthContext';
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import {
     FaUserCircle, FaEdit, FaHeart, FaCheckCircle,
     FaExclamationTriangle, FaPhone, FaEnvelope, FaUser,
     FaSignOutAlt, FaSave, FaTimes, FaCalendarAlt, FaHistory,
     FaMapMarkerAlt, FaLock, FaCopy, FaCheck, FaArrowRight, FaUsers,
-    FaDownload, FaDirections, FaWhatsapp, FaExternalLinkAlt, FaClock, FaFileInvoice
+    FaDirections, FaWhatsapp, FaExternalLinkAlt, FaClock, FaFileInvoice, FaTicketAlt
 } from "react-icons/fa";
 import axios from "axios";
 import { API_BASE_URL, apiUrl } from "../../api/config.js";
@@ -17,7 +17,8 @@ import ReviewButton from "../Reviews/ReviewButton.jsx";
 import CancelRequest from "../CancelRequest/CancelRequest.jsx";
 import BalancePanel from "../PartPayment/BalancePanel.jsx";
 import MyCoupons from "./MyCoupons.jsx";
-import { downloadBookingTicket, isConfirmedBooking, money, WHATSAPP_NUMBER } from "../../utils/bookingTicket.js";
+import BookingTicketPopup from "../BookingTicket/BookingTicketPopup.jsx";
+import { isConfirmedBooking, money, WHATSAPP_NUMBER } from "../../utils/bookingTicket.js";
 import { downloadReceipt, hasReceipt } from "../../utils/bookingReceipt.js";
 
 const inputClass =
@@ -54,6 +55,13 @@ function Profile() {
     const [bookingsLoading, setBookingsLoading] = useState(() => !readCachedBookings(user?.uid));
     const { current: currentBookings, previous: previousEvents } = splitBookings(allBookings);
     const previousLoading = bookingsLoading;
+
+    // "?ticket=<booking>" shows that booking's ticket (a tapped notification, or "View ticket").
+    const [searchParams, setSearchParams] = useSearchParams();
+    const ticketId = searchParams.get("ticket");
+    const ticketBooking = ticketId
+        ? allBookings.find((b) => String(b.booking_id) === ticketId && String(b.booking_status).toUpperCase() !== "CANCELLED" && isConfirmedBooking(b))
+        : null;
 
     useEffect(() => {
         if (!user) navigate("/");
@@ -211,6 +219,10 @@ function Profile() {
 
     return (
         <div className="min-h-screen w-full min-w-0 max-w-full overflow-x-clip bg-black text-white">
+
+            {ticketBooking && (
+                <BookingTicketPopup booking={ticketBooking} user={user} onClose={() => setSearchParams({}, { replace: true })} />
+            )}
 
             {/* ── Hero Banner ── */}
             <div className="relative h-40 overflow-hidden sm:h-64">
@@ -786,7 +798,7 @@ const actionClass =
 
 function BookingActions({ booking, past }) {
     const { user } = useAuth();
-    const [ticketState, setTicketState] = useState("idle");
+    const [, setSearchParams] = useSearchParams();
     const [receiptState, setReceiptState] = useState("idle");
     const [receiptError, setReceiptError] = useState("");
     const cancelled = String(booking.booking_status).toUpperCase() === "CANCELLED";
@@ -803,17 +815,6 @@ function BookingActions({ booking, past }) {
         `Booking reference: ${booking.booking_id}`,
     ].filter(Boolean).join("\n");
     const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(helpText)}`;
-
-    const handleTicket = async () => {
-        setTicketState("loading");
-        try {
-            await downloadBookingTicket(booking);
-            setTicketState("idle");
-        } catch (err) {
-            console.error("Ticket PDF failed", err);
-            setTicketState("error");
-        }
-    };
 
     const handleReceipt = async () => {
         setReceiptState("loading");
@@ -840,14 +841,10 @@ function BookingActions({ booking, past }) {
                 {confirmed && (
                     <button
                         type="button"
-                        onClick={handleTicket}
-                        disabled={ticketState === "loading"}
-                        className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black transition-colors hover:bg-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-60"
+                        onClick={() => setSearchParams({ ticket: booking.booking_id }, { replace: true })}
+                        className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black transition-colors hover:bg-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                     >
-                        {ticketState === "loading"
-                            ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-black/20 border-t-black" />
-                            : <FaDownload className="text-[11px]" />}
-                        {ticketState === "loading" ? "Preparing…" : ticketState === "error" ? "Try again" : "Download ticket"}
+                        <FaTicketAlt className="text-[12px]" /> View ticket
                     </button>
                 )}
                 {showReceipt && (

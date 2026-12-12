@@ -1,0 +1,115 @@
+// Rules behind the filter bar on the Bookings page. Everything is worked out in
+// the browser from the loaded bookings, so each tap is instant and shows a count.
+
+const upper = (value) => String(value || "").toUpperCase();
+
+export const isPaid = (b) => upper(b.payment_status) === "SUCCESS";
+const isCancelled = (b) => upper(b.booking_status) === "CANCELLED";
+const isRefunded = (b) => ["REFUNDED", "PARTIALLY_REFUNDED"].includes(upper(b.payment_status));
+
+export const STATUS_TABS = [
+  { id: "all", label: "All", test: () => true },
+  { id: "paid", label: "Paid", test: (b) => isPaid(b) && !isCancelled(b) },
+  { id: "unpaid", label: "Not paid", test: (b) => !isPaid(b) && !isRefunded(b) && !isCancelled(b) },
+  // The rest only appear when there is at least one such booking.
+  { id: "balance", label: "Balance due", optional: true, test: (b) => Number(b.balance_due) > 0 && !isCancelled(b) },
+  { id: "cancelled", label: "Cancelled", optional: true, test: isCancelled },
+  { id: "refunded", label: "Refunded", optional: true, test: isRefunded },
+];
+
+// Trip times are saved as plain India time ("2026-12-20T04:00"), so compare the date text.
+export const tripDay = (b) => String(b.event_start_datetime || "").slice(0, 10);
+function dayText(offset = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export const WHEN_OPTIONS = [
+  { id: "any", label: "Any trip date" },
+  { id: "upcoming", label: "Upcoming trips" },
+  { id: "week", label: "Next 7 days" },
+  { id: "month", label: "Next 30 days" },
+  { id: "past", label: "Past trips" },
+  { id: "none", label: "No date set" },
+  { id: "pick", label: "Pick a date…" },
+];
+
+function matchesWhen(b, when, date) {
+  const day = tripDay(b);
+  if (when === "any" || (when === "pick" && !date)) return true;
+  if (when === "none") return !day;
+  if (!day) return false;
+  if (when === "pick") return day === date;
+  if (when === "past") return day < dayText();
+  if (day < dayText()) return false;
+  if (when === "week") return day <= dayText(7);
+  if (when === "month") return day <= dayText(30);
+  return true;
+}
+
+const SEARCH_FIELDS = [
+  "booking_id", "user_id", "user_name", "user_phone", "user_email", "event_id", "event_title",
+  "schedule_id", "razorpay_order_id", "razorpay_payment_id", "pickup_point", "pickup_city",
+];
+
+export const eventKey = (b) => b.event_id || b.event_title || "unknown";
+
+export const NO_FILTERS = { search: "", status: "all", eventId: "", when: "any", date: "" };
+
+export function isFiltering(f) {
+  return Boolean(f.search.trim() || f.status !== "all" || f.eventId || (f.when !== "any" && (f.when !== "pick" || f.date)));
+}
+
+// `skip` leaves one filter out, so its own buttons can show how many each choice would give.
+export function applyFilters(bookings, f, skip) {
+  const q = f.search.trim().toLowerCase();
+  const status = STATUS_TABS.find((t) => t.id === f.status) || STATUS_TABS[0];
+  return bookings.filter((b) =>
+    (!q || SEARCH_FIELDS.some((field) => String(b[field] || "").toLowerCase().includes(q)))
+    && (skip === "status" || status.test(b))
+    && (skip === "event" || !f.eventId || eventKey(b) === f.eventId)
+    && matchesWhen(b, f.when, f.date));
+}
+
+export const SORTS = [
+  { id: "next", label: "Next trip first" },
+  { id: "newest", label: "Newest booking first" },
+  { id: "high", label: "Amount: high to low" },
+  { id: "low", label: "Amount: low to high" },
+];
+
+const time = (value) => new Date(value || 0).getTime() || 0;
+const amount = (b) => Number(b.final_amount || 0);
+
+// Upcoming trips nearest first, then past trips latest first, then trips with no date.
+function compareTrip(a, b) {
+  const today = dayText();
+  const rank = (day) => (!day ? 2 : day >= today ? 0 : 1);
+  if (rank(a) !== rank(b)) return rank(a) - rank(b);
+  return rank(a) === 1 ? b.localeCompare(a) : a.localeCompare(b);
+}
+
+// Bookings grouped by event; the chosen order applies to the events and inside them.
+export function groupAndSort(rows, sort) {
+  const compareRows = {
+    next: (a, b) => compareTrip(tripDay(a), tripDay(b)) || time(b.created_at) - time(a.created_at),
+    newest: (a, b) => time(b.created_at) - time(a.created_at),
+    high: (a, b) => amount(b) - amount(a),
+    low: (a, b) => amount(a) - amount(b),
+  }[sort];
+  const groups = new Map();
+  for (const b of [...rows].sort(compareRows)) {
+    const key = eventKey(b);
+    if (!groups.has(key)) groups.set(key, { key, event: b, bookings: [] });
+    groups.get(key).bookings.push(b);
+  }
+  const list = [...groups.values()];
+  // Each event's first booking is its best match, so events are already in order,
+  // except for amounts, where the event's total decides.
+  if (sort === "high" || sort === "low") {
+    const sum = (g) => g.bookings.reduce((n, b) => n + amount(b), 0);
+    list.sort((a, b) => (sort === "high" ? sum(b) - sum(a) : sum(a) - sum(b)));
+  }
+  return list;
+}

@@ -45,6 +45,8 @@ from review_requests.api import router as review_requests_router
 from finish_booking.api import router as finish_booking_router
 from whatsapp.api import router as whatsapp_router
 from receipts.api import router as receipts_router
+from push.model import PushDevice  # noqa: F401 - register push_devices table
+from push.api import router as push_router
 from office_mail.api import router as office_mail_router
 
 Base.metadata.create_all(bind=engine)
@@ -184,6 +186,7 @@ app.include_router(review_requests_router)
 app.include_router(finish_booking_router)
 app.include_router(whatsapp_router)
 app.include_router(receipts_router)
+app.include_router(push_router)
 
 
 @app.get("/")
