@@ -14,6 +14,7 @@
     "framer-motion": "^12.42.2",
     "jwt-decode": "^4.0.0",
     "lucide-react": "^1.14.0",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "react-router-dom": "^7.14.2",
