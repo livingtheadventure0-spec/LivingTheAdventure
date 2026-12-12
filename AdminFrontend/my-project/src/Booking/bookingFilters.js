@@ -19,10 +19,32 @@ export const STATUS_TABS = [
 
 // Trip times are saved as plain India time ("2026-12-20T04:00"), so compare the date text.
 export const tripDay = (b) => String(b.event_start_datetime || "").slice(0, 10);
-function dayText(offset = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
+export function dayText(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function addDays(day, n) {
+  const [y, m, d] = day.split("-").map(Number);
+  return dayText(new Date(y, m - 1, d + n));
+}
+
+// The server saves the moment things happen (booked, paid, cancelled…) in UTC without
+// saying so ("2026-10-30T18:42:50"). These turn it into India time, so a late-night
+// booking doesn't show on the wrong day.
+const IST = "Asia/Kolkata";
+const utc = (value) => new Date(/(Z|[+-]\d\d:?\d\d)$/.test(value) ? value : `${value}Z`);
+const istDay = new Intl.DateTimeFormat("en-CA", { timeZone: IST, year: "numeric", month: "2-digit", day: "2-digit" });
+export const bookedDay = (b) => (b.created_at ? istDay.format(utc(b.created_at)) : "");
+export const momentText = (value) => (value
+  ? utc(value).toLocaleString("en-IN", { timeZone: IST, day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+  : "—");
+export const todayIST = () => istDay.format(new Date());
+
+// One day (`from`), or a range when `to` is set too.
+function matchesBooked(b, { from, to }) {
+  if (!from) return true;
+  const day = bookedDay(b);
+  return day >= from && day <= (to || from);
 }
 
 export const WHEN_OPTIONS = [
@@ -32,19 +54,17 @@ export const WHEN_OPTIONS = [
   { id: "month", label: "Next 30 days" },
   { id: "past", label: "Past trips" },
   { id: "none", label: "No date set" },
-  { id: "pick", label: "Pick a date…" },
 ];
 
-function matchesWhen(b, when, date) {
+function matchesWhen(b, when) {
   const day = tripDay(b);
-  if (when === "any" || (when === "pick" && !date)) return true;
+  if (when === "any") return true;
   if (when === "none") return !day;
   if (!day) return false;
-  if (when === "pick") return day === date;
   if (when === "past") return day < dayText();
   if (day < dayText()) return false;
-  if (when === "week") return day <= dayText(7);
-  if (when === "month") return day <= dayText(30);
+  if (when === "week") return day <= addDays(dayText(), 7);
+  if (when === "month") return day <= addDays(dayText(), 30);
   return true;
 }
 
@@ -55,10 +75,10 @@ const SEARCH_FIELDS = [
 
 export const eventKey = (b) => b.event_id || b.event_title || "unknown";
 
-export const NO_FILTERS = { search: "", status: "all", eventId: "", when: "any", date: "" };
+export const NO_FILTERS = { search: "", status: "all", eventId: "", when: "any", from: "", to: "" };
 
 export function isFiltering(f) {
-  return Boolean(f.search.trim() || f.status !== "all" || f.eventId || (f.when !== "any" && (f.when !== "pick" || f.date)));
+  return Boolean(f.search.trim() || f.status !== "all" || f.eventId || f.when !== "any" || f.from);
 }
 
 // `skip` leaves one filter out, so its own buttons can show how many each choice would give.
@@ -69,7 +89,8 @@ export function applyFilters(bookings, f, skip) {
     (!q || SEARCH_FIELDS.some((field) => String(b[field] || "").toLowerCase().includes(q)))
     && (skip === "status" || status.test(b))
     && (skip === "event" || !f.eventId || eventKey(b) === f.eventId)
-    && matchesWhen(b, f.when, f.date));
+    && matchesWhen(b, f.when)
+    && (skip === "booked" || matchesBooked(b, f)));
 }
 
 export const SORTS = [

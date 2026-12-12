@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { C, labelStyle } from "./adminUi";
@@ -19,14 +19,18 @@ export function Field({ label, children, full }) {
 }
 
 export function Dialog({ title, children, onClose, wide }) {
+  const backdrop = useRef(null);
   useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    // With one pop-up on top of another, Escape closes only the top one.
+    const onKey = (e) => {
+      if (e.key === "Escape" && [...document.querySelectorAll(".bk-dialog-backdrop")].pop() === backdrop.current) onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   // Drawn on <body> so a scrolled or clipped page section can't hide it.
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    <div ref={backdrop} role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
       className="bk-dialog-backdrop"
       style={{ position: "fixed", inset: 0, background: "rgba(10,15,30,.55)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
       <style>{`

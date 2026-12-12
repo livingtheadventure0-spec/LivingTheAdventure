@@ -9,11 +9,13 @@ import API from "../../api";
  * - Paid booking  -> "New paid booking"
  * - Not paid yet  -> "Payment not finished" (someone started booking but didn't pay)
  * "Last looked" is kept in this browser (localStorage), so each computer tracks its own.
+ * Tapping one opens that booking's details and marks it as read.
  * Read-only: it never changes any booking.
  */
 
 const EASE = [0.16, 1, 0.3, 1];
 const SEEN_KEY = "admin_notifications_seen_at";
+const READ_KEY = "admin_notifications_read"; // ones opened one by one since then
 const REFRESH_MS = 2 * 60 * 1000; // check again every 2 minutes
 const SHOW = 12; // newest items listed in the panel
 const FIRST_VISIT_DAYS = 7; // first time on a computer: count the last week as new
@@ -80,12 +82,25 @@ function readSeen() {
     return first;
 }
 
+function readOpened() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(READ_KEY) || "[]");
+        return Array.isArray(saved) ? saved : [];
+    } catch {
+        return [];
+    }
+}
+
+// A booking can notify twice: when it's started, and again when it's paid.
+const itemKey = (item) => `${item.id}-${item.paid}`;
+
 export default function NotificationBell() {
     const [open, setOpen] = useState(false);
     const [items, setItems] = useState(cache.items || []);
     const [loading, setLoading] = useState(!cache.items);
     const [error, setError] = useState("");
     const [seenAt, setSeenAt] = useState(readSeen);
+    const [opened, setOpened] = useState(readOpened);
     const [now, setNow] = useState(() => Date.now());
     const ref = useRef(null);
 
@@ -129,13 +144,23 @@ export default function NotificationBell() {
         };
     }, []);
 
-    const unread = items.filter((i) => i.when > seenAt);
-    const unreadCount = unread.length;
+    const isUnread = (item) => item.when > seenAt && !opened.includes(itemKey(item));
+    const unreadCount = items.filter(isUnread).length;
+
+    const openItem = (item) => {
+        setOpen(false);
+        if (!isUnread(item)) return;
+        const next = [...opened, itemKey(item)];
+        localStorage.setItem(READ_KEY, JSON.stringify(next));
+        setOpened(next);
+    };
 
     const markAllRead = () => {
         const at = new Date();
         localStorage.setItem(SEEN_KEY, at.toISOString());
         setSeenAt(at);
+        localStorage.removeItem(READ_KEY);
+        setOpened([]);
     };
 
     const toggle = () => {
@@ -172,7 +197,7 @@ export default function NotificationBell() {
                         <div className="flex items-center justify-between border-b border-[#E3E8F0] px-4 py-3">
                             <div>
                                 <p className="text-sm font-semibold text-[#0F172A]">Notifications</p>
-                                <p className="text-xs text-[#5B6475]">{unreadCount ? `${unreadCount} new since you last looked` : "You're all caught up"}</p>
+                                <p className="text-xs text-[#5B6475]">{unreadCount ? `${unreadCount} not read yet` : "You're all caught up"}</p>
                             </div>
                             {unreadCount > 0 && (
                                 <button type="button" onClick={markAllRead} className="text-xs font-medium text-[#1E4FB4] hover:underline">
@@ -188,12 +213,12 @@ export default function NotificationBell() {
                                 <p className="px-4 py-6 text-center text-sm text-[#5B6475]">No bookings yet.</p>
                             )}
                             {!loading && !error && items.slice(0, SHOW).map((item) => {
-                                const isNew = item.when > seenAt;
+                                const isNew = isUnread(item);
                                 return (
                                     <Link
-                                        key={`${item.id}-${item.paid}`}
-                                        to="/admin/bookings"
-                                        onClick={() => setOpen(false)}
+                                        key={itemKey(item)}
+                                        to={`/admin/bookings?booking=${encodeURIComponent(item.id)}`}
+                                        onClick={() => openItem(item)}
                                         className={`flex gap-3 border-b border-[#E3E8F0] px-4 py-3 last:border-b-0 transition-colors hover:bg-[#F8FAFD] ${isNew ? "bg-[#F5F8FE]" : ""}`}
                                     >
                                         <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${item.paid ? "bg-[#15803D]/10 text-[#15803D]" : "bg-[#FFF8EB] text-[#8A5A11]"}`}>
