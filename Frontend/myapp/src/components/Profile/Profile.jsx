@@ -10,7 +10,7 @@ import {
 } from "react-icons/fa";
 import axios from "axios";
 import { API_BASE_URL, apiUrl } from "../../api/config.js";
-import { getApiErrorMessage } from "../../api/errors.js";
+import { getApiErrorMessage, getStatus } from "../../api/errors.js";
 import { fetchMe, updateProfile } from "./Profileapi.js";
 import { fetchFavourites } from "../../api/favourites.js";
 import ReviewButton from "../Reviews/ReviewButton.jsx";
@@ -33,6 +33,7 @@ function Profile() {
     const [saving, setSaving] = useState(false);
     const [statusMsg, setStatusMsg] = useState("");
     const [errorMsg, setErrorMsg] = useState("");
+    const [saveError, setSaveError] = useState("");
 
     const [profile, setProfile] = useState({
         first_name: "",
@@ -161,7 +162,7 @@ function Profile() {
     const handleCancel = () => {
         setProfile(savedProfile);
         setEditMode(false);
-        setErrorMsg("");
+        setSaveError("");
     };
 
     const handleSave = async (e) => {
@@ -169,7 +170,7 @@ function Profile() {
         if (!user) return;
 
         setSaving(true);
-        setErrorMsg("");
+        setSaveError("");
         setStatusMsg("");
 
         try {
@@ -178,7 +179,8 @@ function Profile() {
             const updated = await updateProfile(token, {
                 first_name: profile.first_name,
                 last_name: profile.last_name,
-                email: profile.email,
+                // An empty email isn't accepted; null leaves it unset.
+                email: profile.email.trim() || null,
             });
 
             const next = {
@@ -193,7 +195,11 @@ function Profile() {
             setStatusMsg("Profile updated successfully.");
 
         } catch (err) {
-            setErrorMsg(getApiErrorMessage(err, "Failed to save profile"));
+            setSaveError(getStatus(err) === 422
+                ? "Please check your details. The email address doesn't look right."
+                : getStatus(err) === 409
+                    ? "This email is already used by another account. Please use a different email, or sign in with that account's phone number."
+                    : getApiErrorMessage(err, "Couldn't save your details. Please try again."));
         } finally {
             setSaving(false);
         }
@@ -315,18 +321,11 @@ function Profile() {
                     </div>
 
                     {/* ── Messages ── */}
-                    {(statusMsg || errorMsg) && (
-                        <div className="mt-6 space-y-2" role="status" aria-live="polite">
-                            {statusMsg && (
-                                <div className="flex items-center gap-2.5 rounded-lg border border-white/15 bg-white/[0.04] px-4 py-3 text-sm text-gray-100">
-                                    <FaCheckCircle className="shrink-0 text-emerald-400" /> {statusMsg}
-                                </div>
-                            )}
-                            {errorMsg && (
-                                <div className="flex items-center gap-2.5 rounded-lg border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-                                    <FaExclamationTriangle className="shrink-0" /> {errorMsg}
-                                </div>
-                            )}
+                    {errorMsg && (
+                        <div className="mt-6" role="status" aria-live="polite">
+                            <div className="flex items-center gap-2.5 rounded-lg border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                                <FaExclamationTriangle className="shrink-0" /> {errorMsg}
+                            </div>
                         </div>
                     )}
 
@@ -438,7 +437,7 @@ function Profile() {
                             <Field label="Email address" htmlFor="email">
                                 {editMode ? (
                                     <>
-                                        <input id="email" name="email" type="email" value={profile.email} onChange={handleChange} placeholder="your.email@example.com" autoComplete="email" className={inputClass} />
+                                        <input id="email" name="email" type="email" required={Boolean(savedProfile.email)} value={profile.email} onChange={handleChange} placeholder="your.email@example.com" autoComplete="email" className={inputClass} />
                                         <p className="mt-2 flex items-start gap-2 text-xs leading-relaxed text-gray-500">
                                             <FaEnvelope className="mt-0.5 shrink-0 text-[10px]" />
                                             Booking confirmations and important updates are sent here.
@@ -456,6 +455,18 @@ function Profile() {
                                 </div>
                             </Field>
                         </dl>
+
+                        {/* Result of saving, next to the button so it is always seen. */}
+                        <div role="status" aria-live="polite">
+                            {(saveError || statusMsg) && (
+                                <p className={`mx-4 mb-4 flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm sm:mx-6 ${saveError ? "border-red-500/25 bg-red-500/10 text-red-200" : "border-white/15 bg-white/[0.04] text-gray-100"}`}>
+                                    {saveError
+                                        ? <FaExclamationTriangle className="mt-0.5 shrink-0" />
+                                        : <FaCheckCircle className="mt-0.5 shrink-0 text-emerald-400" />}
+                                    {saveError || statusMsg}
+                                </p>
+                            )}
+                        </div>
 
                         {editMode && (
                             <div className="flex flex-col-reverse gap-2.5 border-t border-white/10 px-4 py-4 sm:flex-row sm:justify-end sm:px-6">

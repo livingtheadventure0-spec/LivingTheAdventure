@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
 import secrets
@@ -35,6 +36,8 @@ OTP_TTL_MINUTES = 10
 OTP_MAX_ATTEMPTS = 20
 OTP_RESEND_COOLDOWN_SEC = 60
 
+EMAIL_TAKEN = "This email address is already associated with another account"
+
 
 # ─── Signup ───────────────────────────────────────────────────────────────────
 
@@ -64,7 +67,7 @@ def signup_complete(
     if existing_email:
         raise HTTPException(
             status_code=409,
-            detail="This email address is already associated with another account",
+            detail=EMAIL_TAKEN,
         )
 
     try:
@@ -172,6 +175,12 @@ def update_me(
             detail="User not found",
         )
 
+    email = str(payload.email).strip().lower() if payload.email is not None else None
+    if email and db.query(User).filter(
+        User.email == email, User.user_id != user.user_id
+    ).first():
+        raise HTTPException(status_code=409, detail=EMAIL_TAKEN)
+
     try:
         if payload.first_name is not None:
             user.first_name = payload.first_name
@@ -179,8 +188,8 @@ def update_me(
         if payload.last_name is not None:
             user.last_name = payload.last_name
 
-        if payload.email is not None:
-            user.email = str(payload.email).strip().lower()
+        if email is not None:
+            user.email = email
 
         if payload.gender is not None:
             if payload.gender not in {"Male", "Female", "Other", "Prefer not to say"}:
@@ -200,6 +209,11 @@ def update_me(
         )
 
         return user
+
+    except IntegrityError:
+        # Someone else took the email between the check above and the save.
+        db.rollback()
+        raise HTTPException(status_code=409, detail=EMAIL_TAKEN)
 
     except Exception:
         db.rollback()
