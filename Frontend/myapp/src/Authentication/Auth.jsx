@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
-import { signInWithPhoneNumber, RecaptchaVerifier } from "firebase/auth";
+import { signInWithPhoneNumber } from "firebase/auth";
 import { auth } from "./firebase";
+import { freshRecaptcha } from "./recaptcha.js";
 import { apiUrl } from "../api/config.js";
 import {
     FaPhone,
@@ -55,13 +56,6 @@ export default function Auth() {
         if (otpSent && !otpVerified) document.getElementById("otp-input")?.focus();
     }, [otpSent, otpVerified]);
 
-    const setupRecaptcha = () => {
-        if (window.recaptchaVerifier) window.recaptchaVerifier.clear();
-        window.recaptchaVerifier = new RecaptchaVerifier(auth, "recaptcha-container", {
-            size: "invisible",
-        });
-    };
-
     const sendOtp = async () => {
         setError("");
         setSuccess("");
@@ -73,11 +67,10 @@ export default function Auth() {
 
         setLoading(true);
         try {
-            setupRecaptcha();
             const result = await signInWithPhoneNumber(
                 auth,
                 normalizePhone(phone),
-                window.recaptchaVerifier
+                freshRecaptcha()
             );
             setConfirmation(result);
             setOtpSent(true);

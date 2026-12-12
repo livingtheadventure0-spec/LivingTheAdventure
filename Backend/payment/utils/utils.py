@@ -100,13 +100,14 @@ def validate_capacity(
         {},
     )
 
-    available = capacity.get(
-        "seats_available",
-        0,
-    )
+    available = int(capacity.get("seats_available") or 0)
 
     if requested_people > available:
         raise HTTPException(
             status_code=400,
-            detail="Not enough seats available.",
+            detail=(
+                "This date is fully booked."
+                if available <= 0
+                else f"Only {available} {'seat is' if available == 1 else 'seats are'} left on this date."
+            ),
         )

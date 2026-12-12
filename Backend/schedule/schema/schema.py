@@ -12,7 +12,9 @@ class EventScheduleCreate(EventScheduleBase):
     schedule_id: Optional[UUID] = None
 
 class EventScheduleUpdate(EventScheduleBase):
-    pass
+    # "Seats left" when the form was opened. If the team didn't change it, bookings
+    # made while the form was open must not be undone by saving.
+    seats_seen: Optional[int] = None
 
 class EventScheduleOut(EventScheduleBase):
     id: int

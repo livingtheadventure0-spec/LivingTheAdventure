@@ -1,19 +1,19 @@
 import { useMemo, useState } from "react";
 import { Check, Copy, MessageCircle } from "lucide-react";
+import API from "../api";
 import { Dialog, Field } from "../components/AdminDialog";
-import { btn, C, inputStyle } from "../components/adminUi";
-import { whatsappLink } from "../Trips/tripText";
+import { btn, C, errorText, inputStyle } from "../components/adminUi";
+import { fmtDay, whatsappLink } from "../Trips/tripText";
 import { EmailButton, EmailStatus } from "./EmailSend";
 import { useVendorEmail } from "./useVendorEmail";
-import { commissionText, dealMessage, eventOffer } from "./vendorText";
-
-const dealOf = (client) => ({ type: client.commission_type || "percent", value: client.commission_value ?? "" });
+import { dealMessage, eventOffer, suggestCode } from "./vendorText";
 
 /**
- * Tell B2B clients about an event: link, price and their own commission. WhatsApp
- * opens one chat at a time, so "Next client" moves down the list.
+ * Share an event with B2B clients: their commission, their own coupon for this event
+ * (till the event date) and the message. WhatsApp opens one chat at a time, so
+ * "Next client" moves down the list.
  */
-export default function SendDealDialog({ clients, firstId, events, departures, eventId, onClose }) {
+export default function SendDealDialog({ clients, firstId, events, departures, eventId, onClose, onShared }) {
   // Events on the website only: ones that can be booked first, newest first.
   const choices = useMemo(() => events
     .filter((e) => e.published)
@@ -22,7 +22,10 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
 
   const [clientId, setClientId] = useState(firstId ?? clients[0].id);
   const [chosen, setChosen] = useState(() => (choices.find((e) => e.event_id === eventId) || choices[0])?.event_id || "");
-  const [deals, setDeals] = useState({}); // changed for this message only, by client
+  const [drafts, setDrafts] = useState({}); // typed but not saved, by "client:event"
+  const [saved, setSaved] = useState({}); // coupons made or stopped here, by "client:event"
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(null); // { key, message }
   const [note, setNote] = useState("");
   const [edited, setEdited] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -30,19 +33,29 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
 
   const client = clients.find((c) => c.id === clientId) || clients[0];
   const event = choices.find((e) => e.event_id === chosen);
-  const deal = deals[client.id] || dealOf(client);
-  // Their coupon gives the saved commission, so it can't go with a different one.
-  const changed = deal.type !== client.commission_type || Number(deal.value) !== client.commission_value;
-  const code = client.coupon?.is_active && !changed ? client.coupon.code : "";
-  const text = edited ?? (event ? dealMessage(event, event.offer, client, deal, note, code) : "");
+  const key = `${client.id}:${chosen}`;
+  const share = key in saved ? saved[key] : client.shares.find((x) => x.event_id === chosen);
+  const live = share?.status === "active";
+  // The coupon as saved, or what a new one starts with: usual commission, till the last trip date.
+  const start = {
+    type: share?.commission_type || client.commission_type || "percent",
+    value: share?.commission_value ?? client.commission_value ?? "",
+    ends_on: live ? share.ends_on : event?.offer.lastDay || "",
+  };
+  const deal = { ...start, ...drafts[key] };
+  const taken = [...clients.flatMap((c) => c.shares), ...Object.values(saved).filter(Boolean)].map((x) => x.code);
+  const code = drafts[key]?.code ?? share?.code ?? (event ? suggestCode(client, event, deal.value, taken) : "");
+  const changed = live && (deal.type !== share.commission_type || Number(deal.value) !== share.commission_value || deal.ends_on !== share.ends_on || code !== share.code);
+  // Only a saved coupon goes in the message, never one that doesn't work yet.
+  const text = edited ?? (event ? dealMessage(event, event.offer, client, deal, note, live && !changed ? share : null) : "");
 
   const mail = useVendorEmail(client, `New event: ${event?.title || ""}`, text);
 
   // Changing anything above writes the message again, so hand edits are dropped.
   const change = (fn) => { fn(); setEdited(null); setCopied(false); };
-  const setDeal = (key, value) => change(() => setDeals((d) => ({ ...d, [client.id]: { ...deal, [key]: value } })));
+  const setDeal = (field, v) => change(() => { setFailed(null); setDrafts((d) => ({ ...d, [key]: { ...d[key], [field]: v } })); });
   const isOpened = (c) => opened.includes(`${c.id}:${chosen}`);
-  const markOpened = () => setOpened((list) => (isOpened(client) ? list : [...list, `${client.id}:${chosen}`]));
+  const markOpened = () => setOpened((list) => (isOpened(client) ? list : [...list, key]));
   const next = clients[(clients.indexOf(client) + 1) % clients.length];
 
   const copy = async () => {
@@ -58,6 +71,27 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
       : deal.type === "fixed" && event?.offer.prices && value >= event.offer.prices[0] ? "This commission is as much as the price. Please check it."
         : "";
   const ready = Boolean(event) && !problem;
+
+  const run = async (call, result) => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      const { data } = await call();
+      change(() => {
+        setSaved((all) => ({ ...all, [key]: result(data) }));
+        setDrafts((d) => ({ ...d, [key]: undefined }));
+      });
+      onShared();
+    } catch (err) {
+      setFailed({ key, message: errorText(err, "Couldn't save the coupon.") });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const saveCoupon = () => run(() => API.put(`/vendors/${client.id}/shares`, {
+    event_id: chosen, code, commission_type: deal.type, commission_value: value, ends_on: deal.ends_on,
+  }), (data) => data);
+  const stopCoupon = () => run(() => API.delete(`/vendors/${client.id}/shares/${share.id}`), () => (share.bookings ? { ...share, status: "paused" } : null));
   const linkStyle = (kind, extra = {}) => ({ ...btn(kind), textDecoration: "none", justifyContent: "center", ...extra, ...(ready ? {} : { opacity: 0.45, pointerEvents: "none" }) });
 
   return (
@@ -89,8 +123,36 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
               <input type="number" min="0" step="any" value={deal.value} onChange={(e) => setDeal("value", e.target.value)} style={inputStyle} />
             </Field>
           </div>
-          {problem ? <p role="alert" style={{ margin: "-4px 0 0", fontSize: 13, color: C.red }}>{problem}</p>
-            : changed && <p style={{ margin: "-4px 0 0", fontSize: 12, color: C.muted }}>Changed for this message only. {client.name}&apos;s saved commission stays {commissionText(client.commission_type, client.commission_value)}.{client.coupon?.is_active ? " Their coupon code is left out, because it gives the saved commission." : ""}</p>}
+          {problem && <p role="alert" style={{ margin: "-4px 0 0", fontSize: 13, color: C.red }}>{problem}</p>}
+
+          {event && (
+            <section aria-label="Coupon for this event" style={{ border: `1px solid ${C.border}`, borderRadius: 10, padding: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "baseline", marginBottom: 10 }}>
+                <strong style={{ fontSize: 13 }}>Coupon for this event</strong>
+                <span role="status" style={{ fontSize: 12, fontWeight: 700, color: live ? "var(--bk-green)" : C.muted }}>
+                  {live ? `On till ${fmtDay(share.ends_on)}` : share?.status === "expired" ? `Ended on ${fmtDay(share.ends_on)}` : share ? "Stopped" : "Not made yet"}
+                </span>
+              </div>
+              <div className="deal-coupon" style={{ display: "grid", gridTemplateColumns: "3fr 2fr", gap: 12 }}>
+                <Field label={share?.bookings ? "Code (used, so it can't change)" : "Code"}>
+                  <input value={code} disabled={Boolean(share?.bookings)} maxLength={30} autoCapitalize="characters" autoComplete="off" spellCheck={false}
+                    onChange={(e) => setDeal("code", e.target.value.toUpperCase().replace(/\s+/g, ""))} style={{ ...inputStyle, fontWeight: 700 }} />
+                </Field>
+                <Field label="Works till (event date)">
+                  <input type="date" value={deal.ends_on} onChange={(e) => setDeal("ends_on", e.target.value)} style={inputStyle} />
+                </Field>
+              </div>
+              <p style={{ margin: "10px 0 0", fontSize: 12, lineHeight: 1.5, color: C.muted }}>
+                Only {client.name} can use it, only on this event, for as many bookings as they want. The commission comes off when they pay, so don&apos;t pay it again later.
+              </p>
+              {failed?.key === key && <p role="alert" style={{ margin: "10px 0 0", fontSize: 13, color: C.red }}>{failed.message}</p>}
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 12 }}>
+                {(!live || changed) && <button type="button" onClick={saveCoupon} disabled={busy || Boolean(problem) || !code || !deal.ends_on} style={btn("primary")}>{busy ? "Saving…" : live ? "Save changes" : share ? "Turn on again" : "Make coupon"}</button>}
+                {live && <button type="button" onClick={stopCoupon} disabled={busy} style={{ ...btn(), color: C.red }}>Stop coupon</button>}
+                {(!live || changed) && <span style={{ fontSize: 12, color: C.muted }}>{live ? "Save to put the code back in the message." : "Then the code is added to the message."}</span>}
+              </div>
+            </section>
+          )}
 
           <Field label="Extra note (optional)">
             <input value={note} onChange={(e) => change(() => setNote(e.target.value))} placeholder="e.g. Deal is valid till 31 December" style={inputStyle} />
@@ -114,6 +176,7 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
         @media (max-width: 560px) {
           .deal-grid { grid-template-columns: 1fr 1fr !important }
           .deal-grid > :first-child { grid-column: 1 / -1 }
+          .deal-coupon { grid-template-columns: 1fr !important }
           .deal-footer > * { margin-right: 0 !important }
           .deal-footer > a { padding: 12px !important }
           .deal-footer > a:last-child { grid-column: 1 / -1 }

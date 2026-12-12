@@ -1,6 +1,6 @@
 // The messages sent from the Vendors page: a trip date's details for a vendor or
 // driver, and a new event's deal for a B2B client.
-import { fmtDayTime, tripDates } from "../Trips/tripText";
+import { fmtDay, fmtDayTime, tripDates } from "../Trips/tripText";
 
 const people = (n) => `${n} ${n === 1 ? "person" : "people"}`;
 
@@ -67,20 +67,24 @@ export function commissionText(type, value) {
 export function eventOffer(event, departures) {
   const dates = departures.filter((d) => d.event_id === event.event_id && d.prices);
   const prices = dates.length ? [Math.min(...dates.map((d) => d.prices[0])), Math.max(...dates.map((d) => d.prices[1]))] : null;
-  return { dates, prices };
+  const lastDay = dates.map((d) => String(d.start_datetime).slice(0, 10)).sort().pop() || ""; // the last trip that can be booked
+  return { dates, prices, lastDay };
 }
 
-/** A first idea for a B2B client's coupon code: "Sample Travels" -> "SAMPLETRAV10". */
-export function suggestCode(name, value) {
-  const word = name.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
-  return word ? `${word}${Math.round(Number(value)) || "B2B"}` : "";
+/** A first idea for a client's coupon on one event: "Sample Travels" + "Kalu Waterfall" = "SAMPLE-KALU10". */
+export function suggestCode(client, event, value, taken = []) {
+  const word = (text) => (text.toUpperCase().split(/[^A-Z0-9]+/).find((w) => /^[A-Z]{3,}$/.test(w)) || "").slice(0, 10);
+  const base = `${[word(client.name) || "B2B", word(event.title) || `EVENT${event.page_id}`].join("-")}${Math.round(Number(value)) || ""}`;
+  let code = base;
+  for (let n = 2; taken.includes(code); n += 1) code = `${base}-${n}`;
+  return code;
 }
 
 /**
  * "We launched this event, here is your deal": for one B2B client. `deal` = { type, value }.
- * With `code` (their own coupon) the commission comes off when they book on the website.
+ * With `coupon` ({ code, ends_on }, theirs for this event) the commission comes off when they book on the website.
  */
-export function dealMessage(event, offer, client, deal, note = "", code = "") {
+export function dealMessage(event, offer, client, deal, note = "", coupon = null) {
   const lines = [
     `Hello ${(client.contact_name || client.name).trim()},`,
     "We have launched a new event:",
@@ -94,7 +98,7 @@ export function dealMessage(event, offer, client, deal, note = "", code = "") {
     lines.push(`*Price:* ${range(offer.prices)} per person`);
   }
   const value = Number(deal.value) || 0;
-  const earns = code ? "off" : "commission";
+  const earns = coupon ? "off" : "commission";
   if (value > 0) {
     lines.push("", "*Your deal*");
     if (deal.type === "percent") {
@@ -104,12 +108,17 @@ export function dealMessage(event, offer, client, deal, note = "", code = "") {
       lines.push(`₹${value.toLocaleString("en-IN")} ${earns} for each person you book`);
     }
   }
-  if (code) {
-    lines.push("", `*Your coupon code:* ${code}`, `Open the link, sign in with ${client.phone} and use the code when you pay. It works only on your account.`);
+  if (coupon) {
+    lines.push(
+      "",
+      `*Your coupon code:* ${coupon.code}`,
+      `*Valid till:* ${fmtDay(coupon.ends_on)}`,
+      `Open the link, sign in with ${client.phone} and use the code when you pay. It works only on your account and only for this event. You can book as many times as you want.`,
+    );
   }
   if (note.trim()) lines.push("", note.trim());
   lines.push("", `*Event link:* ${eventPageLink(event)}`, "");
-  if (!code) lines.push("To book for your clients, reply to this message.");
+  if (!coupon) lines.push("To book for your clients, reply to this message.");
   lines.push("Team Living The Adventure");
   return lines.join("\n");
 }

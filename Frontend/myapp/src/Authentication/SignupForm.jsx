@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
-import { signInWithPhoneNumber, RecaptchaVerifier } from "firebase/auth";
+import { signInWithPhoneNumber } from "firebase/auth";
 import { auth } from "./firebase";
+import { freshRecaptcha } from "./recaptcha.js";
 import { apiUrl } from "../api/config.js";
 import { FaUser, FaPhone, FaKey, FaSpinner, FaCheckCircle, FaArrowRight } from "react-icons/fa";
 import Logo from "../components/Common/Logo/logo.jsx";
@@ -46,17 +47,6 @@ export default function Signup() {
         throw new Error("Enter valid Indian phone number");
     };
 
-    const setupRecaptcha = () => {
-        if (window.recaptchaVerifier) {
-            window.recaptchaVerifier.clear();
-        }
-        window.recaptchaVerifier = new RecaptchaVerifier(
-            auth,
-            "recaptcha-container",
-            { size: "invisible" }
-        );
-    };
-
     const sendOtp = async () => {
         try {
             setError("");
@@ -80,12 +70,10 @@ export default function Signup() {
                 return;
             }
 
-            setupRecaptcha();
-
             const confirmationResult = await signInWithPhoneNumber(
                 auth,
                 normalizePhone(form.phone),
-                window.recaptchaVerifier
+                freshRecaptcha()
             );
 
             setConfirmation(confirmationResult);

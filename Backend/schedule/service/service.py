@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session
 from uuid import uuid4
 from schedule.model.model import EventSchedule
 from schedule.schema.schema import EventScheduleCreate, EventScheduleUpdate
+from schedule.seats import lock_date, seats_left, with_seats
 
 def get_event_schedules(db: Session, skip: int = 0, limit: int = 50):
     return db.query(EventSchedule).offset(skip).limit(limit).all()
@@ -26,7 +27,12 @@ def create_event_schedule(db: Session, payload: EventScheduleCreate):
     return db_schedule
 
 def update_event_schedule(db: Session, db_schedule: EventSchedule, payload: EventScheduleUpdate):
-    db_schedule.schedule_data = payload.schedule_data
+    lock_date(db, EventSchedule.id == db_schedule.id)  # refreshes db_schedule too
+    data = payload.schedule_data
+    now = seats_left(db_schedule.schedule_data)
+    if now is not None and payload.seats_seen is not None and seats_left(data) == payload.seats_seen:
+        data = with_seats(data, now)
+    db_schedule.schedule_data = data
     db_schedule.status = payload.status
     db.commit()
     db.refresh(db_schedule)

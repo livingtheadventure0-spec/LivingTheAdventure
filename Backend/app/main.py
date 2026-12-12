@@ -65,6 +65,8 @@ _COLUMN_UPGRADES = (
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMP",
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cancel_reason VARCHAR",
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cancelled_by VARCHAR",
+    # Seats a booking took off its date (see schedule/seats.py).
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS seats_held INTEGER",
     "ALTER TABLE payments ADD COLUMN IF NOT EXISTS refund_id VARCHAR",
     "ALTER TABLE payments ADD COLUMN IF NOT EXISTS refunded_amount DOUBLE PRECISION",
     "ALTER TABLE payments ADD COLUMN IF NOT EXISTS refunded_at TIMESTAMP",

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 from typing import List
 from uuid import UUID
@@ -23,6 +23,7 @@ from schedule.schema.schema import (
 )
 
 from admin.service.access import require_area
+from schedule.seats import seats_left
 from logs.service.service import create_user_action_log
 
 
@@ -91,6 +92,14 @@ def read_event_schedules_by_event_id(
         )
 
     return schedules
+
+
+@router.get("/seats/{event_id}")
+def read_seats_left(event_id: UUID, response: Response, db: Session = Depends(get_db)):
+    """Seats left on each date right now. The dates themselves come from a saved
+    copy (see app/cache.py), which can be hours old."""
+    response.headers["Cache-Control"] = "no-store"
+    return {str(s.schedule_id): seats_left(s.schedule_data) for s in get_event_schedules_by_event_id(db, event_id)}
 
 
 @router.get(

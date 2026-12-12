@@ -3,7 +3,6 @@ import { Trash2 } from "lucide-react";
 import API from "../api";
 import { Dialog, Field } from "../components/AdminDialog";
 import { btn, C, errorText, inputStyle } from "../components/adminUi";
-import { commissionText, suggestCode } from "./vendorText";
 
 const SERVICES = ["Stay / hotel", "Food", "Transport", "Equipment", "Local guide", "Activity", "Photography", "Other"];
 const EMPTY = {
@@ -15,10 +14,6 @@ const EMPTY = {
 export default function VendorForm({ vendor, events, onClose, onSaved }) {
   const isNew = !vendor.id;
   const [form, setForm] = useState(() => ({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, vendor[k] ?? EMPTY[k]])) }));
-  // B2B: their own coupon code. A new client starts with one, named after them.
-  const coupon = vendor.coupon;
-  const [couponOn, setCouponOn] = useState(isNew || Boolean(coupon?.is_active));
-  const [typedCode, setTypedCode] = useState(coupon?.code ?? null);
   const [eventSearch, setEventSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -28,8 +23,6 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
   const isDriver = form.kind === "driver";
   const isB2B = form.kind === "b2b";
   const word = isDriver ? "driver" : isB2B ? "B2B client" : "vendor";
-  const code = typedCode ?? suggestCode(form.name, form.commission_value);
-  const deal = commissionText(form.commission_type, form.commission_value);
   const percent = form.commission_type === "percent";
   const services = !form.service || SERVICES.includes(form.service) ? SERVICES : [form.service, ...SERVICES];
   const shownEvents = events.filter((e) => e.title.toLowerCase().includes(eventSearch.trim().toLowerCase()));
@@ -40,11 +33,10 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
   const save = async (e) => {
     e.preventDefault();
     if (form.phone.replace(/\D/g, "").length < 10) { setError("Enter a 10-digit mobile number."); return; }
-    if (isB2B && couponOn && !/^[A-Z0-9_-]{3,30}$/.test(code)) { setError("Use 3 to 30 letters or numbers for the coupon code."); return; }
     setBusy(true);
     setError("");
     try {
-      const payload = { ...form, seats: form.seats === "" ? null : Number(form.seats), commission_value: isB2B ? Number(form.commission_value) : null, commission_type: isB2B ? form.commission_type : null, coupon_on: isB2B && couponOn, coupon_code: code || null };
+      const payload = { ...form, seats: form.seats === "" ? null : Number(form.seats), commission_value: isB2B ? Number(form.commission_value) : null, commission_type: isB2B ? form.commission_type : null };
       if (isNew) await API.post("/vendors", payload);
       else await API.put(`/vendors/${vendor.id}`, payload);
       onSaved();
@@ -116,26 +108,9 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
         </div>
 
         {isB2B && (
-          <div style={{ marginTop: 16, padding: 14, border: `1px solid ${C.border}`, borderRadius: 10 }}>
-            <label style={{ display: "flex", gap: 10, alignItems: "start", fontSize: 13, cursor: "pointer" }}>
-              <input type="checkbox" checked={couponOn} onChange={(e) => setCouponOn(e.target.checked)} style={{ marginTop: 2, width: 16, height: 16, flexShrink: 0 }} />
-              <span><strong>Own coupon code</strong>
-                <span style={{ display: "block", fontSize: 12, color: C.muted, marginTop: 2, lineHeight: 1.5 }}>
-                  They book on the website and {deal ? <>pay <strong>{deal.replace(" per person", "")} less for each person</strong></> : "their commission comes off the price"}. It works only when signed in with the mobile number above.
-                </span>
-              </span>
-            </label>
-            {couponOn && (
-              <div style={{ marginTop: 12 }}>
-                <Field label={coupon?.uses > 0 ? `Code (used ${coupon.uses} ${coupon.uses === 1 ? "time" : "times"}, so it can't change)` : "Code"}>
-                  <input value={code} disabled={coupon?.uses > 0} maxLength={30} autoCapitalize="characters" autoComplete="off" spellCheck={false}
-                    onChange={(e) => setTypedCode(e.target.value.toUpperCase().replace(/\s+/g, ""))} placeholder="e.g. SAMPLE10"
-                    style={{ ...inputStyle, fontWeight: 700, letterSpacing: ".04em" }} />
-                </Field>
-                <p style={{ margin: "8px 0 0", fontSize: 12, color: C.muted }}>Don&apos;t pay this commission again later: it is already off the price.</p>
-              </div>
-            )}
-          </div>
+          <p style={{ margin: "16px 0 0", padding: "10px 12px", borderRadius: 10, background: "var(--bk-soft)", fontSize: 13, lineHeight: 1.5, color: C.muted }}>
+            This is their usual commission. To share an event, click <strong>Send event deal</strong> on their card: each event gets its own coupon.
+          </p>
         )}
 
         {!isB2B && <fieldset style={{ border: 0, margin: "16px 0 0", padding: 0, minWidth: 0 }}>
