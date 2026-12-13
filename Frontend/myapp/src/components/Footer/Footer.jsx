@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
     FaInstagram,
     FaWhatsapp,
+    FaYoutube,
     FaPhone,
     FaLocationDot,
     FaEnvelope,
@@ -19,6 +20,7 @@ const WHATSAPP_URL = "https://wa.me/919307785807";
 const EMAIL = "info@livingtheadventure.in";
 const INSTAGRAM_URL = "https://www.instagram.com/living__the__adventure/";
 const INSTAGRAM_HANDLE = "@living__the__adventure";
+const YOUTUBE_URL = "https://www.youtube.com/@livingtheadventureofficial";
 
 const ADDRESS =
     "Benkar Nagar, Dhayari, Pune, Khadewadi, Maharashtra 411041, India";
@@ -110,6 +112,16 @@ const Footer = () => {
                                 className={socialLinkClass}
                             >
                                 <FaInstagram aria-hidden="true" className="text-base" />
+                            </a>
+
+                            <a
+                                href={YOUTUBE_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="Watch Living The Adventure on YouTube"
+                                className={socialLinkClass}
+                            >
+                                <FaYoutube aria-hidden="true" className="text-base" />
                             </a>
 
                             <a

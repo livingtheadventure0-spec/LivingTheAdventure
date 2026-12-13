@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FaEnvelope, FaPhone, FaMapMarkerAlt, FaCheckCircle, FaInstagram } from "react-icons/fa";
+import { FaEnvelope, FaPhone, FaMapMarkerAlt, FaCheckCircle, FaInstagram, FaYoutube } from "react-icons/fa";
 import { Link } from "react-router-dom";
 import { FaChevronRight } from "react-icons/fa";
 import Footer from "../Footer/Footer";
@@ -96,6 +96,19 @@ export default function ContactUs() {
                                         @living__the__adventure
                                     </a>
                                     <p className="text-xs text-gray-600 mt-0.5">Trip photos, reels and new dates</p>
+                                </div>
+                            </div>
+
+                            <div className="flex items-start gap-3">
+                                <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center shrink-0 mt-0.5">
+                                    <FaYoutube className="text-gray-400 text-sm" />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-xs text-gray-500 uppercase tracking-wider mb-0.5">YouTube</p>
+                                    <a href="https://www.youtube.com/@livingtheadventureofficial" target="_blank" rel="noopener noreferrer" className="block text-sm text-gray-300 [overflow-wrap:anywhere] hover:text-white transition-colors">
+                                        @livingtheadventureofficial
+                                    </a>
+                                    <p className="text-xs text-gray-600 mt-0.5">Videos from our trips</p>
                                 </div>
                             </div>
 
