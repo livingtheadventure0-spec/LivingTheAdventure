@@ -148,6 +148,9 @@ def key_from_url(value: str | None) -> str | None:
     parsed = urlparse(str(value).split("?", 1)[0])
     host = parsed.hostname or ""
     path = unquote(parsed.path.lstrip("/"))
+    # The admin form gets media links with our CloudFront address and saves them back.
+    if host and host == urlparse(media_cdn_url()).hostname:
+        return path or None
     for name, region in _known_buckets():
         if host in (f"{name}.s3.{region}.amazonaws.com", f"{name}.s3.amazonaws.com"):
             return path or None
