@@ -33,6 +33,7 @@ import {
 
 import { useAuth } from "../../context/AuthContext.jsx";
 import { preferWebp } from "../Common/webp.js";
+import { bookingClosed } from "../../utils/bookingWindow.js";
 import TripReviews from "../Reviews/TripReviews.jsx";
 
 
@@ -51,7 +52,7 @@ function EventDetail() {
         if (pdfState === "loading") return;
         setPdfState("loading");
         try {
-            await downloadEventPdf(event, eventSchedules.length ? eventSchedules : eventSchedule);
+            await downloadEventPdf(event, openDates.length ? openDates : eventSchedule);
             sessionStorage.removeItem(PDF_RETRY_KEY);
             setPdfState("idle");
         } catch (error) {
@@ -77,6 +78,18 @@ function EventDetail() {
 
     const [eventSchedule, setEventSchedule] = useState(null);
     const [eventSchedules, setEventSchedules] = useState([]);
+
+    // Booking closes 1 hour before departure, also while the page is open.
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        const timer = setInterval(() => setNow(Date.now()), 20_000);
+        return () => clearInterval(timer);
+    }, []);
+    const isClosed = (item) => bookingClosed(item?.schedule_data, now);
+    const openDates = eventSchedules.filter((item) => !isClosed(item));
+    // Closed dates stay visible (marked closed) until the trip starts; running trips only when nothing else is left.
+    const notStarted = eventSchedules.filter((item) => !isClosed(item) || new Date(item.schedule_data.basic_details.start_datetime).getTime() > now);
+    const shownDates = notStarted.length ? notStarted : eventSchedules;
 
     // After the reload above: make the PDF the customer asked for.
     const pdfRetryDone = useRef(false);
@@ -298,6 +311,7 @@ function EventDetail() {
                 setEventSchedule((current) =>
                     schedules.find((item) => item.schedule_id === current?.schedule_id)
                     || schedules.find((item) => item.schedule_id === wantedDate)
+                    || schedules.find((item) => !bookingClosed(item.schedule_data))
                     || schedules[0]
                     || null
                 );
@@ -422,6 +436,7 @@ function EventDetail() {
     // The team sets seats in admin; 0 = this date is full (booking form becomes "Notify me").
     const selectedSeats = capacityPricing?.seats_available;
     const selectedFull = selectedSeats !== null && selectedSeats !== undefined && selectedSeats !== "" && Number(selectedSeats) <= 0;
+    const selectedClosed = isClosed(eventSchedule);
 
 
     // =========================================================
@@ -805,7 +820,7 @@ function EventDetail() {
 
                             <>
 
-                                {!selectedFull && <div className="rounded-xl border border-neutral-700 bg-neutral-900 p-4 sm:flex sm:items-start sm:gap-3">
+                                {!selectedFull && !selectedClosed && <div className="rounded-xl border border-neutral-700 bg-neutral-900 p-4 sm:flex sm:items-start sm:gap-3">
                                     <div className="mb-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-neutral-600 bg-neutral-800 text-white sm:mb-0" aria-hidden="true">
                                         <span className="text-lg font-bold">!</span>
                                     </div>
@@ -842,7 +857,7 @@ function EventDetail() {
 
                                 />
 
-                                {eventSchedules.length > 1 && (
+                                {(shownDates.length > 1 || (selectedClosed && openDates.length > 0)) && (
                                     <section
                                         aria-label="Choose departure date"
                                         className="rounded-2xl border border-white/10 bg-neutral-900/60 px-4 py-4 sm:px-5"
@@ -852,11 +867,11 @@ function EventDetail() {
                                                 <h3 className="text-base font-semibold text-white">Upcoming departures</h3>
                                                 <p className="mt-1 text-sm text-neutral-400">Choose the date that suits you.</p>
                                             </div>
-                                            <span className="text-xs text-neutral-500">{eventSchedules.length} available dates</span>
+                                            <span className="text-xs text-neutral-500">{openDates.length} available {openDates.length === 1 ? "date" : "dates"}</span>
                                         </div>
 
                                         <div className="flex flex-wrap gap-2.5">
-                                            {eventSchedules.map((item) => {
+                                            {shownDates.map((item) => {
                                                 const details = item.schedule_data?.basic_details || {};
                                                 const start = new Date(details.start_datetime);
                                                 const end = new Date(details.end_datetime);
@@ -882,7 +897,9 @@ function EventDetail() {
                                                         <span className="min-w-0">
                                                             <span className="block text-sm font-medium text-white">{start.toLocaleDateString("en-IN", { weekday: "long" })}</span>
                                                             <span className="mt-0.5 block text-xs text-neutral-400">
-                                                                {dateFull
+                                                                {isClosed(item)
+                                                                    ? <span className="font-medium text-neutral-300">Booking closed</span>
+                                                                    : dateFull
                                                                     ? <span className="font-medium text-neutral-300">Full · get notified</span>
                                                                     : <>{Math.max(1, Math.round((end - start) / 86400000))} day{Math.max(1, Math.round((end - start) / 86400000)) === 1 ? "" : "s"}</>}
                                                             </span>
@@ -918,7 +935,9 @@ function EventDetail() {
                                         navigate
                                     }
 
-                                    otherDates={eventSchedules.length > 1}
+                                    closed={selectedClosed}
+
+                                    otherDates={openDates.some((item) => item.schedule_id !== eventSchedule.schedule_id)}
 
                                     onSeatsChanged={refreshSeats}
 
@@ -1053,7 +1072,7 @@ function EventDetail() {
                                 onClick={() => document.getElementById("event-booking-section")?.scrollIntoView({ behavior: "smooth", block: "start" })}
                                 className="shrink-0 rounded-full bg-white px-5 py-3 text-sm font-semibold text-black transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black sm:min-w-40 sm:px-8"
                             >
-                                {selectedFull ? <><span className="sm:hidden">Notify me</span><span className="hidden sm:inline">Get notified</span></> : "Book Now"}
+                                {selectedClosed ? (openDates.length ? "Other dates" : "Booking closed") : selectedFull ? <><span className="sm:hidden">Notify me</span><span className="hidden sm:inline">Get notified</span></> : "Book Now"}
                             </button>
                         </div>
                     </div>
@@ -1062,7 +1081,7 @@ function EventDetail() {
 
 
             {shareOpen && (
-                <ShareSheet event={event} schedules={eventSchedules} onClose={closeShare} />
+                <ShareSheet event={event} schedules={openDates} onClose={closeShare} />
             )}
 
         </div>

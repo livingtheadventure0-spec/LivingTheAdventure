@@ -9,6 +9,8 @@ from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from typing import Iterable, Optional
 
+from schedule.booking_window import booking_closed
+
 IST = timezone(timedelta(hours=5, minutes=30))
 
 # WhatsApp only shows a large preview image when the file is small.
@@ -60,7 +62,7 @@ def format_duration(days, nights) -> str:
 def next_departure(schedules: Iterable, now: Optional[datetime] = None):
     """Return (start_datetime, lowest_price) for the soonest active future schedule.
 
-    Mirrors the event page: only active schedules whose end time has not passed.
+    Mirrors the event page: only active schedules that can still be booked.
     The lowest price is taken across all active future schedules.
     """
     now = now or datetime.now(timezone.utc)
@@ -73,8 +75,7 @@ def next_departure(schedules: Iterable, now: Optional[datetime] = None):
         data = getattr(schedule, "schedule_data", None) or {}
         basic = data.get("basic_details") or {}
         start = _parse_datetime(basic.get("start_datetime"))
-        end = _parse_datetime(basic.get("end_datetime")) or start
-        if not start or not end or end < now:
+        if not start or booking_closed(data, now):
             continue
         if soonest is None or start < soonest:
             soonest = start

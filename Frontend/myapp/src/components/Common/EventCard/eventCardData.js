@@ -3,6 +3,7 @@ import axios from "axios";
 import { apiUrl } from "../../../api/config.js";
 import { peek, shared } from "../../../api/shared.js";
 import { preferWebp } from "../webp.js";
+import { bookingClosed } from "../../../utils/bookingWindow.js";
 
 // Booking status shown on each card, in the order the page lists them.
 export const STATUS = {
@@ -27,8 +28,7 @@ async function loadScheduleSummary() {
         if (String(schedule?.status || "active").toLowerCase() !== "active") continue;
         const details = schedule?.schedule_data || {};
         const start = new Date(details.basic_details?.start_datetime);
-        const end = new Date(details.basic_details?.end_datetime || details.basic_details?.start_datetime);
-        if (Number.isNaN(start.getTime()) || end.getTime() < now) continue;
+        if (Number.isNaN(start.getTime()) || bookingClosed(details, now)) continue;
         const entry = summary.get(schedule.event_id) || { next: null, price: null, cities: new Set() };
         if (!entry.next || start < entry.next) entry.next = start;
         for (const pickup of details.pickups || []) {

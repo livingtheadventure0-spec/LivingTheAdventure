@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
     FaInstagram,
@@ -9,6 +10,7 @@ import {
     FaArrowUp,
     FaDownload,
 } from "react-icons/fa6";
+import { loadServices, peekServices } from "../Development/development.js";
 import { isInstalled, openInstallDialog } from "../../utils/installApp.js";
 
 const PHONE_NUMBER = "+919307785807";
@@ -44,7 +46,6 @@ const footerSections = [
         title: "Explore",
         links: [
             { label: "Upcoming dates", to: "/events" },
-            { label: "Camps & adventure parks", to: "/development" },
             { label: "Help Center", to: "/help" },
             { label: "Share Feedback", to: "/contact-us" },
         ],
@@ -53,6 +54,31 @@ const footerSections = [
 
 const socialLinkClass =
     "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 text-gray-300 transition-colors hover:border-white hover:bg-white hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
+
+/** What we do besides trips, with a link to every service the team has published. */
+function DevelopmentLinks() {
+    const [services, setServices] = useState(() => peekServices()?.services || []);
+
+    useEffect(() => {
+        let active = true;
+        loadServices().then((data) => { if (active) setServices(data.services || []); }).catch(() => { /* the main link still works */ });
+        return () => { active = false; };
+    }, []);
+
+    const link = "inline-block py-1 text-sm leading-5 underline-offset-4 transition-colors hover:text-white hover:underline";
+    return (
+        <section aria-labelledby="footer-development" className="mt-8 border-t border-white/10 pt-6 sm:mt-9 sm:pt-7">
+            <h3 id="footer-development" className="text-xs font-semibold uppercase tracking-[0.14em] text-white sm:text-sm">Development</h3>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-300">
+                We also design and build adventure parks, and run school camps, team days and training workshops.
+            </p>
+            <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1">
+                {services.map((s) => <li key={s.slug}><Link to={`/development/${s.slug}`} className={`${link} text-gray-400`}>{s.name}</Link></li>)}
+                <li><Link to="/development" className={`${link} font-semibold text-white`}>See all services</Link></li>
+            </ul>
+        </section>
+    );
+}
 
 const Footer = () => {
     return (
@@ -143,6 +169,8 @@ const Footer = () => {
                         </section>
                     ))}
                 </div>
+
+                <DevelopmentLinks />
 
                 {/* BOTTOM ROW: Contact and bookings */}
                 <section className="mt-8 border-t border-white/10 pt-6 sm:mt-9 sm:pt-7">

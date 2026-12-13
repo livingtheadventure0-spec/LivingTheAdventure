@@ -14,6 +14,7 @@ import BookingSummary from "./BookingSummary.jsx";
 import CouponBox from "./CouponBox.jsx";
 import PayPlanChoice from "./PayPlanChoice.jsx";
 import PaymentButton from "./PaymentButton.jsx";
+import BookingClosedCard from "./BookingClosedCard.jsx";
 
 import { calculateDiscount, money, partPlan } from "../utils/pricing.js";
 import { fetchPartSettings } from "../utils/payment.js";
@@ -30,6 +31,7 @@ function BookingSection({
     schedule,
     user,
     navigate,
+    closed = false,
     otherDates = false,
     onSeatsChanged,
 }) {
@@ -248,6 +250,16 @@ function BookingSection({
             onClose={closeTicket}
         />
     );
+
+    // A payment already under way may finish; the server decides.
+    if (closed && !paymentLoading) {
+        return (
+            <>
+                {ticket}
+                <BookingClosedCard schedule={schedule} otherDates={otherDates} />
+            </>
+        );
+    }
 
     if (isFull) {
         return (
