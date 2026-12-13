@@ -3,6 +3,10 @@ import CategoryRoller from "../../Common/Roller/CategoryRoller";
 import { fetchScheduleSummary, peekScheduleSummary, toCardEvent } from "../EventCard/eventCardData.js";
 import { preferWebp } from "../webp.js";
 
+// Row names typed in admin that mean the same thing share one row on the home page.
+const SAME_ROW = { trip: "Tours", trips: "Tours", tour: "Tours", tours: "Tours" };
+const rowName = (label) => SAME_ROW[(label || "").trim().toLowerCase()] || label;
+
 const EventCollection = ({ heroType, data = [], favourites, onToggleFavourite }) => {
     // Category pages (Adventure, Trek, ...) use the same cards as View All,
     // with price and next date from the schedules. The home page keeps its posters.
@@ -37,7 +41,7 @@ const EventCollection = ({ heroType, data = [], favourites, onToggleFavourite })
         return data.reduce((acc, item) => {
             let type;
             if (heroType == "home") {
-                type = item.label;
+                type = rowName(item.label);
             } else {
                 type = item.state;
             }
