@@ -171,9 +171,20 @@ def google_text(event, schedules: Iterable = (), now: Optional[datetime] = None)
     return title, description
 
 
+def _on_sale_since(schedules: Iterable, start: datetime) -> Optional[datetime]:
+    """When the date starting at `start` was put on the website (saved in UTC)."""
+    for schedule in schedules or []:
+        basic = (getattr(schedule, "schedule_data", None) or {}).get("basic_details") or {}
+        created = getattr(schedule, "created_at", None)
+        if created and _parse_datetime(basic.get("start_datetime")) == start:
+            return created if created.tzinfo else created.replace(tzinfo=timezone.utc)
+    return None
+
+
 def event_structured_data(event, schedules: Iterable, url: str, image: str = "",
                           now: Optional[datetime] = None) -> Optional[dict]:
     """schema.org Event for Google (dates, place, price). None when no upcoming date."""
+    schedules = list(schedules or [])
     start, end = next_window(schedules, now)
     if not start:
         return None
@@ -194,6 +205,8 @@ def event_structured_data(event, schedules: Iterable, url: str, image: str = "",
             "address": {"@type": "PostalAddress", "addressLocality": location, "addressCountry": "IN"},
         },
         "organizer": {"@type": "Organization", "name": SITE_NAME, "url": "https://www.livingtheadventure.in"},
+        # Our own trek leaders run every event.
+        "performer": {"@type": "Organization", "name": SITE_NAME},
         "url": url,
     }
     if image:
@@ -206,6 +219,9 @@ def event_structured_data(event, schedules: Iterable, url: str, image: str = "",
             "availability": "https://schema.org/InStock",
             "url": url,
         }
+        on_sale = _on_sale_since(schedules, start)
+        if on_sale:
+            data["offers"]["validFrom"] = on_sale.astimezone(IST).isoformat(timespec="seconds")
     return data
 
 

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "../Authentication/firebase";
 import { forgetPush } from "../utils/push.js";
+import FirstPhoto from "../first/FirstPhoto.jsx";
 
 const AuthContext = createContext();
 
@@ -67,7 +68,7 @@ export function AuthProvider({ children }) {
 
     return (
         <AuthContext.Provider value={{ user, logout }}>
-            {!loading && children}
+            {loading ? <FirstPhoto /> : children}
         </AuthContext.Provider>
     );
 }

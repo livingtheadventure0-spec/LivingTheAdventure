@@ -9,6 +9,7 @@ from hero.schema.schema import HeroCreate, HeroOut, HeroUpdate
 import logging
 import time
 
+from upload.phone_photo import phone_photo_path
 from upload.s3 import bucket, client, key_from_url, private_media_url
 
 def get_heroes(db: Session, skip: int = 0, limit: int = 100) -> List[Hero]:
@@ -152,6 +153,9 @@ def serialize_hero_media(hero: Hero) -> dict:
     small_poster = variant_url(hero.thumbnail_image_url, SMALL_POSTER_SUFFIX)
     data["video_mobile_url"] = private_media_url(mobile_video) if _exists_in_s3(mobile_video) else None
     data["thumbnail_small_url"] = private_media_url(small_poster) if _exists_in_s3(small_poster) else None
+
+    # The banner sized for phones; made on request and kept by the CDN.
+    data["photo_phone_url"] = phone_photo_path(f"heroes/{hero.id}", hero.thumbnail_image_url)
 
     for field in ("video_url", "thumbnail_image_url"):
         data[field] = private_media_url(data.get(field))

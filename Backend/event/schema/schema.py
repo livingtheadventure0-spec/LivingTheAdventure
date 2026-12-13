@@ -162,5 +162,7 @@ class EventOut(EventBase):
     gallery_webp_urls: Optional[List[Optional[str]]] = None
     # Light 720p copy of the promo video (2-5 MB), when one has been made.
     promo_video_small_url: Optional[str] = None
+    # Link to, or address on this server of, the main photo cropped and sized for phones.
+    photo_phone_url: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)

@@ -24,7 +24,11 @@ MAIN_PAGES = (
     ("/trips", "0.8"),
     ("/adventure-activity", "0.8"),
     ("/peak-expedition", "0.8"),
+    ("/events", "0.8"),
     ("/development", "0.7"),
+    ("/about", "0.4"),
+    ("/contact-us", "0.4"),
+    ("/help", "0.3"),
 )
 
 router = APIRouter(include_in_schema=False)

@@ -6,7 +6,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- Google search results use a square icon of 48px or more. -->
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
-    <meta name="description" content="Treks, tours, rappelling, climbing and adventure activities across Sahyadri and beyond. Book your next adventure with Living The Adventure." />
+    <meta name="description" content="Book fort treks, waterfall rappelling, rock climbing, valley crossing and group tours with Living The Adventure, Pune. See upcoming dates and prices and book online." />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#000000" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -15,6 +15,7 @@
    <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://living-the-adventure.vercel.app" crossorigin>
+<link rel="preconnect" href="https://living-the-adventure.vercel.app">
 <link rel="preconnect" href="https://dzpbfs54pvyl2.cloudfront.net">
 <!-- Fonts load without holding up the page; text shows at once and switches font when ready. -->
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400..900&display=swap" onload="this.onload=null;this.rel='stylesheet'">
@@ -41,10 +42,52 @@
       "sameAs": ["https://www.instagram.com/living__the__adventure/", "https://www.youtube.com/@livingtheadventureofficial"]
     }
     </script>
-   <title>Living The Adventure | Treks, Tours & Adventure Activities</title>
+   <title>Treks, Rappelling &amp; Adventure Trips near Pune | Living The Adventure</title>
   </head>
   <body>
     <div id="root"></div>
+    <!-- Ask for the page's data and main photo now, instead of after the website's code has
+         downloaded, and show the photo at once. The app takes both over (src/first/). -->
+    <script>
+      (function () {
+        try {
+          var api = "__API_BASE_URL__", path = location.pathname;
+          var banner = { "/": "home", "/treks": "trek", "/trips": "trip", "/adventure-activity": "adventure", "/peak-expedition": "peek" }[path.replace(/\/+$/, "") || "/"];
+          var trip = (path.match(/^\/eventDetails\/(\d+)\/?$/) || [])[1];
+          if (!banner && !trip) return;
+          var phone = matchMedia("(max-width: 639px)").matches;
+          var first = window.__first = {
+            key: banner ? "heroes:" + banner : "event:" + trip,
+            path: path,
+            // As tall as the photo on the finished page.
+            height: banner ? (phone ? "70vh" : innerWidth < 1024 ? "80vh" : "100vh") : "min(780px, 88svh)"
+          };
+          first.promise = fetch(api + (banner ? "/heroes/by-type/" + banner : "/events/" + trip), banner ? { credentials: "include" } : {})
+            .then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
+            .then(function (data) {
+              first.value = data;
+              var item = banner ? data[0] : data, small = phone && item && item.photo_phone_url;
+              var photo = item && (small ? (/^https?:/.test(small) ? small : api + "/" + small) : banner
+                ? item.thumbnail_small_url || item.thumbnail_image_url
+                : (item.webp_urls || {}).poster_horizontal_1_url || item.poster_horizontal_1_url);
+              var root = document.getElementById("root");
+              if (!photo || root.firstElementChild) return data;
+              var box = document.createElement("div"), img = new Image(), shade = document.createElement("div");
+              box.style.cssText = "position:relative;overflow:hidden;height:" + first.height;
+              img.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover";
+              shade.style.cssText = "position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.4),rgba(0,0,0,.5),#000)";
+              img.alt = "";
+              img.fetchPriority = "high";
+              img.onload = function () { first.photo = photo; };
+              img.src = photo;
+              box.append(img, shade);
+              root.append(box);
+              return data;
+            });
+          first.promise.catch(function () {}); // the app asks again by itself
+        } catch (error) { /* old browser: the page loads the usual way */ }
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

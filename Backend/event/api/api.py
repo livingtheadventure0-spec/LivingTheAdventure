@@ -17,6 +17,8 @@ import httpx
 
 from event.share_preview import build_share_text, event_structured_data, google_text, inject_head, make_preview_jpeg
 from schedule.model.model import EventSchedule
+from seo.body import event_body, event_breadcrumbs, fill_root
+from upload.phone_photo import phone_photo_response
 from upload.s3 import bucket, client, key_from_url
 
 from event.service.service import (
@@ -259,6 +261,13 @@ def event_share_image(event_id: int, db: Session = Depends(get_db)):
     )
 
 
+@router.get("/{event_id}/phone.webp", include_in_schema=False)
+def event_phone_photo(event_id: int, db: Session = Depends(get_db)):
+    """The trip page's main photo, cropped and sized for phones (100 KB instead of 600)."""
+    event = _published_event_or_404(db, event_id)
+    return phone_photo_response(event.poster_horizontal_1_url)
+
+
 @router.get("/share/{event_id}", response_class=HTMLResponse, include_in_schema=False)
 def share_event_preview(event_id: int, db: Session = Depends(get_db)):
     """
@@ -326,7 +335,7 @@ def _website_index():
     if _INDEX_CACHE["html"] and time.time() - _INDEX_CACHE["at"] < 600:
         return _INDEX_CACHE["html"]
     try:
-        response = httpx.get(f"{PUBLIC_SITE_URL}/index.html", timeout=4.0, follow_redirects=True)
+        response = httpx.get(f"{PUBLIC_SITE_URL}/", timeout=4.0, follow_redirects=True)
         if response.status_code == 200 and "</head>" in response.text:
             _INDEX_CACHE.update(html=response.text, at=time.time())
     except httpx.HTTPError:
@@ -367,19 +376,25 @@ def event_page_for_search(event_id: int, db: Session = Depends(get_db)):
     ]
     if image:
         tags += [f'<meta property="og:image" content="{e(image)}" />', f'<meta name="twitter:image" content="{e(image)}" />']
-    data = event_structured_data(event, schedules, url, image)
-    if data:
+    for data in (event_structured_data(event, schedules, url, image), event_breadcrumbs(event)[1]):
+        if not data:
+            continue
         # "</" inside JSON would end the script tag early.
         tags.append('<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + "</script>")
     head = "\n    ".join(tags)
 
+    # Other trips of the same kind, nearest ids first, so every trip page is linked from several others.
+    others = db.query(Event).filter(Event.status == "published", Event.event_type == event.event_type, Event.id != event.id).all()
+    others = sorted(others, key=lambda other: (abs(other.id - event.id), other.id))[:8]
+    body = event_body(event, schedules, others, image)
+
     if index_html:
-        page = inject_head(index_html, head, title, description)
+        page = fill_root(inject_head(index_html, head, title, description), body)
     else:
         # Website unreachable: still give crawlers the facts and a link to the page.
         page = (f'<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>{e(title)}</title>'
                 f'<meta name="description" content="{e(description)}" />{head}</head>'
-                f'<body><h1>{e(title)}</h1><p>{e(description)}</p><a href="{e(url)}">Open the event</a></body></html>')
+                f'<body>{body}</body></html>')
     return HTMLResponse(content=page, headers={"Cache-Control": "public, max-age=300, stale-while-revalidate=3600"})
 
 

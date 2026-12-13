@@ -7,6 +7,7 @@ export const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || DEFAULT_API_B
 
 export function apiUrl(path = "") {
   const p = String(path);
+  if (/^https?:\/\//.test(p)) return p;
   if (!p) return API_BASE_URL;
   return `${API_BASE_URL}/${p.replace(/^\/+/, "")}`;
 }

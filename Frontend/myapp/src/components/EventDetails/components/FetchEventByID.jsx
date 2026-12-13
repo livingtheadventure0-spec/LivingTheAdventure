@@ -1,6 +1,10 @@
 import axios from "axios";
 import { apiUrl } from "../../../api/config.js";
 import { ApiError } from "../../../api/errors.js";
+import { firstAnswer } from "../../../first/firstPhoto.js";
+
+/** The trip index.html already loaded for this page, or undefined. */
+export const peekEvent = (id) => firstAnswer(`event:${id}`)?.value;
 
 const UUID_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -12,6 +16,13 @@ const fetchEventsByID = async (eventIdentifier) => {
         throw new ApiError("A valid event ID is required.", {
             code: "INVALID_EVENT_ID",
         });
+    }
+
+    const first = firstAnswer(`event:${identifier}`);
+    if (first && !first.used) {
+        first.used = true;
+        const early = await first.promise.catch(() => null);
+        if (early) return early;
     }
 
     // Homepage hero cards use the event UUID. The API's /events/{event_id}
