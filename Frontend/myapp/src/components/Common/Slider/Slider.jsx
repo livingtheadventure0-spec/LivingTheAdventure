@@ -51,6 +51,7 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
     const [videoPlaying, setVideoPlaying] = useState(false);
     const [idle, setIdle] = useState(false);
     const [isPhone, setIsPhone] = useState(isPhoneScreen);
+    const [phoneFailed, setPhoneFailed] = useState(false);
 
     useEffect(() => {
         const query = window.matchMedia?.(PHONE_QUERY);
@@ -127,6 +128,9 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
         ? (phoneVideoAllowed() ? activeHero.video : null)
         : activeHero.video;
 
+    // Phones get a copy cropped to their shape; the normal photo if that one cannot be made.
+    const bannerPhoto = (isPhone && !phoneFailed && activeHero.photoPhone) || activeHero.thumbnailSmall || activeHero.thumbnail;
+
     const isFavourite =
         favourites instanceof Set && activeHero?.eventId
             ? favourites.has(activeHero.eventId)
@@ -138,7 +142,8 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
 
                 {/* Small photo first: it shows almost instantly on every screen. */}
                 <img
-                    src={activeHero.thumbnailSmall || activeHero.thumbnail}
+                    src={bannerPhoto}
+                    onError={() => setPhoneFailed(true)}
                     alt=""
                     width="1600"
                     height="900"
@@ -181,7 +186,7 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                     <div className="container mx-auto px-0 sm:px-4 md:px-20 lg:px-24 lg:ml-16">
 
                         {/* TITLE */}
-                        <h1 className="
+                        <h2 className="
               text-xl
               sm:text-2xl
               md:text-3xl
@@ -191,7 +196,7 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
               uppercase
             ">
                             {activeHero.title}
-                        </h1>
+                        </h2>
 
                         {/* META */}
                         <div className="flex flex-wrap gap-2 sm:gap-3 mb-2 text-gray-400 text-xs sm:text-sm capitalize">

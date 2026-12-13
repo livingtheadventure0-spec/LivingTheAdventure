@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Photo from "../../../Common/Photo.jsx";
+import { preferWebp } from "../../../Common/webp.js";
 
 function Hero({
     promo_video,
@@ -7,6 +8,7 @@ function Hero({
     event_title,
     event_description,
     event_poster,
+    event_poster_phone,
 }) {
     const videoRef = useRef(null);
 
@@ -17,6 +19,9 @@ function Hero({
     // Phones hide this video (it is `sm:block`), so they keep the poster and
     // never download the video; otherwise the poster faded out to a black hero.
     const [isPhone] = useState(() => Boolean(window.matchMedia?.("(max-width: 639px)").matches));
+
+    // Phones get a copy cropped to their shape; the normal poster if that one cannot be made.
+    const poster = (isPhone && preferWebp(event_poster, event_poster_phone)) || event_poster;
 
     // Keep the poster as the immediate hero visual. Do not request the original
     // video until the initial page content has had time to render.
@@ -45,9 +50,9 @@ function Hero({
     return (
         <section className="relative isolate flex min-h-[min(780px,88svh)] w-full items-center justify-center overflow-hidden bg-black px-4 py-20 sm:px-6 sm:py-24 md:min-h-[80vh] md:px-8">
             {/* Load the poster first; it is the immediate visual fallback. */}
-            {event_poster && (
+            {poster && (
                 <Photo
-                    src={event_poster}
+                    src={poster}
                     alt={event_title || "Event poster"}
                     width="1920"
                     height="1080"

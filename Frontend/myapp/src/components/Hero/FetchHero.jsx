@@ -1,14 +1,29 @@
 import { apiUrl } from "../../api/config.js";
 import { ApiError } from "../../api/errors.js";
 import { peek, shared } from "../../api/shared.js";
+import { firstAnswer } from "../../first/firstPhoto.js";
 
 /** Banners for a page; shared, so a page opened again shows at once. */
 const fetchHero = (heroType) => shared(`heroes:${heroType}`, () => loadHero(heroType), 5 * 60_000);
 
 /** Banners already loaded for this page, or undefined. */
-export const peekHero = (heroType) => peek(`heroes:${heroType}`);
+export const peekHero = (heroType) => {
+    const ready = peek(`heroes:${heroType}`);
+    if (ready) return ready;
+    const first = firstAnswer(`heroes:${heroType}`)?.value;
+    return Array.isArray(first) ? first.map(toBanner) : undefined;
+};
 
 const loadHero = async (heroType) => {
+    // index.html asked for this page's banners before the app had loaded.
+    const key = `heroes:${heroType}`;
+    const first = firstAnswer(key);
+    if (first && !first.used) {
+        first.used = true;
+        const early = await first.promise.catch(() => null);
+        if (Array.isArray(early)) return early.map(toBanner);
+    }
+
     let response = await fetch(
         apiUrl(`/heroes/by-type/${heroType}`),
         {
@@ -44,7 +59,11 @@ const loadHero = async (heroType) => {
 
     if (!Array.isArray(data)) return [];
 
-    return data.map((item) => ({
+    return data.map(toBanner);
+};
+
+function toBanner(item) {
+    return {
         id: item.id,
         eventId: item.event_id ?? item.event_uid ?? item.uid,
         title: item.title,
@@ -53,11 +72,13 @@ const loadHero = async (heroType) => {
         videoMobile: item.video_mobile_url || null,
         thumbnail: item.thumbnail_image_url,
         thumbnailSmall: item.thumbnail_small_url || null,
+        // Cropped and sized for phones.
+        photoPhone: item.photo_phone_url ? apiUrl(item.photo_phone_url) : null,
         logo: item.thumbnail_image_url,
         description: item.description,
         details: item.details,
         genres: item.genres,
-    }));
-};
+    };
+}
 
 export default fetchHero;

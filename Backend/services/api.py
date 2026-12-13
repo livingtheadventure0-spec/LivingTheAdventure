@@ -31,6 +31,7 @@ from database.database import get_db
 from event.share_preview import inject_head, make_preview_jpeg
 from logs.service.service import create_user_action_log
 from part_payment.model import SiteSetting
+from seo.body import breadcrumbs, fill_root, menu, service_body
 from services.model import Attraction, Service
 from upload.s3 import bucket, client, key_from_url, media_cdn_url, private_media_url
 
@@ -418,7 +419,7 @@ def delete_service(service_id: int, db: Session = Depends(get_db), admin_id: str
 # ------------------------------------------------------------------
 
 
-def _crawler_page(title: str, description: str, path: str, image: str, body: str, data: Optional[dict] = None) -> HTMLResponse:
+def crawler_page(title: str, description: str, path: str, image: str, body: str, *data: dict) -> HTMLResponse:
     from event.api.api import _website_index  # here, so the two files don't import each other
 
     e = lambda value: escape(value, quote=True)  # noqa: E731
@@ -434,13 +435,13 @@ def _crawler_page(title: str, description: str, path: str, image: str, body: str
     if image:
         tags += ['<meta name="twitter:card" content="summary_large_image" />',
                  f'<meta property="og:image" content="{e(image)}" />', f'<meta name="twitter:image" content="{e(image)}" />']
-    if data:
+    for item in data:
         # "</" inside JSON would end the script tag early.
-        tags.append('<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + "</script>")
+        tags.append('<script type="application/ld+json">' + json.dumps(item, ensure_ascii=False).replace("</", "<\\/") + "</script>")
     head = "\n    ".join(tags)
     index_html = _website_index()
     if index_html:
-        page = inject_head(index_html, head, title, description)
+        page = fill_root(inject_head(index_html, head, title, description), body)
     else:
         page = (f'<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>{e(title)}</title>'
                 f'<meta name="description" content="{e(description)}" />{head}</head><body>{body}</body></html>')
@@ -448,8 +449,14 @@ def _crawler_page(title: str, description: str, path: str, image: str, body: str
 
 
 @router.get("/page", response_class=HTMLResponse, include_in_schema=False)
-def main_page_for_search():
-    return _crawler_page(PAGE_TITLE, PAGE_DESCRIPTION, "/development", f"{SITE}/service-photos/hero-development.jpg", f"<h1>{escape(PAGE_TITLE)}</h1>")
+def main_page_for_search(db: Session = Depends(get_db)):
+    page = _main_page(db)
+    crumbs, crumb_data = breadcrumbs(("Home", "/"), ("Development", "/development"))
+    cards = "".join(f'<h2><a href="/development/{escape(s.slug)}">{escape(s.name)}</a></h2><p>{escape(s.tagline or "")}</p>'
+                    for s in published_services(db))
+    body = (f"{crumbs}<main><h1>{escape(page.get('headline') or 'Adventure camps, parks and training')}</h1>"
+            f"<p>{escape(page.get('intro') or PAGE_DESCRIPTION)}</p>{cards}</main>{menu()}")
+    return crawler_page(PAGE_TITLE, PAGE_DESCRIPTION, "/development", f"{SITE}/service-photos/hero-development.jpg", body, crumb_data)
 
 
 @router.get("/page/{slug}", response_class=HTMLResponse, include_in_schema=False)
@@ -471,8 +478,11 @@ def service_page_for_search(slug: str, db: Session = Depends(get_db)):
     }
     if image:
         data["image"] = image
-    return _crawler_page(f"{s.name} | Living The Adventure", description, path, image,
-                         f"<h1>{escape(s.name)}</h1><p>{escape(description)}</p>", data)
+    crumbs, crumb_data = breadcrumbs(("Home", "/"), ("Development", "/development"), (s.name, path))
+    attractions = _ordered(db, Attraction, published_only=True) if s.show_attractions else []
+    # The same title as the website's ServicePage.jsx.
+    return crawler_page(f"{s.name} in Pune & Maharashtra | Living The Adventure", description, path, image,
+                        crumbs + service_body(s, attractions), data, crumb_data)
 
 
 @router.get("/{slug}/share-image.jpg", include_in_schema=False)

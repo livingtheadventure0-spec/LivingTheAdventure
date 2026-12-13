@@ -196,7 +196,7 @@ function Service({ slug, preview }) {
         if (loaded && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
     }, [loaded]);
 
-    useEffect(() => (service ? describePage(`${service.name} | Living The Adventure`, service.tagline) : undefined), [service]);
+    useEffect(() => (service ? describePage(`${service.name} in Pune & Maharashtra | Living The Adventure`, service.tagline) : undefined), [service]);
 
     // The phone bar steps aside once the form itself is on screen.
     useEffect(() => {

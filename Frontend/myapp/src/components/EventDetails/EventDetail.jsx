@@ -15,7 +15,11 @@ const isOldFilesError = (error) =>
         .test(String(error?.message || error));
 import Policy from "./components/Widgets/Policy.jsx";
 
-import fetchEventByID from "./components/FetchEventByID.jsx";
+import fetchEventByID, { peekEvent } from "./components/FetchEventByID.jsx";
+import FirstPhoto from "../../first/FirstPhoto.jsx";
+import { firstPhoto } from "../../first/firstPhoto.js";
+import { setCanonical } from "../../seo/canonical.js";
+import { apiUrl } from "../../api/config.js";
 import ShareSheet from "./components/ShareSheet.jsx";
 import fetchScheduleByID, { fetchSeatsLeft } from "./components/FetchScheduleByID.jsx";
 
@@ -74,7 +78,7 @@ function EventDetail() {
     // EVENT / SCHEDULE STATE
     // =========================================================
 
-    const [event, setEvent] = useState(null);
+    const [event, setEvent] = useState(() => peekEvent(id) || null);
 
     const [eventSchedule, setEventSchedule] = useState(null);
     const [eventSchedules, setEventSchedules] = useState([]);
@@ -123,7 +127,7 @@ function EventDetail() {
     }, [wantedDate, eventSchedule?.schedule_id]);
 
     const [loadingEvent, setLoadingEvent] =
-        useState(true);
+        useState(() => !peekEvent(id));
 
     const [loadingSchedule, setLoadingSchedule] =
         useState(false);
@@ -145,7 +149,7 @@ function EventDetail() {
 
             try {
 
-                setLoadingEvent(true);
+                setLoadingEvent(!peekEvent(id));
                 setError(null);
 
 
@@ -223,6 +227,8 @@ function EventDetail() {
         const seoDescription = String(event.seo_description || "").trim();
         const description = seoDescription.length >= 50 && !isKeywordList(seoDescription) ? seoDescription : String(event.short_description || "").trim();
         if (meta && description) meta.setAttribute("content", description);
+        // Banner links open a trip by its long id; its main address is the short one.
+        if (event.id) setCanonical(`/eventDetails/${event.id}`);
         return () => {
             document.title = previousTitle;
             if (meta && previousDescription) meta.setAttribute("content", previousDescription);
@@ -361,6 +367,8 @@ function EventDetail() {
 
     if (loadingEvent) {
 
+        if (firstPhoto()) return <FirstPhoto />;
+
         return (
             <div className="
                 text-white
@@ -472,6 +480,9 @@ function EventDetail() {
 
                 event_poster={
                     preferWebp(event.poster_horizontal_1_url, event.webp_urls?.poster_horizontal_1_url)
+                }
+                event_poster_phone={
+                    event.photo_phone_url ? apiUrl(event.photo_phone_url) : null
                 }
             />
 

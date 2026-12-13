@@ -193,7 +193,6 @@ export default function Departures() {
     const city = params.get("city") || "all";
 
     useEffect(() => {
-        document.title = "Upcoming dates · Living The Adventure";
         let active = true;
         loadDepartures()
             .then((list) => { if (active) setItems(list); })

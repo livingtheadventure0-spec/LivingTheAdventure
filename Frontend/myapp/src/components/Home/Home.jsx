@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import NavBar from '../Nav/NavBar';
 import Hero from '../Hero/Hero';
 import Footer from '../Footer/Footer';
+import PageIntro from '../../seo/PageIntro.jsx';
 import Logo from '../Common/Logo/logo';
 import AuthButton from '../../Authentication/authButton';
 import { useAuth } from '../../context/AuthContext';
@@ -61,6 +62,8 @@ function Home({ heroType }) {
 
             {/* Divider + Footer */}
             <div className="relative z-30 w-full">
+
+                <PageIntro />
 
                 {/* Center Divider */}
                 <div className="flex justify-center my-6">

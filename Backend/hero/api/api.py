@@ -20,6 +20,7 @@ from hero.service.service import (
 
 from hero.schema.schema import HeroOut, HeroCreate, HeroUpdate
 from admin.service.access import require_area
+from upload.phone_photo import phone_photo_response
 
 router = APIRouter(prefix="/heroes", tags=["heroes"])
 
@@ -47,6 +48,15 @@ def read_hero(
         )
 
     return serialize_hero_media(db_hero)
+
+
+@router.get("/{hero_id}/phone.webp", include_in_schema=False)
+def hero_phone_photo(hero_id: int, db: Session = Depends(get_db)):
+    """The banner photo, cropped and sized for phones (about 100 KB instead of 450)."""
+    hero = get_hero_by_id(db, hero_id)
+    if not hero:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hero not found")
+    return phone_photo_response(hero.thumbnail_image_url)
 
 
 @router.get("/by-uuid/{hero_uuid}", response_model=HeroOut)

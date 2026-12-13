@@ -26,6 +26,289 @@
             }
         },
         {
+            "src": "/index\\.html",
+            "status": 308,
+            "headers": {
+                "Location": "/"
+            }
+        },
+        {
+            "src": "/[^/]*kokan?kada[^/]*\\.html",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/13"
+            }
+        },
+        {
+            "src": "/va[jz]i+r[^/]*\\.html",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/26"
+            }
+        },
+        {
+            "src": "/lingana[^/]*\\.html",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/16"
+            }
+        },
+        {
+            "src": "/(trekpreparations|thingtocarrys)\\.html",
+            "status": 308,
+            "headers": {
+                "Location": "/help"
+            }
+        },
+        {
+            "src": "/rulesandregulations\\.html",
+            "status": 308,
+            "headers": {
+                "Location": "/terms-conditions"
+            }
+        },
+        {
+            "src": "/([Ss]wargarohini|[Gg]upt_khal)\\.html",
+            "status": 308,
+            "headers": {
+                "Location": "/peak-expedition"
+            }
+        },
+        {
+            "src": "/trips/[^/]*(devkund)[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/22"
+            }
+        },
+        {
+            "src": "/trips/[^/]*kalu-waterfall-trek[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/23"
+            }
+        },
+        {
+            "src": "/trips/[^/]*gorakhgad[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/7"
+            }
+        },
+        {
+            "src": "/trips/[^/]*bhairavgad[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/8"
+            }
+        },
+        {
+            "src": "/trips/[^/]*lingya-ghat-waterfall[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/9"
+            }
+        },
+        {
+            "src": "/trips/[^/]*nanemachi[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/24"
+            }
+        },
+        {
+            "src": "/trips/[^/]*ratangad[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/19"
+            }
+        },
+        {
+            "src": "/trips/rajgad-fort[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/11"
+            }
+        },
+        {
+            "src": "/trips/[^/]*kalsubai[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/17"
+            }
+        },
+        {
+            "src": "/trips/[^/]*harishchandragad[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/18"
+            }
+        },
+        {
+            "src": "/trips/[^/]*harihar[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/20"
+            }
+        },
+        {
+            "src": "/trips/[^/]*vasota[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/21"
+            }
+        },
+        {
+            "src": "/trips/[^/]*jivdhan[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/25"
+            }
+        },
+        {
+            "src": "/trips/[^/]*kalavantin[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/28"
+            }
+        },
+        {
+            "src": "/trips/[^/]*korigad[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/eventDetails/31"
+            }
+        },
+        {
+            "src": "/trips/[^/]*(rappelling|climbing|valley-crossing)[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/adventure-activity"
+            }
+        },
+        {
+            "src": "/trips/[^/]*(trek|fort|jungle|summit|fireflies|torna|kamalgad|pavankhind)[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/treks"
+            }
+        },
+        {
+            "src": "/trips/pawna[^/]*/?",
+            "status": 308,
+            "headers": {
+                "Location": "/trips"
+            }
+        },
+        {
+            "src": "/blog/trek-packing-checklist/?",
+            "status": 308,
+            "headers": {
+                "Location": "/help"
+            }
+        },
+        {
+            "src": "/blog(/.*)?",
+            "status": 308,
+            "headers": {
+                "Location": "/treks"
+            }
+        },
+        {
+            "src": "/contact/?",
+            "status": 308,
+            "headers": {
+                "Location": "/contact-us"
+            }
+        },
+        {
+            "src": "/gallery/?",
+            "status": 308,
+            "headers": {
+                "Location": "/about"
+            }
+        },
+        {
+            "src": "/policies/?",
+            "status": 308,
+            "headers": {
+                "Location": "/terms-conditions"
+            }
+        },
+        {
+            "src": "/(trip|trek|adventure|peek|special_event|best_of_the_year)/launched(?: |%20)now(?:!|%21)",
+            "status": 308,
+            "headers": {
+                "Location": "/$1/launched"
+            }
+        },
+        {
+            "src": "/",
+            "has": [
+                {
+                    "type": "header",
+                    "key": "user-agent",
+                    "value": ".*(Googlebot|Google-InspectionTool|Storebot-Google|GoogleOther|bingbot|DuckDuckBot|YandexBot|Baiduspider|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest).*"
+                }
+            ],
+            "dest": "https://living-the-adventure.vercel.app/seo/page/home"
+        },
+        {
+            "src": "/(treks|trips|adventure-activity|peak-expedition|events|about|contact-us|help)/?",
+            "has": [
+                {
+                    "type": "header",
+                    "key": "user-agent",
+                    "value": ".*(Googlebot|Google-InspectionTool|Storebot-Google|GoogleOther|bingbot|DuckDuckBot|YandexBot|Baiduspider|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest).*"
+                }
+            ],
+            "dest": "https://living-the-adventure.vercel.app/seo/page/$1"
+        },
+        {
+            "src": "/trek(/[a-z]+)?/?",
+            "has": [
+                {
+                    "type": "header",
+                    "key": "user-agent",
+                    "value": ".*(Googlebot|Google-InspectionTool|Storebot-Google|GoogleOther|bingbot|DuckDuckBot|YandexBot|Baiduspider|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest).*"
+                }
+            ],
+            "dest": "https://living-the-adventure.vercel.app/seo/page/treks"
+        },
+        {
+            "src": "/trip(/[a-z]+)?/?",
+            "has": [
+                {
+                    "type": "header",
+                    "key": "user-agent",
+                    "value": ".*(Googlebot|Google-InspectionTool|Storebot-Google|GoogleOther|bingbot|DuckDuckBot|YandexBot|Baiduspider|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest).*"
+                }
+            ],
+            "dest": "https://living-the-adventure.vercel.app/seo/page/trips"
+        },
+        {
+            "src": "/adventure(/[a-z]+)?/?",
+            "has": [
+                {
+                    "type": "header",
+                    "key": "user-agent",
+                    "value": ".*(Googlebot|Google-InspectionTool|Storebot-Google|GoogleOther|bingbot|DuckDuckBot|YandexBot|Baiduspider|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest).*"
+                }
+            ],
+            "dest": "https://living-the-adventure.vercel.app/seo/page/adventure-activity"
+        },
+        {
+            "src": "/pe[ea]k(/[a-z]+)?/?",
+            "has": [
+                {
+                    "type": "header",
+                    "key": "user-agent",
+                    "value": ".*(Googlebot|Google-InspectionTool|Storebot-Google|GoogleOther|bingbot|DuckDuckBot|YandexBot|Baiduspider|Applebot|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest).*"
+                }
+            ],
+            "dest": "https://living-the-adventure.vercel.app/seo/page/peak-expedition"
+        },
+        {
             "src": "/development/?",
             "has": [
                 {
@@ -66,6 +349,13 @@
             "continue": true
         },
         {
+            "src": "/(auth|signup|profile|rate)(/.*)?",
+            "headers": {
+                "X-Robots-Tag": "noindex"
+            },
+            "continue": true
+        },
+        {
             "handle": "filesystem"
         },
         {
@@ -76,7 +366,20 @@
             }
         },
         {
+            "src": "/(treks|trips|adventure-activity|peak-expedition|development|park-development-design|auth|signup|events|event|profile|about|contact-us|privacy-policy|terms-conditions|refund-policy|help)?/?",
+            "dest": "/index.html"
+        },
+        {
+            "src": "/(development|eventDetails|rate)/[^/]+/?",
+            "dest": "/index.html"
+        },
+        {
+            "src": "/(adventure|trip|trek|peak|peek|special_event|best_of_the_year)(/(upcoming|launched|completed|inprogress|launch))?/?",
+            "dest": "/index.html"
+        },
+        {
             "src": "/(.*)",
+            "status": 404,
             "dest": "/index.html"
         }
     ]

@@ -10,6 +10,7 @@ from favourite.model.model import Favourite
 from schedule.model.model import EventSchedule
 from event.schema.schema import EventCreate, EventOut, EventUpdate
 from upload.s3 import private_media_url
+from upload.phone_photo import phone_photo_path
 from upload.webp import small_video_url, webp_url
 
 
@@ -176,6 +177,9 @@ def serialize_event_media(event: Event) -> dict:
     data["webp_urls"] = webp_urls
     data["gallery_webp_urls"] = [webp_url(url) for url in (data.get("gallery_image_urls") or [])]
     data["promo_video_small_url"] = small_video_url(data.get("promo_video_url"))
+
+    # The main photo sized for phones; made on request and kept by the CDN.
+    data["photo_phone_url"] = phone_photo_path(f"events/{event.id}", event.poster_horizontal_1_url)
 
     for field in _EVENT_MEDIA_FIELDS:
         data[field] = private_media_url(data.get(field))

@@ -20,9 +20,10 @@ const CategoryRoller = ({ title, items = [], cards = null, cardById, favourites,
     let route = ROUTE_MAP[title?.toLowerCase()] || "/events";
     if (items.length > 0 && items[0].event_type && title) {
         const eventType = items[0].event_type?.toLowerCase();
-        const stateSlug = encodeURIComponent(title.toLowerCase());
+        // The same words as the routes in App.jsx ("Launched Now!" is /trip/launched).
+        const stateSlug = title.toLowerCase().replace(/ now!$/, "").replace(/\s+/g, "");
         if (["Upcoming", "Launch", "Launched Now!", "In Progress", "Completed"].includes(title)) {
-            route = `/${eventType}/${stateSlug}`;
+            route = `/${eventType === "peak" ? "peek" : eventType}/${stateSlug}`;
         }
     }
     // UI copy change: normalize legacy category titles for display only; keep existing route keys.
