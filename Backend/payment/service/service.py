@@ -19,6 +19,7 @@ from coupons.service import check_coupon
 from part_payment.service import balance_info, partner_terms, plan_for, settings_for_event as part_settings_for_event
 from datetime import date
 
+from schedule.booking_window import CLOSED_MESSAGE, booking_closed
 from schedule.seats import take_seats
 from payment.utils.utils import (
     find_pickup,
@@ -108,6 +109,9 @@ def create_payment_order(
         )
 
     schedule_data = schedule.schedule_data or {}
+
+    if booking_closed(schedule_data):
+        raise HTTPException(status_code=400, detail=CLOSED_MESSAGE)
 
     # ---------------------------------------------------------
     # 4. Validate capacity

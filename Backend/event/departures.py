@@ -14,6 +14,7 @@ from app.cache import public_cache
 from database.database import get_db
 from event.model.model import Event
 from event.service.service import serialize_event_media
+from schedule.booking_window import booking_closed
 from schedule.model.model import EventSchedule
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -51,7 +52,7 @@ def upcoming_departures(db: Session = Depends(get_db)):
         data = schedule.schedule_data or {}
         basic = data.get("basic_details") or {}
         start = _parse(basic.get("start_datetime"))
-        if not start or start < now:
+        if not start or booking_closed(data, now):
             continue
         end = _parse(basic.get("end_datetime")) or start
         capacity = data.get("capacity_pricing") or {}

@@ -25,6 +25,7 @@ from event.model.model import Event
 from part_payment.model import SiteSetting
 from payment.model.Booking import Booking
 from payment.service.booking_email import CONTACT_EMAIL, SITE_URL
+from schedule.booking_window import booking_closed
 from schedule.model.model import EventSchedule
 from seat_alerts.api import IST, _start, seats_of
 from seat_alerts.email import display_title, trip_dates
@@ -157,6 +158,7 @@ def tries(db: Session, *, hours: int) -> list[dict]:
             "start_datetime": basic.get("start_datetime"),
             "end_datetime": basic.get("end_datetime"),
             "started": bool(start and start <= datetime.now(IST)),
+            "closed": booking_closed(schedule.schedule_data),
             "full": seats_of(schedule) == 0,
             "people": booking.number_of_people or 1,
             "final_amount": booking.final_amount,
@@ -185,6 +187,8 @@ def why_not(t: dict) -> Optional[str]:
         return "No email address"
     if t["started"]:
         return "Trip already started"
+    if t["closed"]:
+        return "Booking closed (1 hour before departure)"
     if t["full"]:
         return "Trip is full"
     return None

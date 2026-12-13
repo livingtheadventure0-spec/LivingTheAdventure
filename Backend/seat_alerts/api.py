@@ -33,6 +33,7 @@ from event.model.model import Event
 from payment.model.Booking import Booking
 from payment.service.booking_email import CONTACT_EMAIL
 from payment.service.service import get_current_user
+from schedule.booking_window import CLOSED_MESSAGE, booking_closed
 from schedule.model.model import EventSchedule
 from seat_alerts.email import build_seat_alert_email
 from seat_alerts.model import SeatAlert
@@ -121,7 +122,7 @@ def notify_waiting(db: Session, schedule: EventSchedule) -> dict:
     booked this date are skipped. Raises HTTPException(503) if email isn't set up.
     """
     seats = seats_of(schedule)
-    if not schedule.schedule_id or seats is None or seats <= 0 or not _upcoming(schedule):
+    if not schedule.schedule_id or seats is None or seats <= 0 or not _upcoming(schedule) or booking_closed(schedule.schedule_data):
         return {"sent": 0, "failed": [], "seats": seats}
 
     booked = _booked_user_ids(db, schedule.schedule_id)
@@ -216,6 +217,8 @@ def join_waitlist(payload: AlertIn, decoded=Depends(firebase_auth_dep), db: Sess
     schedule = _schedule_or_404(db, payload.schedule_id)
     if not _upcoming(schedule):
         raise HTTPException(status_code=400, detail="This trip date has already started or isn't running.")
+    if booking_closed(schedule.schedule_data):
+        raise HTTPException(status_code=400, detail=CLOSED_MESSAGE)
     seats = seats_of(schedule)
     if seats is None or seats > 0:
         raise HTTPException(status_code=409, detail="Seats are open on this date. You can book now.")
@@ -321,4 +324,6 @@ def notify_now(schedule_id: str, db: Session = Depends(get_db), _: str = Depends
         raise HTTPException(status_code=400, detail="This date is still full. Open some seats on the trip first (Events → edit the date).")
     if not _upcoming(schedule):
         raise HTTPException(status_code=400, detail="This date has already started.")
+    if booking_closed(schedule.schedule_data):
+        raise HTTPException(status_code=400, detail="Booking for this date is closed (1 hour before departure), so nobody can book the seats now.")
     return notify_waiting(db, schedule)
