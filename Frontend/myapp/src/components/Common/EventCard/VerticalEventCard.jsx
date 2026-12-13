@@ -32,22 +32,29 @@ function VerticalEventCard({ item, card, isFavourite, onToggleFavourite }) {
                     className="block rounded-2xl transition-transform duration-500 ease-out active:scale-[0.97] lg:rounded-xl lg:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white lg:group-hover/card:-translate-y-1.5"
                 >
                     <div className="relative aspect-[2/3] overflow-hidden rounded-2xl bg-neutral-900 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.95)] ring-1 ring-white/10 lg:rounded-xl lg:shadow-none lg:ring-white/0 transition-[box-shadow,ring-color] duration-500 lg:group-hover/card:shadow-[0_24px_50px_-12px_rgba(0,0,0,0.9)] lg:group-hover/card:ring-white/25">
-                        <Photo
-                            src={item.posterUrl || item.imageUrl}
-                            alt=""
-                            width="208"
-                            height="312"
-                            sizes="(min-width: 1024px) 208px, (min-width: 640px) 176px, 160px"
-                            loading="lazy"
-                            decoding="async"
-                            className="h-full w-full transform-gpu object-cover transition-[transform,filter] duration-[900ms] ease-out lg:group-hover/card:scale-110 lg:group-hover/card:brightness-[0.85]"
-onError={(e) => {
-                                // Vertical poster missing or broken: show the cover image instead.
-                                const img = e.currentTarget;
-                                if (item.imageUrl && img.src !== item.imageUrl) { img.src = item.imageUrl; return; }
-                                img.style.visibility = "hidden";
-                            }}
-                        />
+                        {item.posterUrl || item.imageUrl ? (
+                            <Photo
+                                src={item.posterUrl || item.imageUrl}
+                                alt=""
+                                width="208"
+                                height="312"
+                                sizes="(min-width: 1024px) 208px, (min-width: 640px) 176px, 160px"
+                                loading="lazy"
+                                decoding="async"
+                                className="h-full w-full transform-gpu object-cover transition-[transform,filter] duration-[900ms] ease-out lg:group-hover/card:scale-110 lg:group-hover/card:brightness-[0.85]"
+                                onError={(e) => {
+                                    // Vertical poster missing or broken: show the cover image instead.
+                                    const img = e.currentTarget;
+                                    if (item.imageUrl && img.src !== item.imageUrl) { img.src = item.imageUrl; return; }
+                                    img.style.visibility = "hidden";
+                                }}
+                            />
+                        ) : (
+                            <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-neutral-800 to-neutral-950 px-3 pb-16 text-center text-white/40 lg:pb-0">
+                                <FaMountain className="h-7 w-7" aria-hidden="true" />
+                                <span className="text-[11px]">Photo coming soon</span>
+                            </div>
+                        )}
 
                         {/* Phones and tablets: clean poster title (desktop uses the hover layer). */}
                         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end bg-gradient-to-t from-black via-black/70 via-40% to-transparent px-3 pb-3 pt-16 lg:hidden">
