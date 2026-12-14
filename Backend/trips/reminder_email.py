@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Optional
 from urllib.parse import quote
 
+from schedule.booking_window import is_night_before
 from payment.service.booking_email import (
     ADDRESS, PHONE_DISPLAY, SITE_URL, WHATSAPP_NUMBER, format_datetime,
 )
@@ -54,7 +55,7 @@ def build_reminder_email(trip: dict, row: dict) -> tuple[str, str, str]:
         details.append(("Pickup point", ", ".join(x for x in (pickup.get("pickup_point"), pickup.get("city_name")) if x)))
         when = format_datetime(pickup.get("pickup_datetime"), "Shared by your coordinator")
         p_dt, s_dt = _dt(pickup.get("pickup_datetime")), _dt(trip.get("start_datetime"))
-        if p_dt and s_dt and p_dt.date() < s_dt.date():
+        if is_night_before(p_dt, s_dt):
             when += " (the night before)"
         details.append(("Pickup time", when))
         if sheet.get("reporting_minutes"):

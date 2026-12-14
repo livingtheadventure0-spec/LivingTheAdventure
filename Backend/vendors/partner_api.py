@@ -21,7 +21,7 @@ from coupons.service import coupon_amount, status_of, today_ist, uses_by_code
 from database.database import get_db
 from event.model.model import Event
 from part_payment.service import balance_info, partner_terms
-from schedule.booking_window import departure_of
+from schedule.booking_window import departure_of, is_night_before
 from schedule.seats import seats_left
 from trips.api import _departure_detail, _parse_dt
 from upload.s3 import private_media_url
@@ -261,7 +261,7 @@ def reminder_text(trip: dict, booking, partner_name: str) -> str:
         lines.append(f"*Pickup:* {', '.join(x for x in (pickup['pickup_point'], pickup['city_name']) if x)}")
         at = _parse_dt(pickup["pickup_datetime"])
         if at:
-            night = " (the night before the trip)" if start and at.date() < start.date() else ""
+            night = " (the night before the trip)" if is_night_before(at, start) else ""
             early = f". Please come {sheet['reporting_minutes']} minutes early" if sheet["reporting_minutes"] else ""
             lines.append(f"*Pickup time:* {_day(at)}, {_time(at)}{night}{early}")
         note = sheet["pickup_notes"].get(pickup["pickup_uuid"])
