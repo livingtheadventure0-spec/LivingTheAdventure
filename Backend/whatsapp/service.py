@@ -1,7 +1,14 @@
-"""WhatsApp booking confirmations through Meta's WhatsApp Cloud API.
+"""WhatsApp booking confirmations, through AiSensy (an official Meta partner) or
+straight through Meta's WhatsApp Cloud API.
+
+Which one: AiSensy when AISENSY_API_KEY is set (or WHATSAPP_PROVIDER=aisensy),
+Meta when WHATSAPP_TOKEN is set. With neither, the admin card asks for the AiSensy key.
 
 Nothing is sent until BOTH are true:
-1. The server has WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID (set in Vercel by the owner).
+1. The server has the key(s) (set in Vercel by the owner):
+     AiSensy: AISENSY_API_KEY, and optionally AISENSY_CAMPAIGN (default "booking_confirmed"):
+              the name of the *live API campaign* in AiSensy that uses the template below.
+     Meta:    WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID.
 2. The switch in admin (Settings → WhatsApp confirmations) is On.
 
 Meta only lets businesses start a chat with an approved *template*. The template
@@ -27,10 +34,26 @@ from seat_alerts.email import display_title, trip_dates
 logger = logging.getLogger(__name__)
 KEY = "whatsapp"
 GRAPH = "https://graph.facebook.com/v21.0"
+AISENSY_URL = "https://backend.aisensy.com/campaign/t1/api/v2"
+
+
+def provider() -> str:
+    """"aisensy" or "meta"."""
+    chosen = (os.getenv("WHATSAPP_PROVIDER") or "").strip().lower()
+    if chosen in ("aisensy", "meta"):
+        return chosen
+    if (os.getenv("AISENSY_API_KEY") or "").strip():
+        return "aisensy"
+    if (os.getenv("WHATSAPP_TOKEN") or "").strip():
+        return "meta"
+    return "aisensy"
 
 
 def config() -> dict:
     return {
+        "provider": provider(),
+        "aisensy_key": (os.getenv("AISENSY_API_KEY") or "").strip(),
+        "campaign": (os.getenv("AISENSY_CAMPAIGN") or "booking_confirmed").strip(),
         "token": (os.getenv("WHATSAPP_TOKEN") or "").strip(),
         "phone_number_id": (os.getenv("WHATSAPP_PHONE_NUMBER_ID") or "").strip(),
         "template": (os.getenv("WHATSAPP_TEMPLATE") or "booking_confirmed").strip(),
@@ -41,6 +64,8 @@ def config() -> dict:
 def missing() -> list[str]:
     """Names (never values) of the server settings still to add."""
     c = config()
+    if c["provider"] == "aisensy":
+        return [] if c["aisensy_key"] else ["AISENSY_API_KEY"]
     return [name for name, value in (("WHATSAPP_TOKEN", c["token"]), ("WHATSAPP_PHONE_NUMBER_ID", c["phone_number_id"])) if not value]
 
 
@@ -93,11 +118,74 @@ def confirmation_params(details: dict) -> list[str]:
     ]
 
 
-def send_template(to: str, params: list[str]) -> tuple[bool, str]:
-    """Send the confirmation template. Returns (ok, message id or a short error)."""
+# What's saved on the booking (anything else is the reason it wasn't sent):
+SENT = "SENT"  # Meta took the message
+ACCEPTED = "ACCEPTED"  # AiSensy took it and delivers it afterwards
+UNCLEAR = "UNCLEAR"  # no clear answer: the message may or may not have gone
+
+# Errors from before the request left our server, so nothing was sent.
+NOT_REACHED = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+
+
+def _answer(r):
+    """The reply as data, or None when it isn't JSON (an error web page, for example)."""
+    try:
+        return r.json() if r.content else {}
+    except ValueError:
+        return None
+
+
+def _unclear(r) -> bool:
+    """True when the reply doesn't tell us whether the message went: empty or
+    unreadable, or a gateway that gave up waiting."""
+    if r.status_code in (502, 504):
+        return True
+    data = _answer(r)
+    return r.status_code < 400 and not (data and isinstance(data, dict))
+
+
+def _send_aisensy(c: dict, to: str, params: list[str]) -> tuple[str, str]:
+    """AiSensy "API campaign": the campaign picks the approved template; we send its 6 values."""
+    unclear = UNCLEAR, "AiSensy's answer was unclear. Check AiSensy before sending again, it may have gone"
+    body = {
+        "apiKey": c["aisensy_key"],
+        "campaignName": c["campaign"],
+        "destination": f"+{to}",
+        "userName": params[0] if params else "Customer",
+        "templateParams": params,
+        "source": "Website booking",
+    }
+    try:
+        r = httpx.post(AISENSY_URL, json=body, timeout=10)
+    except NOT_REACHED as exc:
+        logger.warning("AiSensy send failed: %s", exc.__class__.__name__)
+        return "", "Couldn't reach AiSensy"
+    except Exception as exc:  # noqa: BLE001 - a timeout after sending, for example
+        logger.warning("AiSensy answer missing: %s", exc.__class__.__name__)
+        return unclear
+    if _unclear(r):
+        logger.warning("AiSensy answer unclear: %s", r.status_code)
+        return unclear
+    data = _answer(r)
+    if r.status_code >= 400 or not isinstance(data, dict) or str(data.get("success")).lower() != "true":
+        text = ""
+        if isinstance(data, dict):
+            text = data.get("errorMessage") or data.get("message") or ""
+        text = text or f"AiSensy said {r.status_code}"
+        logger.warning("AiSensy send refused: %s", text)
+        return "", _clean(text)[:180]
+    return ACCEPTED, str(data.get("submitted_message_id") or "sent")
+
+
+def send_template(to: str, params: list[str]) -> tuple[str, str]:
+    """Send the confirmation template. Returns (result, message id or a short problem).
+    The result is SENT, ACCEPTED or UNCLEAR, or "" when it was not sent."""
     c = config()
     if missing():
-        return False, "WhatsApp isn't set up on the server yet"
+        return "", "WhatsApp isn't set up on the server yet"
+    if c["provider"] == "aisensy":
+        return _send_aisensy(c, to, params)
+    unclear = UNCLEAR, "WhatsApp's answer was unclear. Check the phone before sending again, it may have gone"
     body = {
         "messaging_product": "whatsapp",
         "to": to,
@@ -115,22 +203,29 @@ def send_template(to: str, params: list[str]) -> tuple[bool, str]:
             headers={"Authorization": f"Bearer {c['token']}"},
             timeout=10,
         )
-        data = r.json() if r.content else {}
-    except Exception as exc:  # noqa: BLE001
+    except NOT_REACHED as exc:
         logger.warning("WhatsApp send failed: %s", exc.__class__.__name__)
-        return False, "Couldn't reach WhatsApp"
+        return "", "Couldn't reach WhatsApp"
+    except Exception as exc:  # noqa: BLE001 - a timeout after sending, for example
+        logger.warning("WhatsApp answer missing: %s", exc.__class__.__name__)
+        return unclear
+    if _unclear(r):
+        logger.warning("WhatsApp answer unclear: %s", r.status_code)
+        return unclear
+    data = _answer(r)
     if r.status_code >= 400:
         err = (data.get("error") or {}) if isinstance(data, dict) else {}
         text = err.get("error_user_msg") or err.get("message") or f"WhatsApp said {r.status_code}"
         logger.warning("WhatsApp send refused: %s", text)
-        return False, _clean(text)[:180]
+        return "", _clean(text)[:180]
     msg_id = ((data.get("messages") or [{}])[0] or {}).get("id") or "sent"
-    return True, msg_id
+    return SENT, msg_id
 
 
 def send_confirmation(db: Session, booking, phone: Optional[str], details: dict) -> Optional[bool]:
     """Send the booking's WhatsApp confirmation if the switch is on.
-    Returns None when not tried (off / not set up / no phone). Never raises."""
+    Returns True when it went, False when it didn't or we can't tell, and None when
+    not tried (off / not set up). Never raises."""
     try:
         if not get_settings(db)["enabled"] or missing():
             return None
@@ -139,11 +234,11 @@ def send_confirmation(db: Session, booking, phone: Optional[str], details: dict)
             booking.whatsapp_status = "No valid phone number"
             db.commit()
             return False
-        ok, info = send_template(to, confirmation_params(details))
+        result, info = send_template(to, confirmation_params(details))
         booking.whatsapp_sent_at = datetime.now(timezone.utc).replace(tzinfo=None)
-        booking.whatsapp_status = "SENT" if ok else info
+        booking.whatsapp_status = result or info
         db.commit()
-        return ok
+        return result in (SENT, ACCEPTED)
     except Exception:  # noqa: BLE001 - never break a booking
         logger.exception("WhatsApp confirmation for %s failed", getattr(booking, "booking_id", "?"))
         try:

@@ -17,7 +17,7 @@ from database.database import get_db
 from event.model.model import Event
 from payment.model.Booking import Booking
 from seat_alerts.email import display_title
-from whatsapp.service import config, get_settings, missing, save_settings, send_template, to_number
+from whatsapp.service import ACCEPTED, SENT, UNCLEAR, config, get_settings, missing, save_settings, send_template, to_number
 
 router = APIRouter(prefix="/whatsapp", tags=["whatsapp"])
 ACCESS = require_area("bookings")
@@ -46,7 +46,8 @@ def overview(db: Session = Depends(get_db), _: str = Depends(ACCESS)):
         "settings": get_settings(db),
         "ready": not missing(),
         "missing": missing(),
-        "template": config()["template"],
+        "provider": config()["provider"],
+        "template": config()["campaign"] if config()["provider"] == "aisensy" else config()["template"],
         "recent": [
             {
                 "booking_id": str(b.booking_id),
@@ -54,7 +55,8 @@ def overview(db: Session = Depends(get_db), _: str = Depends(ACCESS)):
                 "name": " ".join(p for p in ((u.first_name if u else None), (u.last_name if u else None)) if p) or (u.phone if u else None),
                 "event_title": display_title(e.title) if e else "Trip",
                 "sent_at": b.whatsapp_sent_at.isoformat(timespec="minutes") if b.whatsapp_sent_at else None,
-                "ok": b.whatsapp_status == "SENT",
+                # Saved per message, so old rows keep their label if the provider changes.
+                "result": {SENT: "sent", ACCEPTED: "accepted", UNCLEAR: "unclear"}.get(b.whatsapp_status, "failed"),
                 "status": b.whatsapp_status,
             }
             for b, u, e in rows
@@ -77,7 +79,9 @@ def send_test(payload: TestIn, _: str = Depends(ACCESS)):
     to = to_number(payload.phone)
     if not to:
         raise HTTPException(status_code=422, detail="Enter a mobile number with 10 digits.")
-    ok, info = send_template(to, ["Explorer", "Kalsubai Night Trek (test)", "Sat, 20 Dec 2026", "2 people", "₹3,000", "TEST1234"])
-    if not ok:
+    result, info = send_template(to, ["Explorer", "Kalsubai Night Trek (test)", "Sat, 20 Dec 2026", "2 people", "₹3,000", "TEST1234"])
+    if not result:
         raise HTTPException(status_code=502, detail=f"WhatsApp didn't send it: {info}")
-    return {"sent": True, "to": f"+{to}"}
+    if result == UNCLEAR:
+        raise HTTPException(status_code=502, detail=info)
+    return {"result": result.lower(), "to": f"+{to}"}
