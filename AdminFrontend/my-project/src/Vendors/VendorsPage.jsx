@@ -1,25 +1,29 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { BusFront, CalendarCheck, Handshake, Pencil, Phone, Plus, Search, Send, Store } from "lucide-react";
+import { BusFront, CalendarCheck, Handshake, LogIn, MessageCircle, Pencil, Phone, Plus, Search, Send, Store } from "lucide-react";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
 import { btn, C, errorText, inputStyle } from "../components/adminUi";
-import { fmtDay } from "../Trips/tripText";
+import { fmtDay, whatsappLink } from "../Trips/tripText";
 import B2BBookingsDialog from "./B2BBookingsDialog";
+import EventDealsTab from "./EventDealsTab";
+import PartnerMessages from "./PartnerMessages";
 import SendDealDialog from "./SendDealDialog";
 import SendTripDialog from "./SendTripDialog";
 import VendorForm from "./VendorForm";
-import { commissionText } from "./vendorText";
+import { commissionText, signInMessage } from "./vendorText";
 
 /**
  * Vendors and drivers, and the events they work on (an event can have many), and
  * travel partners who sell the events for a commission per person. "Send trip details"
  * and "Send event deal" write a ready message for WhatsApp or email. A travel partner
  * gets one coupon for each event shared with them, and "Bookings" lists what they booked.
- * Opens for one event with ?event=<event id>.
+ * Opens for one event with ?event=<event id>. "Event deals" (?view=deals) sets the partners' price on
+ * each event and "Partner messages" (?view=messages) is the chat with them.
  */
 
 const TABS = [["all", "All"], ["vendor", "Vendors"], ["driver", "Drivers"], ["b2b", "Travel partners"], ["off", "Turned off"]];
+const VIEWS = [["", "People"], ["deals", "Event deals"], ["messages", "Partner messages"]];
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const inTab = (v, tab) => (tab === "off" ? !v.is_active : v.is_active && (tab === "all" || v.kind === tab));
 
@@ -35,7 +39,10 @@ export default function VendorsPage() {
   const [editing, setEditing] = useState(null); // null = closed, no id = new
   const [sending, setSending] = useState(null);
   const [bookingsOf, setBookingsOf] = useState(null);
-  const [dealFor, setDealFor] = useState(null); // { id } of the first client to message
+  const [dealFor, setDealFor] = useState(null); // { id } of the first client to message, { event } to start with
+  const [added, setAdded] = useState(null); // the travel partner just added: send them the sign-in link
+  const view = VIEWS.some(([id]) => id === params.get("view")) ? params.get("view") || "" : "";
+  const partnerId = Number(params.get("partner")) || null;
 
   useEffect(() => {
     let cancelled = false;
@@ -46,6 +53,7 @@ export default function VendorsPage() {
     return () => { cancelled = true; };
   }, [reloadKey]);
   const reload = () => setReloadKey((k) => k + 1);
+  const refresh = async () => setData((await API.get("/vendors")).data); // waits, so a window that stays open shows the change
 
   const stop = async (vendor, share) => {
     try {
@@ -79,16 +87,39 @@ export default function VendorsPage() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 14, marginBottom: 20, flexWrap: "wrap" }}>
           <div>
             <h1 style={{ fontSize: "clamp(26px,4vw,38px)", margin: 0, fontWeight: 600 }}>Vendors, drivers & travel partners</h1>
-            <p style={{ color: C.muted, margin: "8px 0 0", fontSize: 14, lineHeight: 1.5, maxWidth: 560 }}>
+            {!view && <p style={{ color: C.muted, margin: "8px 0 0", fontSize: 14, lineHeight: 1.5, maxWidth: 560 }}>
               The people you work with on each event, and travel partners who sell your events. Message them from here.
-            </p>
+            </p>}
           </div>
-          {data.vendors.length > 0 && addButtons}
+          {data.vendors.length > 0 && !view && addButtons}
         </div>
+
+        <div role="group" aria-label="Show" style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 18, overflowX: "auto" }}>
+          {VIEWS.map(([id, label]) => {
+            const on = view === id;
+            return (
+              <button key={id} type="button" aria-pressed={on} onClick={() => setParams(id ? { view: id } : {}, { replace: true })}
+                style={{ border: 0, borderBottom: `2px solid ${on ? C.navy : "transparent"}`, background: "none", color: on ? C.navy : C.muted, padding: "11px 12px", fontSize: 14, fontWeight: 600, whiteSpace: "nowrap", cursor: "pointer" }}>
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        {added && (
+          <div role="status" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: 14, marginBottom: 16, background: "var(--bk-blue-bg)", borderRadius: 10, fontSize: 14 }}>
+            <span style={{ flex: "1 1 240px" }}><strong>{added.name}</strong> is added. Send them the link to their dashboard.</span>
+            <a href={whatsappLink(added.phone, signInMessage(added))} target="_blank" rel="noreferrer" onClick={() => setAdded(null)} style={{ ...btn("primary"), textDecoration: "none", padding: "10px 12px" }}><MessageCircle size={14} /> Send sign-in link</a>
+            <button type="button" onClick={() => setAdded(null)} style={{ ...btn(), padding: "10px 12px" }}>Later</button>
+          </div>
+        )}
 
         {error && <div role="alert" style={{ padding: 14, marginBottom: 16, background: C.redBg, border: `1px solid ${C.redBorder}`, borderRadius: 10, color: C.red, fontSize: 13 }}>{error}</div>}
 
-        {data.vendors.length > 0 && (
+        {view === "deals" && (loading ? <Empty>Loading deals…</Empty> : <EventDealsTab data={data} clients={clients} onChanged={refresh} onTell={(event) => setDealFor({ event })} />)}
+        {view === "messages" && <PartnerMessages partnerId={partnerId} onOpen={(id) => setParams(id ? { view, partner: String(id) } : { view }, { replace: true })} />}
+
+        {!view && data.vendors.length > 0 && (
           <>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
               <select value={eventId} onChange={(e) => setParams(e.target.value ? { event: e.target.value } : {}, { replace: true })} aria-label="Event" style={{ ...inputStyle, flex: "1 1 240px", width: "auto", minWidth: 0, fontSize: 14 }}>
@@ -114,11 +145,11 @@ export default function VendorsPage() {
           </>
         )}
 
-        {tab === "b2b" && clients.length > 1 && (
+        {!view && tab === "b2b" && clients.length > 1 && (
           <button onClick={() => setDealFor({})} style={{ ...btn("primary"), padding: "10px 14px", marginBottom: 14 }}><Send size={14} /> Send a deal to all travel partners</button>
         )}
 
-        {loading ? (
+        {view ? null : loading ? (
           <Empty>Loading vendors…</Empty>
         ) : error && data.vendors.length === 0 ? null : data.vendors.length === 0 ? (
           <Empty>
@@ -130,20 +161,20 @@ export default function VendorsPage() {
           <Empty>{q ? "No one matches your search." : eventId ? `No one here yet for ${titles[eventId] || "this event"}.` : "No one here yet."}</Empty>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(330px, 100%), 1fr))", gap: 14 }}>
-            {shown.map((v) => <VendorCard key={v.id} vendor={v} titles={titles} onEdit={() => setEditing(v)} onBookings={() => setBookingsOf(v)} onStop={(share) => stop(v, share)} onSend={() => (v.kind === "b2b" ? setDealFor({ id: v.id }) : setSending(v))} />)}
+            {shown.map((v) => <VendorCard key={v.id} vendor={v} titles={titles} onEdit={() => setEditing(v)} onBookings={() => setBookingsOf(v)} onMessages={() => setParams({ view: "messages", partner: String(v.id) })} onStop={(share) => stop(v, share)} onSend={() => (v.kind === "b2b" ? setDealFor({ id: v.id }) : setSending(v))} />)}
           </div>
         )}
       </main>
 
-      {editing && <VendorForm vendor={editing} events={data.events} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
-      {dealFor && <SendDealDialog clients={dealFor.id ? clients.filter((c) => c.id === dealFor.id) : clients} firstId={dealFor.id} events={data.events} departures={data.departures} eventId={eventId} onClose={() => setDealFor(null)} onShared={reload} />}
+      {editing && <VendorForm vendor={editing} events={data.events} onClose={() => setEditing(null)} onSaved={(saved) => { setEditing(null); if (saved?.kind === "b2b") setAdded(saved); reload(); }} />}
+      {dealFor && <SendDealDialog clients={dealFor.id ? clients.filter((c) => c.id === dealFor.id) : clients} firstId={dealFor.id} events={data.events} departures={data.departures} eventId={dealFor.event || eventId} onClose={() => setDealFor(null)} onShared={reload} />}
       {bookingsOf && <B2BBookingsDialog client={bookingsOf} onClose={() => setBookingsOf(null)} />}
       {sending && <SendTripDialog vendor={sending} departures={data.departures} eventId={eventId} onClose={() => setSending(null)} onDriverSaved={reload} />}
     </div>
   );
 }
 
-function VendorCard({ vendor: v, titles, onEdit, onSend, onBookings, onStop }) {
+function VendorCard({ vendor: v, titles, onEdit, onSend, onBookings, onMessages, onStop }) {
   const isDriver = v.kind === "driver";
   const isB2B = v.kind === "b2b";
   const Icon = isDriver ? BusFront : isB2B ? Handshake : Store;
@@ -180,7 +211,7 @@ function VendorCard({ vendor: v, titles, onEdit, onSend, onBookings, onStop }) {
                 <li key={x.id}>
                   <div style={{ fontWeight: 700, overflowWrap: "anywhere" }}>{x.event_id ? titles[x.event_id] || "Deleted event" : "Every event"}</div>
                   <div style={{ color: C.muted, marginTop: 2, overflowWrap: "anywhere" }}>
-                    <strong style={{ color: C.ink }}>{x.code}</strong> · {x.status === "active" ? (x.ends_on ? `till ${fmtDay(x.ends_on, { weekday: undefined })}` : "on") : x.status === "expired" ? "ended" : "stopped"}
+                    <strong style={{ color: C.ink }}>{x.code}</strong> · {x.status === "active" ? (x.ends_on ? `till ${fmtDay(x.ends_on, { weekday: undefined })}` : "on") : x.status === "expired" ? "ended" : "stopped"}{x.from_all && x.status === "active" ? " · deal for all partners" : ""}
                   </div>
                   {x.part_advance && x.status === "active" && <div style={{ color: C.muted, marginTop: 2 }}>Part payment: ₹{x.part_advance.toLocaleString("en-IN")} per person first</div>}
                   <div style={{ color: C.muted, marginTop: 2 }}>{x.bookings ? `${plural(x.bookings, "booking")}, ${plural(x.people, "person", "people")}` : "No bookings yet"}</div>
@@ -194,8 +225,10 @@ function VendorCard({ vendor: v, titles, onEdit, onSend, onBookings, onStop }) {
       {v.notes && <p style={{ margin: 0, fontSize: 13, color: C.muted, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{v.notes}</p>}
 
       <div style={{ display: "flex", gap: 8, marginTop: "auto", flexWrap: "wrap" }}>
-        {v.is_active && <button onClick={onSend} style={{ ...btn("primary"), flex: 1, justifyContent: "center", padding: "10px 12px" }}><Send size={14} /> {isB2B ? "Send event deal" : "Send trip details"}</button>}
+        {v.is_active && <button onClick={onSend} style={{ ...btn("primary"), flex: 1, justifyContent: "center", padding: "10px 12px", whiteSpace: "nowrap" }}><Send size={14} /> {isB2B ? "Send event deal" : "Send trip details"}</button>}
         {isB2B && <button onClick={onBookings} style={{ ...btn(), padding: "10px 12px" }}><CalendarCheck size={14} /> Bookings</button>}
+        {isB2B && <button onClick={onMessages} style={{ ...btn(), padding: "10px 12px" }}><MessageCircle size={14} /> Messages</button>}
+        {isB2B && v.is_active && <a href={whatsappLink(v.phone, signInMessage(v))} target="_blank" rel="noreferrer" style={{ ...btn(), textDecoration: "none", padding: "10px 12px" }}><LogIn size={14} /> Send sign-in link</a>}
         <a href={`tel:${v.phone}`} aria-label={`Call ${v.name}`} style={{ ...btn(), textDecoration: "none", padding: "10px 12px" }}><Phone size={14} /> Call</a>
       </div>
     </article>

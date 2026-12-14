@@ -37,9 +37,8 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
     setError("");
     try {
       const payload = { ...form, seats: form.seats === "" ? null : Number(form.seats), commission_value: isB2B ? Number(form.commission_value) : null, commission_type: isB2B ? form.commission_type : null };
-      if (isNew) await API.post("/vendors", payload);
-      else await API.put(`/vendors/${vendor.id}`, payload);
-      onSaved();
+      const { data } = isNew ? await API.post("/vendors", payload) : await API.put(`/vendors/${vendor.id}`, payload);
+      onSaved(isNew ? data : null);
     } catch (err) {
       setError(errorText(err, "Couldn't save."));
       setBusy(false);
@@ -51,7 +50,7 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
     setError("");
     try {
       await API.delete(`/vendors/${vendor.id}`);
-      onSaved();
+      onSaved(null);
     } catch (err) {
       setError(errorText(err, "Couldn't remove."));
       setBusy(false);
@@ -109,7 +108,7 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
 
         {isB2B && (
           <p style={{ margin: "16px 0 0", padding: "10px 12px", borderRadius: 10, background: "var(--bk-soft)", fontSize: 13, lineHeight: 1.5, color: C.muted }}>
-            This is their usual commission. To share an event, click <strong>Send event deal</strong> on their card: each event gets its own coupon.
+            They sign in on the website with this mobile number and land on their dashboard. Set their price on each event in <strong>Event deals</strong>.
           </p>
         )}
 

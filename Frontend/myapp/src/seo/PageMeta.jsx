@@ -13,6 +13,7 @@ const TITLES = {
     "/refund-policy": "Refund Policy | Living The Adventure",
     "/auth": "Sign in | Living The Adventure",
     "/profile": "My profile | Living The Adventure",
+    "/partner": "Partner dashboard | Living The Adventure",
     "/special_event": "Special Events | Living The Adventure",
     "/best_of_the_year": "Best of the Year | Living The Adventure",
 };

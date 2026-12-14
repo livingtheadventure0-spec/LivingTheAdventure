@@ -1,6 +1,6 @@
 // The messages sent from the Vendors page: a trip date's details for a vendor or
 // driver, and a new event's deal for a travel partner.
-import { fmtDay, fmtDayTime, tripDates } from "../Trips/tripText";
+import { fmtDay, fmtDayTime, tripDates, whoComes } from "../Trips/tripText";
 
 const people = (n) => `${n} ${n === 1 ? "person" : "people"}`;
 
@@ -42,7 +42,8 @@ export function vendorMessage(trip, vendor, include, note = "") {
   if (include.names && going.length) {
     lines.push("", "*Customers*");
     going.forEach((r, i) => {
-      lines.push(`${i + 1}. ${r.name} (${people(r.people || 0)})${include.phones && r.phone ? ` ${r.phone}` : ""}`);
+      const who = whoComes(r);
+      lines.push(`${i + 1}. ${who.name} (${people(r.people || 0)})${include.phones && who.phone ? ` ${who.phone}` : ""}`);
     });
   }
 
@@ -53,7 +54,26 @@ export function vendorMessage(trip, vendor, include, note = "") {
 
 const SITE = "https://www.livingtheadventure.in";
 const rupees = (n) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
+/** [low, high] after a deal: { commission_type, commission_value }. Same sums as the server. */
+export const afterDeal = (prices, deal) => prices.map((p) => p - (deal.commission_type === "percent" ? (p * deal.commission_value) / 100 : deal.commission_value));
 export const priceRange = ([low, high]) => (Math.round(low) === Math.round(high) ? rupees(low) : `${rupees(low)} to ${rupees(high)}`);
+
+export const DASHBOARD = `${SITE}/partner`;
+
+/** Sent to a travel partner so they can open their dashboard. */
+export function signInMessage(client) {
+  return [
+    `Hello ${(client.contact_name || client.name).trim()},`,
+    "Your travel partner dashboard with Living The Adventure is ready.",
+    "",
+    `1. Open ${DASHBOARD}`,
+    `2. Sign in with this number: ${client.phone}`,
+    "3. Type the code you get by SMS",
+    "",
+    "You will see your price on each trip, your bookings and payments, and you can send pickup reminders and message us.",
+    "Team Living The Adventure",
+  ].join("\n");
+}
 
 export const eventPageLink = (event) => `${SITE}/eventDetails/${event.page_id}`;
 
@@ -117,7 +137,8 @@ export function dealMessage(event, offer, client, deal, note = "", coupon = null
       `*Your coupon code:* ${coupon.code}`,
       `*Valid till:* ${fmtDay(coupon.ends_on)}`,
       ...(coupon.part_advance ? [`*Part payment:* ${partText(coupon)}`] : []),
-      `Open the link, sign in with ${client.phone} and use the code when you pay. It works only on your account and only for this event. You can book as many times as you want.`,
+      `Open your dashboard and sign in with ${client.phone}. Your price is taken by itself when you book. It works only on your account, as many times as you want.`,
+      `*Your dashboard:* ${DASHBOARD}`,
     );
   }
   if (note.trim()) lines.push("", note.trim());

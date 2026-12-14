@@ -178,7 +178,7 @@ export default function SendDealDialog({ clients, firstId, events, departures, e
                   </div>
                   {partProblem && <p role="alert" style={{ margin: "8px 0 0", fontSize: 13, color: C.red }}>{partProblem}</p>}
                   <p style={{ margin: "8px 0 0", fontSize: 12, lineHeight: 1.5, color: C.muted }}>
-                    They see it on the website after they apply this code. Customers don&apos;t get it. If the trip is too near for the rest to be paid later, they pay in full.
+                    They see it on the website when they book this trip. Customers don&apos;t get it. If the trip is too near for the rest to be paid later, they pay in full.
                   </p>
                 </>}
               </div>

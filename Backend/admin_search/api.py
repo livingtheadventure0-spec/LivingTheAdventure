@@ -87,7 +87,9 @@ def search_bookings(db: Session, q: str, digits: str, can_customers: bool) -> li
     like = _like(q)
     compact = q.replace("-", "").lower()
     id_text = func.replace(cast(Booking.booking_id, String), "-", "")
-    parts = [Booking.coupon_code.ilike(like), _user_filter(q, digits)]
+    parts = [Booking.coupon_code.ilike(like), Booking.traveller_name.ilike(like), _user_filter(q, digits)]
+    if len(digits) >= 4:
+        parts.append(Booking.traveller_phone.ilike(_like(digits)))
     if len(compact) >= 4 and re.fullmatch(r"[0-9a-f]+", compact):
         parts.append(id_text.ilike(compact + "%"))
     rows = (
@@ -212,6 +214,7 @@ def menu_counts(admin_id: str = Depends(get_current_admin), db: Session = Depend
     from part_payment.service import today_ist
     from payment.model.Payment import Payment
     from reviews.model import TripReview
+    from vendors.model import PartnerMessage
 
     areas = effective_areas(load_admin(db, admin_id))
     out: dict[str, int] = {}
@@ -230,6 +233,11 @@ def menu_counts(admin_id: str = Depends(get_current_admin), db: Session = Depend
             )
             .scalar()
             or 0
+        )
+        out["partner_messages"] = (
+            db.query(func.count(PartnerMessage.id))
+            .filter(PartnerMessage.from_partner.is_(True), PartnerMessage.read_at.is_(None))
+            .scalar() or 0
         )
     if "mailbox" in areas:
         unread = _mailbox_unread()

@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.sql import func
 
@@ -38,3 +38,38 @@ class VendorEvent(Base):
 
     vendor_id = Column(Integer, ForeignKey("vendors.id", ondelete="CASCADE"), primary_key=True)
     event_id = Column(PG_UUID(as_uuid=True), primary_key=True, index=True)
+
+
+class PartnerDeal(Base):
+    """One event's deal for ALL travel partners. Each partner still gets their own coupon
+    (coupons.partner_deal_id points here). See vendors/deals.py."""
+
+    __tablename__ = "partner_deals"
+
+    id = Column(Integer, primary_key=True, index=True)
+    event_id = Column(PG_UUID(as_uuid=True), nullable=False, unique=True, index=True)
+    # Same names and meaning as on a coupon.
+    discount_type = Column(String, nullable=False)  # percentage | fixed (rupees per person)
+    value = Column(Float, nullable=False)
+    ends_on = Column(Date, nullable=False)
+    part_advance = Column(Integer, nullable=True)
+    part_due_days = Column(Integer, nullable=True)
+    excluded_vendor_ids = Column(JSON, nullable=True)  # partners left out of this deal
+    is_active = Column(Boolean, nullable=False, default=True, server_default="true")
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class PartnerMessage(Base):
+    """One message in the chat between a travel partner and the team."""
+
+    __tablename__ = "partner_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    vendor_id = Column(Integer, ForeignKey("vendors.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_partner = Column(Boolean, nullable=False)
+    admin_name = Column(String, nullable=True)  # who on the team wrote it (only the team sees this)
+    body = Column(Text, nullable=False)
+    booking_id = Column(PG_UUID(as_uuid=True), nullable=True)  # "About booking #…"
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    read_at = Column(DateTime(timezone=True), nullable=True)  # when the other side opened it

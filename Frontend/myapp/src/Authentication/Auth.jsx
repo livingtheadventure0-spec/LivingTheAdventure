@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { signInWithPhoneNumber } from "firebase/auth";
 import { auth } from "./firebase";
 import { freshRecaptcha } from "./recaptcha.js";
 import { apiUrl } from "../api/config.js";
+import { rememberPartner } from "../utils/partner.js";
 import {
     FaPhone,
     FaKey,
@@ -29,6 +30,7 @@ const inputClass =
 export default function Auth() {
     const location = useLocation();
     const navigate = useNavigate();
+    const partnerName = useRef(null); // set when this number belongs to a travel partner
     const [phone, setPhone] = useState("");
     const [otp, setOtp] = useState("");
     const [confirmation, setConfirmation] = useState(null);
@@ -112,14 +114,23 @@ export default function Auth() {
         }
     };
 
+    // Back to the page they came from (a trip, say). Otherwise travel partners start on their dashboard.
+    const goOn = () => {
+        const home = partnerName.current ? "/partner" : "/";
+        navigate(location.state?.returnTo || location.state?.from || home, { replace: true });
+    };
+
     const checkUser = async (token) => {
         try {
             const res = await axios.post(apiUrl("/auth/firebase/verify"), {}, {
                 headers: { Authorization: `Bearer ${token}` },
             });
 
+            partnerName.current = res.data.partner_name || null;
+            if (auth.currentUser) rememberPartner(auth.currentUser.uid, partnerName.current);
+
             if (res.data.status === "LOGIN") {
-                navigate(location.state?.returnTo || location.state?.from || "/", { replace: true });
+                goOn();
             } else if (res.data.status === "SIGNUP_REQUIRED") {
                 setOtpVerified(true);
                 setProfileRequired(true);
@@ -163,7 +174,7 @@ export default function Auth() {
                 gender: profile.gender,
             }, { headers: { Authorization: `Bearer ${token}` } });
             setSuccess("Your account is ready. Continuing...");
-            navigate(location.state?.returnTo || location.state?.from || "/", { replace: true });
+            goOn();
         } catch (err) {
             console.error(err);
             if (err.response?.status === 409) setError(err.response?.data?.detail || "This phone number or email is already registered.");

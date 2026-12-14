@@ -24,6 +24,8 @@ from payment.model.Booking import Booking
 from payment.model.Payment import Payment
 from schedule.model.model import EventSchedule
 from trips.model import TripCoordinator, TripSheet
+from coupons.service import full_phone
+from vendors.partner import partner_names
 
 router = APIRouter(prefix="/trips", tags=["trips"])
 
@@ -225,6 +227,7 @@ def _departure_detail(db: Session, schedule_id: str) -> dict:
         .order_by(Booking.created_at)
         .all()
     )
+    partners = partner_names(db)
     notified = set(detail["sheet"]["notified_booking_ids"])
     emailed = detail["sheet"]["emailed_booking_ids"]
     roster = []
@@ -237,6 +240,10 @@ def _departure_detail(db: Session, schedule_id: str) -> dict:
             "name": (" ".join(p for p in (user.first_name, user.last_name) if p).strip() if user else None) or "Customer",
             "phone": user.phone if user else None,
             "email": user.email if user else None,
+            # Booked by a travel partner: messages go to the partner, this is who comes to the pickup.
+            "partner_name": partners.get(full_phone(user.phone)) if user else None,
+            "traveller_name": booking.traveller_name,
+            "traveller_phone": booking.traveller_phone,
             "people": booking.number_of_people,
             "pickup_uuid": booking.pickup_uuid,
             "going": status_ in GOING,

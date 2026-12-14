@@ -21,6 +21,7 @@ from datetime import date
 
 from schedule.booking_window import CLOSED_MESSAGE, booking_closed
 from schedule.seats import take_seats
+from vendors.partner import clean_traveller, partner_for_phone
 from payment.utils.utils import (
     find_pickup,
     validate_capacity,
@@ -222,6 +223,18 @@ def create_payment_order(
     pay_now = plan["advance"] if plan else final_amount
 
     # ---------------------------------------------------------
+    # 10d. A travel partner's booking: who is really going
+    # ---------------------------------------------------------
+
+    traveller = (None, None)
+    if partner_for_phone(db, user.phone):
+        if getattr(payload, "traveller_self", False):
+            own_name = " ".join(p.strip() for p in (user.first_name, user.last_name) if p and p.strip())
+            traveller = (own_name or None, user.phone)
+        elif getattr(payload, "traveller_name", None) or getattr(payload, "traveller_phone", None):
+            traveller = clean_traveller(payload.traveller_name, payload.traveller_phone)
+
+    # ---------------------------------------------------------
     # 11. Create Booking
     # ---------------------------------------------------------
 
@@ -246,6 +259,8 @@ def create_payment_order(
         payment_plan="PART" if plan else "FULL",
         advance_amount=plan["advance"] if plan else None,
         balance_due_by=date.fromisoformat(plan["due_by"]) if plan else None,
+        traveller_name=traveller[0],
+        traveller_phone=traveller[1],
     )
 
     db.add(booking)
@@ -702,6 +717,8 @@ def get_all_bookings(
             "discount_amount": booking.discount_amount,
             "coupon_code": booking.coupon_code,
             "coupon_discount": booking.coupon_discount,
+            "traveller_name": booking.traveller_name,
+            "traveller_phone": booking.traveller_phone,
             "final_amount": booking.final_amount,
             "currency": booking.currency,
             "booking_status": booking.booking_status,
@@ -771,6 +788,8 @@ def get_my_bookings(decoded: dict, db: Session):
             "discount_amount": booking.discount_amount,
             "coupon_code": booking.coupon_code,
             "coupon_discount": booking.coupon_discount,
+            "traveller_name": booking.traveller_name,
+            "traveller_phone": booking.traveller_phone,
             "final_amount": booking.final_amount,
             "currency": booking.currency,
             "booking_status": booking.booking_status,

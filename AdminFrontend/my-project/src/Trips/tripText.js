@@ -41,6 +41,13 @@ export function tripDates(trip) {
     return `${start} → ${fmtDay(trip.end_datetime)}`;
 }
 
+/** Who is really at the pickup: a travel partner's participant, or the customer who booked. */
+export function whoComes(r) {
+    return r.traveller_name ? { name: r.traveller_name, phone: r.traveller_phone || r.phone } : { name: r.name, phone: r.phone };
+}
+
+const bookedBy = (r) => (r.partner_name ? ` (booked by ${r.partner_name})` : "");
+
 /** Phone for WhatsApp links: digits only, Indian numbers get 91 in front. */
 export function waNumber(phone) {
     const digits = String(phone || "").replace(/\D/g, "");
@@ -169,8 +176,8 @@ export function rosterRows(trip) {
             n += 1;
             rows.push([
                 { v: n, s: "center" },
-                { v: r.name, s: "cell" },
-                { v: r.phone ? String(r.phone) : "", s: "cell" },
+                { v: `${whoComes(r).name}${bookedBy(r)}`, s: "cell" },
+                { v: whoComes(r).phone ? String(whoComes(r).phone) : "", s: "cell" },
                 { v: r.people ?? "", s: "center" },
                 { v: r.payment_status === "SUCCESS" ? "Paid" : r.payment_status || "", s: "center" },
                 { v: r.amount_paid === null || r.amount_paid === undefined || r.amount_paid === "" ? "" : Number(r.amount_paid), s: "money" },
@@ -225,7 +232,7 @@ export function printTripSheet(trip) {
         const note = g.pickup ? s.pickup_notes?.[g.pickup.pickup_uuid] : "";
         const rows = g.rows.map((r) => {
             n += 1;
-            return `<tr><td>${n}</td><td>${esc(r.name)}</td><td>${esc(r.phone)}</td><td class="c">${r.people}</td><td>${esc(r.payment_status === "SUCCESS" ? "Paid" : r.payment_status || "")}</td><td class="box"></td></tr>`;
+            return `<tr><td>${n}</td><td>${esc(`${whoComes(r).name}${bookedBy(r)}`)}</td><td>${esc(whoComes(r).phone)}</td><td class="c">${r.people}</td><td>${esc(r.payment_status === "SUCCESS" ? "Paid" : r.payment_status || "")}</td><td class="box"></td></tr>`;
         }).join("");
         return `<h3>${esc(g.pickup ? `${fmtTime(g.pickup.pickup_datetime)} · ${g.pickup.pickup_point}${g.pickup.city_name ? `, ${g.pickup.city_name}` : ""}` : "Pickup not found")} <span>${total} ${total === 1 ? "person" : "people"}</span></h3>
         ${note ? `<p class="note">Meeting spot: ${esc(note)}</p>` : ""}${g.pickup?.address ? `<p class="note">${esc(g.pickup.address)}</p>` : ""}

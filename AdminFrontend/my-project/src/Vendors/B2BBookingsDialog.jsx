@@ -93,6 +93,7 @@ export default function B2BBookingsDialog({ client, onClose }) {
                                   <Link to={`/admin/bookings?q=${b.booking_id.split("-")[0]}`} style={{ color: C.navy, fontWeight: 700 }}>#{b.booking_id.split("-")[0].toUpperCase()}</Link>
                                   {" "}at {bookedAt(b).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: INDIA })}
                                   <div style={{ color: C.muted, marginTop: 2 }}>{plural(b.people, "person", "people")}, trip on {fmtDay(b.start_datetime, { weekday: undefined })}</div>
+                                  {b.traveller_name && <div style={{ color: C.muted, marginTop: 2, overflowWrap: "anywhere" }}>For {b.traveller_name}, {b.traveller_phone}</div>}
                                 </div>
                                 <div style={{ textAlign: "right", flexShrink: 0 }}>
                                   {b.cancelled ? <strong style={{ color: C.red }}>Cancelled</strong> : (

@@ -76,6 +76,24 @@ def send_to_tokens(db: Session, tokens: list[str], *, title: str, body: str, url
     return result.success_count
 
 
+def send_to_user(db: Session, user_ids: list, **message) -> int:
+    """Send {title, body, url, tag} to every device of these accounts. Never raises."""
+    try:
+        tokens = [
+            row.token for row in db.query(PushDevice.token)
+            .filter(PushDevice.user_id.in_(user_ids))
+            .order_by(PushDevice.updated_at.desc()).limit(MAX_DEVICES)
+        ] if user_ids else []
+        return send_to_tokens(db, tokens, **message)
+    except Exception:  # noqa: BLE001
+        logger.exception("Notification failed")
+        try:
+            db.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+        return 0
+
+
 def booked_message(details: dict) -> dict:
     """"Event booked" for one booking; tapping it opens the ticket."""
     name = details.get("event_title") or "Your adventure"

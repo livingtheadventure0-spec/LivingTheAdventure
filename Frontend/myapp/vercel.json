@@ -349,7 +349,7 @@
             "continue": true
         },
         {
-            "src": "/(auth|signup|profile|rate)(/.*)?",
+            "src": "/(auth|signup|profile|partner|rate)(/.*)?",
             "headers": {
                 "X-Robots-Tag": "noindex"
             },
@@ -366,7 +366,7 @@
             }
         },
         {
-            "src": "/(treks|trips|adventure-activity|peak-expedition|development|park-development-design|auth|signup|events|event|profile|about|contact-us|privacy-policy|terms-conditions|refund-policy|help)?/?",
+            "src": "/(treks|trips|adventure-activity|peak-expedition|development|park-development-design|auth|signup|events|event|profile|partner|about|contact-us|privacy-policy|terms-conditions|refund-policy|help)?/?",
             "dest": "/index.html"
         },
         {

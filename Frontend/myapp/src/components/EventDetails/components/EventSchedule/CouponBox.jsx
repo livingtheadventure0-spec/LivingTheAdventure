@@ -8,11 +8,12 @@ import { money } from "../utils/pricing.js";
 
 // "Have a coupon code?" box under the booking summary.
 // The real discount is applied again by the server when the payment order is made.
-function CouponBox({ user, event, schedule, pickup, people, coupon, onChange }) {
+function CouponBox({ user, event, schedule, pickup, people, coupon, onChange, partner = false, onWaiting }) {
     const [open, setOpen] = useState(false);
     const [code, setCode] = useState("");
     const [checking, setChecking] = useState(false);
     const [error, setError] = useState("");
+    const [loaded, setLoaded] = useState(false);
     const [offers, setOffers] = useState([]); // coupons made for this customer that work on this trip
     const [applying, setApplying] = useState("");
     const lastRequest = useRef(0);
@@ -23,7 +24,9 @@ function CouponBox({ user, event, schedule, pickup, people, coupon, onChange }) 
         let cancelled = false;
         (async () => {
             const list = await fetchMyCoupons(await user.getIdToken(), eventId);
-            if (!cancelled) setOffers(list);
+            if (cancelled) return;
+            setOffers(list);
+            setLoaded(true);
         })();
         return () => { cancelled = true; };
     }, [user, eventId]);
@@ -63,6 +66,10 @@ function CouponBox({ user, event, schedule, pickup, people, coupon, onChange }) 
         }
     };
 
+    // A travel partner's price goes on by itself, unless they took it off.
+    const partnerCode = offers.find((o) => o.partner)?.code;
+    const [tookOff, setTookOff] = useState(false);
+
     const applyOffer = async (offerCode) => {
         setError("");
         setApplying(offerCode);
@@ -73,7 +80,7 @@ function CouponBox({ user, event, schedule, pickup, people, coupon, onChange }) 
                 setCode("");
             }
         } catch (err) {
-            setError(`${offerCode}: ${err.message}`);
+            setError(offerCode === partnerCode ? `Your partner price can't be used here: ${err.message}` : `${offerCode}: ${err.message}`);
         } finally {
             setApplying("");
         }
@@ -81,6 +88,7 @@ function CouponBox({ user, event, schedule, pickup, people, coupon, onChange }) 
 
     const remove = () => {
         lastRequest.current += 1;
+        setTookOff(true);
         onChange(null);
         setError("");
         setOpen(true);
@@ -107,6 +115,17 @@ function CouponBox({ user, event, schedule, pickup, people, coupon, onChange }) 
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pickup?.pickup_uuid, people, schedule?.schedule_id]);
 
+    const pickupId = pickup?.pickup_uuid;
+    const wantsPartnerPrice = Boolean(partnerCode && pickupId && !coupon && !tookOff);
+    useEffect(() => {
+        if (wantsPartnerPrice) applyOffer(partnerCode);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [wantsPartnerPrice, partnerCode, pickupId, people, schedule?.schedule_id]);
+
+    // Paying waits for the partner's price, so nobody pays the web price by tapping too fast.
+    const waiting = partner && Boolean(pickupId) && (!loaded || Boolean(applying) || (wantsPartnerPrice && !error));
+    useEffect(() => { onWaiting?.(waiting); }, [waiting, onWaiting]);
+
     if (!user || !pickup) return null;
 
     if (coupon) {
@@ -115,7 +134,9 @@ function CouponBox({ user, event, schedule, pickup, people, coupon, onChange }) 
                 <FaCheckCircle className="mt-0.5 shrink-0 text-green-400" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-white">
-                        <span className="font-mono tracking-wide">{coupon.code}</span> applied
+                        {coupon.code === partnerCode
+                            ? "Your partner price is applied"
+                            : <><span className="font-mono tracking-wide">{coupon.code}</span> applied</>}
                     </p>
                     <p className="mt-0.5 text-xs text-gray-400">
                         {coupon.offer} · you save {money(coupon.coupon_discount)}
@@ -140,7 +161,7 @@ function CouponBox({ user, event, schedule, pickup, people, coupon, onChange }) 
                     <li key={o.code} className="flex items-center gap-3 rounded-lg border border-dashed border-white/20 bg-white/[0.03] px-3 py-2.5">
                         <div className="min-w-0 flex-1">
                             <p className="text-sm text-white">
-                                <span className="font-mono font-semibold tracking-wide">{o.code}</span>
+                                {o.partner ? <span className="font-semibold">Your partner price</span> : <span className="font-mono font-semibold tracking-wide">{o.code}</span>}
                                 <span className="text-gray-300"> · {o.offer}</span>
                             </p>
                             {couponRules(o) && <p className="mt-0.5 text-[11px] text-gray-500">{couponRules(o)}</p>}

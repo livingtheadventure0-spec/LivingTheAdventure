@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "../Authentication/firebase";
 import { forgetPush } from "../utils/push.js";
+import { forgetPartner } from "../utils/partner.js";
 import FirstPhoto from "../first/FirstPhoto.jsx";
 
 const AuthContext = createContext();
@@ -45,6 +46,7 @@ export function AuthProvider({ children }) {
                     }
                 } else {
                     localStorage.removeItem("auth:loginAt");
+                    forgetPartner();
                 }
             } catch {
                 // If anything goes wrong, fall back to normal behaviour.
@@ -62,6 +64,7 @@ export function AuthProvider({ children }) {
         localStorage.removeItem("auth:loginAt");
         // Bookings saved on this device for a fast profile page (see Profile.jsx).
         Object.keys(localStorage).filter((k) => k.startsWith("lta_my_bookings_")).forEach((k) => localStorage.removeItem(k));
+        forgetPartner();
         await forgetPush(user);
         await signOut(auth);
     };

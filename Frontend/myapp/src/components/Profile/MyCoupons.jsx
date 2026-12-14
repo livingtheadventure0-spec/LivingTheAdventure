@@ -15,7 +15,8 @@ function MyCoupons({ user }) {
         let cancelled = false;
         (async () => {
             const list = await fetchMyCoupons(await user.getIdToken());
-            if (!cancelled) setCoupons(list);
+            // A partner's prices are on their dashboard.
+            if (!cancelled) setCoupons(list.filter((c) => !c.partner));
         })();
         return () => { cancelled = true; };
     }, [user]);
