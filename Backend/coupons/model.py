@@ -48,6 +48,8 @@ class Coupon(Base):
     # the trip, even when part payment is off for customers. None = the event's own setting.
     part_advance = Column(Integer, nullable=True)
     part_due_days = Column(Integer, nullable=True)
+    # Set = this code comes from an event's deal for all partners (see vendors/deals.py).
+    partner_deal_id = Column(Integer, nullable=True, index=True)
 
     is_active = Column(Boolean, nullable=False, default=True)
     created_by = Column(String, nullable=True)

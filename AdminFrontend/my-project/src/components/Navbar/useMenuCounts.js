@@ -22,6 +22,12 @@ function load() {
     return pending;
 }
 
+/** Something was just read or answered: count again now. */
+export function refreshMenuCounts() {
+    cache.at = 0;
+    window.dispatchEvent(new Event("menu-counts"));
+}
+
 export default function useMenuCounts(pathname) {
     const [counts, setCounts] = useState(cache.data);
 
@@ -30,7 +36,8 @@ export default function useMenuCounts(pathname) {
         const run = () => load().then((data) => { if (active) setCounts(data); });
         run();
         const timer = window.setInterval(run, REFRESH_MS);
-        return () => { active = false; window.clearInterval(timer); };
+        window.addEventListener("menu-counts", run);
+        return () => { active = false; window.clearInterval(timer); window.removeEventListener("menu-counts", run); };
     }, [pathname]);
 
     return counts;

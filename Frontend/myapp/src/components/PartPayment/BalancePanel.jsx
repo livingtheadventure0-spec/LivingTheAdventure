@@ -31,7 +31,7 @@ const dueText = (iso) => {
     return Number.isNaN(d.getTime()) ? "before the trip" : d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
 };
 
-export default function BalancePanel({ booking }) {
+export default function BalancePanel({ booking, onPaid }) {
     const { user } = useAuth();
     const [state, setState] = useState("idle"); // idle | opening | checking | paid
     const [error, setError] = useState("");
@@ -80,6 +80,7 @@ export default function BalancePanel({ booking }) {
                             razorpay_signature: response.razorpay_signature,
                         });
                         setState("paid");
+                        onPaid?.();
                     } catch (err) {
                         setError(err.message);
                         setState("idle");

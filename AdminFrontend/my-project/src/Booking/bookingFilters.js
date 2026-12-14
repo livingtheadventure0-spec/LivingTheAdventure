@@ -75,7 +75,7 @@ function matchesWhen(b, when) {
 }
 
 const SEARCH_FIELDS = [
-  "booking_id", "user_id", "user_name", "user_phone", "user_email", "event_id", "event_title",
+  "booking_id", "user_id", "user_name", "user_phone", "user_email", "traveller_name", "traveller_phone", "event_id", "event_title",
   "schedule_id", "razorpay_order_id", "razorpay_payment_id", "pickup_point", "pickup_city",
 ];
 

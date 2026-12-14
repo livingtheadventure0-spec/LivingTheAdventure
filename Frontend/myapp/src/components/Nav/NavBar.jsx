@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import NavLink from './NavLink';
 import MobileNav from './MobileNav';
 import { useAuth } from '../../context/AuthContext';
+import { usePartnerName } from '../../utils/partner.js';
 import Logo from '../Common/Logo/logo';
 import {
     FaHome,
@@ -48,6 +49,9 @@ const shortcut = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navi
 function NavBar() {
     const { user } = useAuth();
     const { pathname: path } = useLocation();
+    const partner = usePartnerName(user);
+    const account = !user ? { to: '/auth', label: 'Sign in' } : partner ? { to: '/partner', label: 'Partner dashboard' } : { to: '/profile', label: 'My profile' };
+    const onAccount = ['/profile', '/partner', '/auth'].includes(path);
     const initial = (user?.displayName || user?.email || '').trim().charAt(0).toUpperCase();
     const [searchOpen, setSearchOpen] = useState(false);
     const closeSearch = useCallback(() => setSearchOpen(false), []);
@@ -65,7 +69,7 @@ function NavBar() {
 
     return (
         <>
-            <MobileNav user={user} onSearch={() => setSearchOpen(true)} />
+            <MobileNav user={user} partner={partner} onSearch={() => setSearchOpen(true)} />
             <aside
                 aria-label="Main navigation"
                 className="group/sidebar fixed inset-y-0 left-0 z-40 hidden sm:flex w-[68px] flex-col items-center overflow-visible py-5 motion-reduce:transition-none"
@@ -104,11 +108,11 @@ function NavBar() {
                 </nav>
 
                 <div className="mt-2 flex w-full shrink-0 flex-col px-2">
-                    <Link to={user ? "/profile" : "/auth"} aria-label={user ? 'My profile' : 'Sign in'} aria-current={path === '/profile' || path === '/auth' ? 'page' : undefined} className={linkClass}>
+                    <Link to={account.to} aria-label={account.label} aria-current={path === account.to ? 'page' : undefined} className={linkClass}>
                         <NavLink
                             icon={initial ? <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-amber-300 text-[13px] font-bold text-black">{initial}</span> : <FaUserCircle className={iconClass} />}
-                            label={user ? 'My profile' : 'Sign in'}
-                            active={path === '/profile' || path === '/auth'}
+                            label={account.label}
+                            active={onAccount}
                         />
                     </Link>
                 </div>

@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
@@ -26,6 +27,8 @@ from authentication.service.otp_store import otp_store
 from admin.service.access import require_area
 
 from logs.service.service import create_user_action_log
+
+from vendors.partner import partner_name_for
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -130,11 +133,13 @@ def firebase_verify(
         return {
             "status": "LOGIN",
             "user": user,
+            "partner_name": partner_name_for(db, phone),  # a travel partner opens their dashboard
         }
 
     return {
         "status": "SIGNUP_REQUIRED",
         "phone": phone,
+        "partner_name": partner_name_for(db, phone),
     }
 
 
@@ -153,7 +158,8 @@ def get_me(
     if not user:
         return None
 
-    return user
+    # partner_name: the travel partner with this phone number, None for customers
+    return {**jsonable_encoder(user), "partner_name": partner_name_for(db, phone)}
 
 
 # ─── Update Current User ──────────────────────────────────────────────────────

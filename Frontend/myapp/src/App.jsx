@@ -14,6 +14,7 @@ const ViewAll = lazy(() => import('./components/View/ViewAll.jsx'));
 const Departures = lazy(() => import('./components/View/Departures.jsx'));
 const Auth = lazy(() => import('./Authentication/Auth.jsx'));
 const Profile = lazy(() => import('./components/Profile/Profile.jsx'));
+const PartnerDashboard = lazy(() => import('./components/Partner/PartnerDashboard.jsx'));
 const AboutUs = lazy(() => import('./components/Legal/AboutUs.jsx'));
 const ContactUs = lazy(() => import('./components/Legal/ContactUs.jsx'));
 const PrivacyPolicyPage = lazy(() => import('./components/Legal/PrivacyPolicyPage.jsx'));
@@ -96,6 +97,7 @@ function App() {
           <Route path="/events" element={<Departures />} />
           <Route path="/event" element={<Navigate to="/events" replace />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/partner" element={<PartnerDashboard />} />
           <Route path="/rate/:token" element={<RateTrip />} />
 
           {/* Legal & Info pages */}

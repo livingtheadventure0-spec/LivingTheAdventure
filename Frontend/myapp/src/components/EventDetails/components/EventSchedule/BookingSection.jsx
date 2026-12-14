@@ -7,6 +7,8 @@ import React, {
 import { FaEnvelope } from "react-icons/fa";
 import { fetchMe, updateProfile } from "../../../Profile/Profileapi.js";
 import { getApiErrorMessage } from "../../../../api/errors.js";
+import { rememberPartner, usePartnerName } from "../../../../utils/partner.js";
+import { validPhone } from "../../../Partner/partnerApi.js";
 
 import PickupPoints from "./PickupPoints.jsx";
 import ParticipantSelector from "./ParticipantSelector.jsx";
@@ -14,6 +16,7 @@ import BookingSummary from "./BookingSummary.jsx";
 import CouponBox from "./CouponBox.jsx";
 import PayPlanChoice from "./PayPlanChoice.jsx";
 import PaymentButton from "./PaymentButton.jsx";
+import TravellerBox from "./TravellerBox.jsx";
 import BookingClosedCard from "./BookingClosedCard.jsx";
 
 import { calculateDiscount, money, partPlan } from "../utils/pricing.js";
@@ -63,6 +66,13 @@ function BookingSection({
     }, [event?.event_id]);
 
 
+    // Travel partners say who is really going: { name, phone } or themselves.
+    const partner = Boolean(usePartnerName(user));
+    const [traveller, setTraveller] = useState({ self: false, name: "", phone: "" });
+    const [travellerError, setTravellerError] = useState("");
+    const [priceWaiting, setPriceWaiting] = useState(false);
+
+
     // Email for the booking confirmation (saved to the profile).
     const [email, setEmail] = useState("");
     const [savedEmail, setSavedEmail] = useState("");
@@ -76,6 +86,7 @@ function BookingSection({
             try {
                 const me = await fetchMe(await user.getIdToken());
                 if (!mounted) return;
+                rememberPartner(user.uid, me?.partner_name);
                 const current = me?.email || "";
                 setSavedEmail(current);
                 setEmail((typed) => typed || current);
@@ -183,6 +194,11 @@ function BookingSection({
             coupon?.code,
 
         payMode,
+
+        traveller:
+            !partner ? undefined
+                : traveller.self ? { traveller_self: true }
+                    : { traveller_name: traveller.name.trim(), traveller_phone: traveller.phone.trim() },
     });
 
 
@@ -199,6 +215,14 @@ function BookingSection({
         if (!user) {
             handlePayment();
             return;
+        }
+        if (partner && !traveller.self) {
+            const missing = !traveller.name.trim() ? "name" : !validPhone(traveller.phone) ? "phone" : "";
+            if (missing) {
+                setTravellerError(missing);
+                document.getElementById(`traveller-${missing}`)?.focus();
+                return;
+            }
         }
         const cleaned = email.trim().toLowerCase();
         if (!EMAIL_RE.test(cleaned)) {
@@ -354,6 +378,8 @@ function BookingSection({
                     people={numberOfPeople}
                     coupon={coupon}
                     onChange={setCoupon}
+                    partner={partner}
+                    onWaiting={setPriceWaiting}
                 />
             </div>
 
@@ -367,6 +393,15 @@ function BookingSection({
                 onChange={setPayChoice}
                 people={numberOfPeople}
             />
+
+
+            {partner && (
+                <TravellerBox
+                    value={traveller}
+                    onChange={(next) => { setTraveller(next); setTravellerError(""); }}
+                    error={travellerError}
+                />
+            )}
 
 
             {/* CONFIRMATION EMAIL */}
@@ -425,7 +460,7 @@ function BookingSection({
                 }
 
                 loading={
-                    paymentLoading || savingEmail
+                    paymentLoading || savingEmail || priceWaiting
                 }
 
                 ready={

@@ -94,6 +94,7 @@ function BookingPopup({ booking: b, loading, onClose, onChanged }) {
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"start",gap:12,flexWrap:"wrap",paddingBottom:14}}>
         <div style={{minWidth:0}}>
           <div style={{fontSize:20,fontWeight:700,color:C.navy,overflowWrap:"anywhere"}}>{b.user_name || "Customer name unavailable"}</div>
+          {b.traveller_name && <div style={{fontSize:13,color:C.ink,marginTop:4,overflowWrap:"anywhere"}}>Participant: {b.traveller_name}, {b.traveller_phone}</div>}
           <div style={{fontSize:13,color:C.ink,marginTop:4}}>{b.event_title || "Untitled event"}</div>
           <div style={{fontSize:12,color:C.muted,marginTop:4}}>Trip date: {dateOnly(b.event_start_datetime)}</div>
         </div>
@@ -195,8 +196,8 @@ export default function BookingsPage() {
 
   const exportCSV = (rows = filtered, filename = "event-bookings.csv") => {
     if (!rows.length) return;
-    const headers = ["Event", "Event date", "Booking ID", "User name", "User ID", "Phone", "Email", "People", "Pickup point", "Pickup city", "Pickup time", "Price per person", "Subtotal", "Discount label", "Discount amount", "Coupon code", "Coupon discount", "Final amount", "Amount paid", "Currency", "Booking status", "Payment status", "Payment method", "Razorpay order ID", "Razorpay payment ID", "Refunded", "Came on trip", "Added in admin", "Cancel reason", "Booked at"];
-    const values = rows.map(b => [b.event_title, tripTimeForSheet(b.event_start_datetime), b.booking_id, b.user_name, b.user_id, b.user_phone, b.user_email, b.number_of_people, b.pickup_point, b.pickup_city, tripTimeForSheet(b.pickup_datetime), b.price_per_person, b.subtotal, b.discount_label, b.discount_amount, b.coupon_code, b.coupon_discount, b.final_amount, b.amount_paid, b.currency, b.booking_status, b.payment_status, b.payment_method, b.razorpay_order_id, b.razorpay_payment_id, b.refunded_amount, b.attended == null ? "" : (b.attended ? "Yes" : "No"), b.source === "OFFLINE" ? "Yes" : "", b.cancel_reason, momentForSheet(b.created_at)]);
+    const headers = ["Event", "Event date", "Booking ID", "User name", "User ID", "Phone", "Email", "People", "Pickup point", "Pickup city", "Pickup time", "Price per person", "Subtotal", "Discount label", "Discount amount", "Coupon code", "Coupon discount", "Final amount", "Amount paid", "Currency", "Booking status", "Payment status", "Payment method", "Razorpay order ID", "Razorpay payment ID", "Refunded", "Came on trip", "Added in admin", "Cancel reason", "Booked at", "Participant", "Participant phone"];
+    const values = rows.map(b => [b.event_title, tripTimeForSheet(b.event_start_datetime), b.booking_id, b.user_name, b.user_id, b.user_phone, b.user_email, b.number_of_people, b.pickup_point, b.pickup_city, tripTimeForSheet(b.pickup_datetime), b.price_per_person, b.subtotal, b.discount_label, b.discount_amount, b.coupon_code, b.coupon_discount, b.final_amount, b.amount_paid, b.currency, b.booking_status, b.payment_status, b.payment_method, b.razorpay_order_id, b.razorpay_payment_id, b.refunded_amount, b.attended == null ? "" : (b.attended ? "Yes" : "No"), b.source === "OFFLINE" ? "Yes" : "", b.cancel_reason, momentForSheet(b.created_at), b.traveller_name, b.traveller_phone]);
     const csv = [headers, ...values].map(row => row.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
     const a = document.createElement("a"); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
@@ -266,6 +267,7 @@ export default function BookingsPage() {
                 <span style={{minWidth:0}}>
                   <span style={{display:"block",fontSize:13,fontWeight:700,color:C.navy,overflowWrap:"anywhere"}}>{b.user_name || "Customer name unavailable"}</span>
                   <span style={{display:"block",fontSize:12,color:C.muted,marginTop:4}}>{b.user_phone || "No phone number"}</span>
+                  {b.traveller_name && <span style={{display:"block",fontSize:12,color:C.muted,marginTop:4,overflowWrap:"anywhere"}}>Participant: {b.traveller_name}, {b.traveller_phone}</span>}
                 </span>
                 <span className="booking-row-id" style={{minWidth:0}}>
                   <span style={{display:"block",fontSize:10,textTransform:"uppercase",letterSpacing:.7,color:C.muted,marginBottom:4}}>Booking ID</span>

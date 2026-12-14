@@ -9,37 +9,41 @@ Events are shared with a travel partner one by one, each with its own coupon (a 
 coupons/ with vendor_id and that one event). It takes the commission off when they
 book on the website, as often as they like until its last day, and works only on
 the account with their phone number. The coupon can also let them pay part now and
-the rest later, even when customers must pay in full.
+the rest later, even when customers must pay in full. One deal for all partners: vendors/deals.py.
+The partner's own dashboard on the website: vendors/partner_api.py.
 
 Area: "bookings" (trip details include customers' contact details).
 """
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from admin.service.access import require_area
 from authentication.model.model import User
 from coupons.model import Coupon
-from coupons.service import CODE_RE, full_phone, normalize_code, status_of, today_ist
+from coupons.service import CODE_RE, full_phone, normalize_code, status_of
 from database.database import get_db
 from event.model.model import Event
 from logs.service.service import create_user_action_log
 from office_mail import api as mailbox, service as office_mail
-from part_payment.service import balance_left, settings_for_event
+from part_payment.service import balance_left
 from payment.model.Booking import Booking
-from payment.model.Payment import Payment
 from schedule.model.model import EventSchedule
 from trips.api import _admin_label, _clean, _departure_summary, _get_or_create_sheet, _parse_dt, _phone_key
 from trips.model import TripSheet
-from vendors.model import Vendor, VendorEvent
+from vendors.deals import (
+    DealTerms, apply_running_deals, check_terms, deal_dict, drop_coupon, lock_deals, lock_partner, partner_coupon, put_terms, set_left_out,
+)
+from vendors.model import PartnerDeal, Vendor, VendorEvent
+from vendors.partner import partner_bookings
 
 router = APIRouter(prefix="/vendors", tags=["vendors"])
 ACCESS = require_area("bookings")
@@ -69,16 +73,10 @@ class EmailIn(BaseModel):
     body: str = Field(..., min_length=1, max_length=20_000)
 
 
-class ShareIn(BaseModel):
+class ShareIn(DealTerms):
     """One event shared with a travel partner: their coupon for it."""
     event_id: uuid.UUID
     code: str = Field(..., max_length=40)
-    commission_type: Literal["percent", "fixed"]
-    commission_value: float = Field(..., gt=0, le=100000, allow_inf_nan=False)
-    ends_on: date
-    # Pay part now, rest later, only for this partner. Empty advance = no own part payment.
-    part_advance: Optional[int] = Field(None, ge=100, le=100000)
-    part_due_days: Optional[int] = Field(None, ge=1, le=60)
 
 
 class DriveIn(BaseModel):
@@ -124,6 +122,7 @@ def _share_dict(c: Coupon, booked: tuple[int, int] = (0, 0)) -> dict:
         "ends_on": c.ends_on,
         "part_advance": c.part_advance,
         "part_due_days": c.part_due_days,
+        "from_all": bool(c.partner_deal_id),  # made by the event's deal for all partners
         "status": status_of(c, booked[0]),  # active | paused | expired
         "bookings": booked[0],
         "people": booked[1],
@@ -150,17 +149,9 @@ def _b2b_extras(db: Session, vendors: list[Vendor]) -> dict[int, tuple[list, boo
     return {vendor_id: (shares.get(vendor_id, []), phone in found) for vendor_id, phone in clients.items()}
 
 
-def _drop_coupon(db: Session, coupon: Coupon) -> None:
-    """Delete a code nobody has used; keep a used one (bookings show it) but switch it off."""
-    if db.query(Booking.id).filter(Booking.coupon_code == coupon.code).first():
-        coupon.is_active = False
-    else:
-        db.delete(coupon)
-
-
 def _drop_shares(db: Session, vendor_id: int) -> None:
     for coupon in db.query(Coupon).filter(Coupon.vendor_id == vendor_id).all():
-        _drop_coupon(db, coupon)
+        drop_coupon(db, coupon)
 
 
 def _upcoming(db: Session) -> list[dict]:
@@ -217,6 +208,7 @@ def list_vendors(db: Session = Depends(get_db), _: str = Depends(ACCESS)):
             for e in events
         ],
         "departures": _upcoming(db),
+        "deals": [deal_dict(d) for d in db.query(PartnerDeal).all()],  # deals for all partners
     }
 
 
@@ -260,15 +252,22 @@ def _save(db: Session, vendor: Vendor, payload: VendorIn) -> dict:
     if wanted:
         wanted = {row.event_id for row in db.query(Event.event_id).filter(Event.event_id.in_(wanted)).all()}
     try:
+        if b2b:
+            with db.no_autoflush:
+                lock_deals(db)  # always before the partner's own row, like vendors/deals.py
         db.add(vendor)
         db.flush()
         db.query(VendorEvent).filter(VendorEvent.vendor_id == vendor.id).delete()
         db.add_all([VendorEvent(vendor_id=vendor.id, event_id=event_id) for event_id in wanted])
         if not b2b:
             _drop_shares(db, vendor.id)
+        apply_running_deals(db, vendor)
         db.commit()
-    except IntegrityError:  # two admins saved the same number at once
+    except IntegrityError as exc:
         db.rollback()
+        if "uq_vendors_kind_phone" not in str(exc.orig):
+            raise HTTPException(status_code=409, detail="Someone else just changed this. Please save again.")
+        # two admins saved the same number at once
         raise HTTPException(status_code=409, detail=taken)
     return _vendor_dict(vendor, [str(e) for e in wanted], *_b2b_extras(db, [vendor]).get(vendor.id, ()))
 
@@ -309,18 +308,14 @@ def share_event(vendor_id: int, payload: ShareIn, db: Session = Depends(get_db),
     event = db.query(Event).filter(Event.event_id == payload.event_id).first()
     if not event:
         raise HTTPException(status_code=404, detail="Event not found.")
-    if payload.commission_type == "percent" and payload.commission_value > 100:
-        raise HTTPException(status_code=400, detail="A percentage can't be more than 100.")
-    if payload.ends_on < today_ist():
-        raise HTTPException(status_code=400, detail="The last day has already passed. Choose a later one.")
+    check_terms(db, payload.event_id, payload)
     code = normalize_code(payload.code)
     if not CODE_RE.match(code):
         raise HTTPException(status_code=400, detail="Use 3–30 letters or numbers for the coupon code (- and _ are fine).")
 
-    # Two admins sharing with the same client wait for each other, so an event never gets two codes.
-    db.query(Vendor.id).filter(Vendor.id == vendor_id).with_for_update().first()
-    mine = db.query(Coupon).filter(Coupon.vendor_id == vendor_id).all()
-    coupon = next((c for c in mine if c.event_ids == [str(payload.event_id)]), None)
+    set_left_out(db, payload.event_id, vendor_id, False)
+    lock_partner(db, vendor_id)
+    coupon = partner_coupon(db, vendor_id, payload.event_id)
     if db.query(Coupon.id).filter(Coupon.code == code, Coupon.id != (coupon.id if coupon else 0)).first():
         raise HTTPException(status_code=409, detail=f"The code {code} is already taken. Pick another one.")
     if not coupon:
@@ -331,15 +326,9 @@ def share_event(vendor_id: int, payload: ShareIn, db: Session = Depends(get_db),
             raise HTTPException(status_code=400, detail=f"{coupon.code} is already on bookings, so its name can't change.")
         coupon.code = code
     coupon.is_active = True
+    coupon.partner_deal_id = None  # their own deal now: the deal for all partners leaves it alone
     coupon.description = f"Travel partner: {vendor.name}"
-    coupon.discount_type = "percentage" if payload.commission_type == "percent" else "fixed"
-    coupon.value = payload.commission_value
-    coupon.ends_on = payload.ends_on
-    if "part_advance" in payload.model_fields_set:  # an admin page opened before this existed doesn't send it
-        coupon.part_advance = payload.part_advance
-        coupon.part_due_days = (
-            payload.part_due_days or settings_for_event(db, payload.event_id)["due_days_before"]
-        ) if payload.part_advance else None
+    put_terms(db, coupon, payload.event_id, payload)
     name, title = vendor.name, event.title
     try:
         db.commit()
@@ -356,7 +345,10 @@ def stop_sharing(vendor_id: int, share_id: int, db: Session = Depends(get_db), a
     if not coupon:
         raise HTTPException(status_code=404, detail="This coupon isn't there any more.")
     code = coupon.code
-    _drop_coupon(db, coupon)
+    if coupon.event_ids and len(coupon.event_ids) == 1:
+        set_left_out(db, coupon.event_ids[0], vendor_id, True)  # or the deal for all partners would bring it back
+    coupon.partner_deal_id = None
+    drop_coupon(db, coupon)
     db.commit()
     _log(db, admin_id, "B2B_SHARE_STOPPED", vendor_id, f"Stopped coupon {code}")
     return {"stopped": share_id}
@@ -368,34 +360,24 @@ def b2b_bookings(vendor_id: int, db: Session = Depends(get_db), _: str = Depends
     vendor = _vendor_or_404(db, vendor_id)
     if vendor.kind != "b2b":
         raise HTTPException(status_code=400, detail="Only travel partners have bookings here.")
-    codes = [row[0] for row in db.query(Coupon.code).filter(Coupon.vendor_id == vendor_id).all()]
-    phone = full_phone(vendor.phone)
-    users = [row[0] for row in db.query(User.user_id).filter(User.phone.in_([f"+{phone}", phone])).all()] if phone else []
-    rows = (
-        db.query(Booking, Event.title, EventSchedule.schedule_data)
-        .outerjoin(Event, Event.event_id == Booking.event_id)
-        .outerjoin(EventSchedule, EventSchedule.schedule_id == Booking.schedule_id)
-        .filter(or_(Booking.coupon_code.in_(codes), Booking.user_id.in_(users)))
-        .filter(Booking.booking_status.in_(("CONFIRMED", "CANCELLED")))  # checkouts never paid are left out
-        .order_by(Booking.created_at.desc())
-        .all()
-    )
-    payments = {p.booking_id: p for p in db.query(Payment).filter(Payment.booking_id.in_([b.booking_id for b, _t, _d in rows])).order_by(Payment.id).all()} if rows else {}
+    rows, codes = partner_bookings(db, vendor)
     return {"bookings": [
         {
             "booking_id": str(b.booking_id),
             "event_id": str(b.event_id),
-            "event_title": title or "Deleted event",
-            "start_datetime": ((data or {}).get("basic_details") or {}).get("start_datetime"),
+            "event_title": event.title if event else "Deleted event",
+            "start_datetime": (((schedule.schedule_data if schedule else None) or {}).get("basic_details") or {}).get("start_datetime"),
             "people": b.number_of_people,
             "amount": float(b.final_amount or 0),
-            "balance_due": balance_left(b, payments.get(b.booking_id)) if b.booking_status == "CONFIRMED" else 0,
+            "balance_due": balance_left(b, payment) if b.booking_status == "CONFIRMED" else 0,
             "code": b.coupon_code,
             "commission": float(b.coupon_discount or 0) if b.coupon_code in codes else 0,
             "cancelled": b.booking_status == "CANCELLED",
+            "traveller_name": b.traveller_name,
+            "traveller_phone": b.traveller_phone,
             "booked_at": b.created_at,  # UTC
         }
-        for b, title, data in rows
+        for b, event, schedule, payment in rows
     ]}
 
 

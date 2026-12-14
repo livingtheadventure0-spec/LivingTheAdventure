@@ -55,7 +55,8 @@ async function logoDataUrl() {
     }
 }
 
-export async function downloadBookingTicket(booking) {
+/** `hidePrices`: for the person travelling on a travel partner's booking. */
+export async function downloadBookingTicket(booking, { hidePrices = false } = {}) {
     if (!booking) return;
     const [{ pdf }, { default: BookingTicketDocument }, QRCode, React] = await Promise.all([
         import("@react-pdf/renderer"),
@@ -98,6 +99,7 @@ export async function downloadBookingTicket(booking) {
         location: clean(booking.event_location).replace(/\.$/, ""),
         status: pretty(booking.booking_status, "Confirmed"),
         details: [
+            ...(booking.traveller_name ? [["Participant", clean(booking.traveller_name)]] : []),
             // The pickup date/time is what travellers need (it can be the night before the trip).
             booking.pickup_datetime
                 ? ["Pickup date & time", dateTime(booking.pickup_datetime) + (nightBefore ? "\nNight before the trip" : "")]
@@ -106,9 +108,9 @@ export async function downloadBookingTicket(booking) {
             ["Pickup point", pickup || "Not specified"],
             ["Return", dateTime(booking.end_datetime)],
             ["Travellers", `${people} ${people === 1 ? "person" : "people"}`],
-            ["Payment", pretty(booking.payment_status, "Unknown")],
+            ...(hidePrices ? [] : [["Payment", pretty(booking.payment_status, "Unknown")]]),
         ],
-        payment,
+        payment: hidePrices ? null : payment,
         total: money(booking.final_amount, currency),
         reference,
         qr,

@@ -110,7 +110,7 @@ export default function BookingTicketDocument({ data }) {
                     </View>
 
                     <View style={s.split}>
-                        <View style={s.payBox}>
+                        {data.payment ? <View style={s.payBox}>
                             <Text style={[s.label, { marginBottom: 6 }]}>Payment summary</Text>
                             {data.payment.map(([label, value]) => (
                                 <View key={label.text} style={s.row}>
@@ -125,7 +125,7 @@ export default function BookingTicketDocument({ data }) {
                                 <Text style={s.totalLabel}>Total paid</Text>
                                 <Text style={s.total}>{data.total}</Text>
                             </View>
-                        </View>
+                        </View> : null}
                         {data.qr ? (
                             <View style={s.qrBox}>
                                 <Image src={data.qr} style={s.qr} />

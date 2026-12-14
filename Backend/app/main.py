@@ -49,8 +49,11 @@ from receipts.api import router as receipts_router
 from push.model import PushDevice  # noqa: F401 - register push_devices table
 from push.api import router as push_router
 from office_mail.api import router as office_mail_router
-from vendors.model import Vendor, VendorEvent  # noqa: F401 - register vendors tables
+from vendors.model import PartnerDeal, PartnerMessage, Vendor, VendorEvent  # noqa: F401 - register vendors tables
 from vendors.api import router as vendors_router
+from vendors.deals import router as partner_deals_router
+from vendors.messages import router as partner_messages_router
+from vendors.partner_api import router as partner_router
 from services.model import Attraction, Service  # noqa: F401 - register development services tables
 from services.api import router as services_router
 from services.seed import seed_services
@@ -117,6 +120,11 @@ _COLUMN_UPGRADES = (
     "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS commission_type VARCHAR",
     "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS commission_value DOUBLE PRECISION",
     "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS vendor_id INTEGER",
+    # Deals for all travel partners, and who is really going (see vendors/deals.py, partner_api.py).
+    "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS partner_deal_id INTEGER",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS traveller_name VARCHAR",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS traveller_phone VARCHAR",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS partner_reminded_at TIMESTAMP",
     # Enquiries from the Development pages: school, students, month, chosen attractions…
     "ALTER TABLE enquiries ADD COLUMN IF NOT EXISTS details JSON",
     # Multiple admins with limited access (see admin/service/access.py).
@@ -212,7 +220,10 @@ app.include_router(finish_booking_router)
 app.include_router(whatsapp_router)
 app.include_router(receipts_router)
 app.include_router(push_router)
+app.include_router(partner_deals_router)  # before vendors_router, so "deals" isn't read as a vendor id
+app.include_router(partner_messages_router)
 app.include_router(vendors_router)
+app.include_router(partner_router)
 app.include_router(services_router)
 
 

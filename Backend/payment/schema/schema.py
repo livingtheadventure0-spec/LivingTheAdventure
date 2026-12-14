@@ -12,6 +12,10 @@ class CreateOrderRequest(BaseModel):
     coupon_code: Optional[str] = Field(None, max_length=40)
     # FULL = pay everything now; PART = pay the advance now, the rest later.
     pay_mode: Literal["FULL", "PART"] = "FULL"
+    # Only used when a travel partner books: the main person who is really going.
+    traveller_name: Optional[str] = Field(None, max_length=120)
+    traveller_phone: Optional[str] = Field(None, max_length=30)
+    traveller_self: bool = False  # the partner is travelling
 
 
 class CreateOrderResponse(BaseModel):
@@ -76,6 +80,10 @@ class AdminBookingOut(BaseModel):
     discount_amount: Optional[float] = None
     coupon_code: Optional[str] = None
     coupon_discount: Optional[float] = None
+
+    # A travel partner's booking: the main person going, and who booked it
+    traveller_name: Optional[str] = None
+    traveller_phone: Optional[str] = None
 
     final_amount: float
     amount_paid: Optional[float] = None

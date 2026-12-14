@@ -18,6 +18,7 @@ function usePayment({
     contactEmail,
     couponCode,
     payMode = "FULL",
+    traveller, // travel partners only: { traveller_name, traveller_phone } or { traveller_self }
 }) {
 
     const [loading, setLoading] =
@@ -222,6 +223,8 @@ function usePayment({
                     pay_mode:
                         payMode,
 
+                    traveller,
+
                     token,
                 });
 
@@ -334,6 +337,7 @@ function usePayment({
                                     pickup_city: selectedPickup.city_name,
                                     pickup_datetime: selectedPickup.pickup_datetime,
                                     number_of_people: numberOfPeople,
+                                    traveller_name: traveller?.traveller_name,
                                     final_amount: order.final_amount ?? order.amount / 100,
                                     amount_paid: order.amount / 100,
                                     balance_due: part ? Number(order.final_amount) - Number(order.pay_now) : 0,

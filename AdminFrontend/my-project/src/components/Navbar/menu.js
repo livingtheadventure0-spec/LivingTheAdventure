@@ -47,7 +47,7 @@ export const NAV_GROUPS = [
         title: "Team",
         links: [
             { label: "Coordinators", keywords: "guides leaders staff team trek leader", to: "/admin/guides", icon: Compass },
-            { label: "Vendors & Partners", keywords: "vendor driver b2b client travel partner agent commission deal hotel stay food transport bus vehicle supplier send details", to: "/admin/vendors", icon: Store },
+            { label: "Vendors & Partners", keywords: "vendor driver b2b client travel partner agent commission deal hotel stay food transport bus vehicle supplier send details event deal price partner messages chat dashboard", to: "/admin/vendors", icon: Store, badge: "partner_messages" },
             { label: "Admins", keywords: "roles permissions access team", to: "/admin/admins", icon: ShieldCheck },
         ],
     },

@@ -65,6 +65,8 @@ def build_reminder_email(trip: dict, row: dict) -> tuple[str, str, str]:
         if pickup.get("address"):
             details.append(("Address", pickup["address"]))
     details.append(("Booked for", _people(row.get("people"))))
+    if row.get("traveller_name"):  # booked by a travel partner for someone else
+        details.append(("Participant", row["traveller_name"]))
 
     team: list[tuple[str, str]] = []
     if sheet.get("coordinator_name"):

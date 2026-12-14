@@ -131,6 +131,11 @@ class Booking(Base):
     whatsapp_sent_at = Column(DateTime(timezone=False), nullable=True)
     whatsapp_status = Column(String, nullable=True)
 
+    # A travel partner's booking: the main person who is really going (see vendors/partner_api.py)
+    traveller_name = Column(String, nullable=True)
+    traveller_phone = Column(String, nullable=True)
+    partner_reminded_at = Column(DateTime(timezone=False), nullable=True)  # partner opened the pickup reminder
+
     created_at = Column(
         DateTime(timezone=False),
         server_default=func.now(),

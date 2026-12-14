@@ -8,8 +8,7 @@ import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
 import {
     coordinatorReady, departureMessage, downloadRoster, fmtDayTime, groupByPickup, missingDetails, parseDate,
-    printTripSheet, tripDates, whatsappLink,
-} from "./tripText";
+    printTripSheet, tripDates, whatsappLink, whoComes } from "./tripText";
 import { EmailReminderBar, RemindersDue } from "./Reminders";
 
 /**
@@ -358,8 +357,14 @@ function PeopleList({ trip, scheduleId, onToggleSent, onOpenDetails, onEmailed }
                             {g.rows.map((r) => (
                                 <li key={r.booking_id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
                                     <div className="min-w-0 flex-1 basis-[15rem]">
-                                        <p className="truncate text-sm font-medium text-[#0F172A]">{r.name} <span className="font-normal text-[#5B6475]">× {r.people}</span></p>
-                                        <p className="truncate text-xs text-[#5B6475]">{r.phone ? <a href={`tel:${r.phone}`} className="hover:underline">{r.phone}</a> : "No phone"}</p>
+                                        <p className="truncate text-sm font-medium text-[#0F172A]">{whoComes(r).name} <span className="font-normal text-[#5B6475]">× {r.people}</span></p>
+                                        <p className="truncate text-xs text-[#5B6475]">{whoComes(r).phone ? <a href={`tel:${whoComes(r).phone}`} className="hover:underline">{whoComes(r).phone}</a> : "No phone"}</p>
+                                        {r.partner_name && (
+                                            <p className="text-xs text-[#5B6475]">
+                                                Booked by {r.partner_name}{r.phone && <>, <a href={`tel:${r.phone}`} className="hover:underline">{r.phone}</a></>}
+                                                {!r.traveller_name && " (participant not added yet)"}
+                                            </p>
+                                        )}
                                         {r.email && <p className="truncate text-xs text-[#5B6475]">{r.email}</p>}
                                         {r.emailed_at && <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#15803D]"><Check size={12} />Emailed {fmtDayTime(r.emailed_at)}</p>}
                                     </div>
@@ -376,7 +381,7 @@ function PeopleList({ trip, scheduleId, onToggleSent, onOpenDetails, onEmailed }
                                                 rel="noreferrer"
                                                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3E8F0] px-2.5 py-1.5 text-xs font-medium text-[#15803D] hover:bg-[#E9F6EF]"
                                             >
-                                                <MessageCircle size={14} />WhatsApp
+                                                <MessageCircle size={14} />{r.partner_name ? "WhatsApp partner" : "WhatsApp"}
                                             </a>
                                         )}
                                         <button

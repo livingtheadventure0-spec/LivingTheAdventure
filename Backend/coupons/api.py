@@ -181,6 +181,7 @@ def my_coupons(
             "min_people": c.min_people,
             "min_amount": c.min_amount,
             "part_payment": partner_terms(c),
+            "partner": bool(c.vendor_id),  # a travel partner's own price: applied by itself at checkout
             "event_ids": trips,
             "event_titles": [titles[e] for e in trips if e in titles],
         })

@@ -41,7 +41,7 @@ const rowMotion = {
 };
 
 // Phone-only navigation: every destination has a visible name.
-function MobileNav({ user, onSearch }) {
+function MobileNav({ user, partner, onSearch }) {
     const [open, setOpen] = useState(false);
     const { pathname: path } = useLocation();
     const navigate = useNavigate();
@@ -50,8 +50,9 @@ function MobileNav({ user, onSearch }) {
         setOpen(false);
         openInstallDialog();
     };
-    const account = user
-        ? { href: '/profile', label: 'My Profile', hint: 'Bookings and favourites', Icon: FaUserCircle }
+    const account = partner
+        ? { href: '/partner', label: 'Partner dashboard', hint: 'Your prices, bookings and messages', Icon: FaUserCircle }
+        : user ? { href: '/profile', label: 'My Profile', hint: 'Bookings and favourites', Icon: FaUserCircle }
         : { href: '/auth', label: 'Login / Signup', hint: 'Save favourites and book', Icon: FaUserCircle };
     const moreItems = [...MORE, account];
     const moreActive = open || moreItems.some((item) => item.href === path);

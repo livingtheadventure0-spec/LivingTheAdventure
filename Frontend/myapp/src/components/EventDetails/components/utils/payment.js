@@ -10,6 +10,7 @@ export const createPaymentOrder = async ({
     number_of_people,
     coupon_code,
     pay_mode,
+    traveller,
     token,
 }) => {
 
@@ -24,6 +25,7 @@ export const createPaymentOrder = async ({
                 number_of_people,
                 ...(coupon_code ? { coupon_code } : {}),
                 ...(pay_mode === "PART" ? { pay_mode } : {}),
+                ...traveller,
             },
             {
                 headers: {

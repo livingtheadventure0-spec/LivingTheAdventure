@@ -26,9 +26,10 @@ function Detail({ label, children }) {
 
 /**
  * The booking as a ticket, over the page. Shown right after paying (`justBooked`),
- * from a tapped "Event booked" notification, and from Profile.
+ * from a tapped "Event booked" notification, and from Profile. `hidePrices`: a travel
+ * partner's ticket, which they forward to the person travelling.
  */
-export default function BookingTicketPopup({ booking, user, onClose, justBooked = false, email }) {
+export default function BookingTicketPopup({ booking, user, onClose, justBooked = false, email, hidePrices = false }) {
     const panel = useRef(null);
     const [qr, setQr] = useState("");
     const [pdf, setPdf] = useState("idle");
@@ -78,7 +79,7 @@ export default function BookingTicketPopup({ booking, user, onClose, justBooked 
     const handleDownload = async () => {
         setPdf("busy");
         try {
-            await downloadBookingTicket(booking);
+            await downloadBookingTicket(booking, { hidePrices });
             setPdf("idle");
         } catch (err) {
             console.error("Ticket PDF failed", err);
@@ -146,11 +147,12 @@ export default function BookingTicketPopup({ booking, user, onClose, justBooked 
                             <p className="break-words text-xl font-bold leading-tight">{booking.event_title || "Adventure event"}</p>
                             {booking.event_location && <p className="mt-1 text-sm text-neutral-600">{booking.event_location}</p>}
                             <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4">
+                                {booking.traveller_name && <div className="col-span-2"><Detail label="Participant">{booking.traveller_name}</Detail></div>}
                                 <Detail label="Trip date">{when(booking.start_datetime, false)}</Detail>
                                 <Detail label="Travellers">{people} {people === 1 ? "person" : "people"}</Detail>
                                 <div className="col-span-2"><Detail label="Pickup">{pickup || "To be confirmed"}{booking.pickup_datetime && <span className="block font-normal text-neutral-600">{when(booking.pickup_datetime)}</span>}</Detail></div>
-                                <Detail label={balance > 0 ? "Paid so far" : "Paid"}>{money(balance > 0 ? booking.amount_paid : booking.final_amount, booking.currency)}</Detail>
-                                {balance > 0 && <Detail label="Still to pay">{money(balance, booking.currency)}{booking.balance_due_by && <span className="block font-normal text-neutral-600">by {when(`${booking.balance_due_by}T00:00:00`, false)}</span>}</Detail>}
+                                {!hidePrices && <Detail label={balance > 0 ? "Paid so far" : "Paid"}>{money(balance > 0 ? booking.amount_paid : booking.final_amount, booking.currency)}</Detail>}
+                                {!hidePrices && balance > 0 && <Detail label="Still to pay">{money(balance, booking.currency)}{booking.balance_due_by && <span className="block font-normal text-neutral-600">by {when(`${booking.balance_due_by}T00:00:00`, false)}</span>}</Detail>}
                             </dl>
                         </div>
 
