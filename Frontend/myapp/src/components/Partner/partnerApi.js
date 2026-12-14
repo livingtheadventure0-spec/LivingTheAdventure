@@ -26,3 +26,12 @@ const date = (value) => {
 };
 export const day = (value, options = {}) => date(value)?.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", ...options }) || "Date to be confirmed";
 export const dayTime = (value) => date(value)?.toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }) || "Time to be confirmed";
+
+/** "Today", "Tomorrow", "In 5 days"; null if there is no date. */
+export const daysAway = (value) => {
+    const d = date(value);
+    if (!d) return null;
+    const now = new Date();
+    const n = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
+    return n <= 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${n} days`;
+};

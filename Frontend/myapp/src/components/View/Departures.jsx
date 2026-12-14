@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import axios from "axios";
 import { FaArrowRight, FaChevronRight, FaMapMarkerAlt, FaRegCalendarAlt, FaUsers } from "react-icons/fa";
-import { apiUrl } from "../../api/config.js";
-import { peek, shared } from "../../api/shared.js";
+import { loadDepartures, peekDepartures } from "../../api/departures.js";
 import { getApiErrorMessage } from "../../api/errors.js";
 import { displayTitle, formatDuration, formatPrice } from "../Common/EventCard/eventCardData.js";
 import { preferWebp } from "../Common/webp.js";
@@ -15,11 +13,6 @@ import Footer from "../Footer/Footer";
  * Backend: GET /events/departures (Backend/event/departures.py)
  */
 
-const KEY = "departures";
-const loadDepartures = () => shared(KEY, async () => {
-    const { data } = await axios.get(apiUrl("/events/departures"));
-    return Array.isArray(data?.departures) ? data.departures : [];
-}, 5 * 60_000);
 
 const TYPES = [
     { id: "all", label: "All" },
@@ -184,7 +177,7 @@ function Skeleton() {
 }
 
 export default function Departures() {
-    const [items, setItems] = useState(() => peek(KEY) ?? null);
+    const [items, setItems] = useState(() => peekDepartures() ?? null);
     const [error, setError] = useState("");
     const [now] = useState(() => Date.now());
     const [params, setParams] = useSearchParams();
