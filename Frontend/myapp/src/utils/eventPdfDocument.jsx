@@ -256,7 +256,7 @@ export default function EventPdfDocument({ data }) {
                                             <Text style={{ fontWeight: 600 }}>{row.date}</Text>
                                             {row.tripDate ? (
                                                 <>
-                                                    <Text style={s.nightTag}>Night before the trip</Text>
+                                                    {row.nightBefore ? <Text style={s.nightTag}>Night before the trip</Text> : null}
                                                     <Text style={s.tripOn}>Trip on {row.tripDate}</Text>
                                                 </>
                                             ) : null}

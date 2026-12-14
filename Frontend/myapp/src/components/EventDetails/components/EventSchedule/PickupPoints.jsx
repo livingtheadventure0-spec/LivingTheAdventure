@@ -5,15 +5,8 @@ import {
 
 import DiscountList from "./DiscountList.jsx";
 import BorderBeam from "../../../ui/border-beam.jsx";
+import { isNightBefore } from "../../../../utils/pickupDay.js";
 
-
-// Pickups often leave the night before the trip day: say so clearly.
-function dayBefore(pickupValue, eventStart) {
-    const p = new Date(pickupValue);
-    const s = new Date(eventStart);
-    if (Number.isNaN(p.getTime()) || Number.isNaN(s.getTime())) return false;
-    return new Date(p.getFullYear(), p.getMonth(), p.getDate()) < new Date(s.getFullYear(), s.getMonth(), s.getDate());
-}
 
 function pickupDate(value) {
     const d = new Date(value);
@@ -140,7 +133,7 @@ function PickupPoints({
                                     <p className="mt-0.5 pl-5 text-sm text-gray-300">
                                         {pickupTime(pickup.pickup_datetime)}
                                     </p>
-                                    {dayBefore(pickup.pickup_datetime, eventStart) && (
+                                    {isNightBefore(pickup.pickup_datetime, eventStart) && (
                                         <span className="mt-2 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
                                             Night before the trip
                                         </span>

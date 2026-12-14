@@ -3,6 +3,7 @@
 // The PDF library is loaded only when the button is tapped.
 import whiteLogo from "../assets/livinglogowhite.png";
 import { apiUrl } from "../api/config.js";
+import { isNightBefore, pickupOnEarlierDay } from "./pickupDay.js";
 import { saveFile } from "./saveFile.js";
 
 const SITE_URL = "https://www.livingtheadventure.in";
@@ -99,15 +100,14 @@ function buildBatches(schedules) {
             const startValid = !Number.isNaN(start.getTime());
             // Show the pickup's own date (it can be the night before the trip), else the trip start.
             const day = valid ? when : start;
-            const nightBefore = valid && startValid
-                && new Date(when.getFullYear(), when.getMonth(), when.getDate()) < new Date(start.getFullYear(), start.getMonth(), start.getDate());
             rows.push({
                 sortKey: (valid ? when.getTime() : startValid ? start.getTime() : 0) + (pickup?.order_number ?? index) / 1000,
                 date: valid || startValid ? dateLabel(day) : "—",
                 pickup: pickup ? [clean(pickup.city_name), clean(pickup.pickup_point)].filter(Boolean).join(" · ") || "—" : "—",
                 time: pickup && valid ? timeLabel(when) : "—",
-                // Night pickups: say so, with the day the trip itself happens.
-                tripDate: nightBefore ? start.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) : "",
+                // Pickup on an earlier day: also show the day the trip itself happens.
+                nightBefore: isNightBefore(pickup?.pickup_datetime, data.basic_details?.start_datetime),
+                tripDate: pickupOnEarlierDay(pickup?.pickup_datetime, data.basic_details?.start_datetime) ? start.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) : "",
                 price: Number(pickup?.price_per_person) > 0 ? Number(pickup.price_per_person) : null,
             });
             const offer = (pickup?.discounts || []).find((item) => Number(item?.value) > 0);

@@ -1,6 +1,7 @@
 // "Download ticket" on the profile page: builds a one-page PDF ticket for a booking
 // in the browser. The PDF library is loaded only when the button is tapped.
 import whiteLogo from "../assets/livinglogowhite.png";
+import { isNightBefore, pickupOnEarlierDay } from "./pickupDay.js";
 import { saveFile } from "./saveFile.js";
 
 export const SITE_URL = "https://www.livingtheadventure.in";
@@ -84,11 +85,6 @@ export async function downloadBookingTicket(booking, { hidePrices = false } = {}
         payment.push([{ text: `Balance due by ${dueText}` }, money(booking.balance_due, currency)]);
     }
 
-    // Pickup on an earlier calendar day than the trip start = leaves the night before.
-    const pickupAt = new Date(booking.pickup_datetime);
-    const startAt = new Date(booking.start_datetime);
-    const nightBefore = !Number.isNaN(pickupAt.getTime()) && !Number.isNaN(startAt.getTime())
-        && new Date(pickupAt.getFullYear(), pickupAt.getMonth(), pickupAt.getDate()) < new Date(startAt.getFullYear(), startAt.getMonth(), startAt.getDate());
     const tripDay = (value) => new Date(value).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
     const pickup = [clean(booking.pickup_point), clean(booking.pickup_city)].filter(Boolean).join(", ");
@@ -102,9 +98,9 @@ export async function downloadBookingTicket(booking, { hidePrices = false } = {}
             ...(booking.traveller_name ? [["Participant", clean(booking.traveller_name)]] : []),
             // The pickup date/time is what travellers need (it can be the night before the trip).
             booking.pickup_datetime
-                ? ["Pickup date & time", dateTime(booking.pickup_datetime) + (nightBefore ? "\nNight before the trip" : "")]
+                ? ["Pickup date & time", dateTime(booking.pickup_datetime) + (isNightBefore(booking.pickup_datetime, booking.start_datetime) ? "\nNight before the trip" : "")]
                 : ["Departure", dateTime(booking.start_datetime)],
-            ...(nightBefore ? [["Trip date", tripDay(booking.start_datetime)]] : []),
+            ...(pickupOnEarlierDay(booking.pickup_datetime, booking.start_datetime) ? [["Trip date", tripDay(booking.start_datetime)]] : []),
             ["Pickup point", pickup || "Not specified"],
             ["Return", dateTime(booking.end_datetime)],
             ["Travellers", `${people} ${people === 1 ? "person" : "people"}`],
