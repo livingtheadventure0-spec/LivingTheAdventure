@@ -21,6 +21,7 @@ from database.database import get_db
 from event.model.model import Event
 from logs.service.service import create_user_action_log
 from payment.model.Booking import Booking
+from part_payment.service import balance_left
 from payment.model.Payment import Payment
 from schedule.model.model import EventSchedule
 from trips.model import TripCoordinator, TripSheet
@@ -220,7 +221,7 @@ def _departure_detail(db: Session, schedule_id: str) -> dict:
     detail["pickups"] = pickups
 
     rows = (
-        db.query(Booking, User, Payment.payment_status, Payment.amount_paid)
+        db.query(Booking, User, Payment)
         .outerjoin(User, User.user_id == Booking.user_id)
         .outerjoin(Payment, Payment.booking_id == Booking.booking_id)
         .filter(Booking.schedule_id == sid)
@@ -231,7 +232,7 @@ def _departure_detail(db: Session, schedule_id: str) -> dict:
     notified = set(detail["sheet"]["notified_booking_ids"])
     emailed = detail["sheet"]["emailed_booking_ids"]
     roster = []
-    for booking, user, payment_status, amount_paid in rows:
+    for booking, user, payment in rows:
         status_ = (booking.booking_status or "").upper()
         if status_ in SKIP:
             continue
@@ -248,9 +249,11 @@ def _departure_detail(db: Session, schedule_id: str) -> dict:
             "pickup_uuid": booking.pickup_uuid,
             "going": status_ in GOING,
             "booking_status": status_ or None,
-            "payment_status": payment_status,
+            "payment_status": payment.payment_status if payment else None,
             "amount": booking.final_amount,
-            "amount_paid": amount_paid,
+            "amount_paid": payment.amount_paid if payment else None,
+            "refunded_amount": float(payment.refunded_amount or 0) if payment else 0,
+            "balance_due": balance_left(booking, payment),
             "booked_at": booking.created_at,
             "notified": str(booking.booking_id) in notified,
             "emailed_at": emailed.get(str(booking.booking_id)),

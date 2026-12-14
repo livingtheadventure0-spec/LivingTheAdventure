@@ -37,3 +37,8 @@ def booking_closed(schedule_data: Optional[dict], now: Optional[datetime] = None
     """True from 1 hour before departure (and when the date has no start time)."""
     departure = departure_of(schedule_data)
     return not departure or (now or datetime.now(IST)) >= departure - CLOSES_BEFORE
+
+
+def is_night_before(pickup, start) -> bool:
+    """The pickup is in the evening (5 pm or later) of the day just before the trip starts."""
+    return bool(pickup and start and (start.date() - pickup.date()).days == 1 and pickup.hour >= 17)

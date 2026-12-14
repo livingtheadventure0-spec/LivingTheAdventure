@@ -23,12 +23,13 @@ export function fmtDayTime(value) {
     return d ? `${fmtDay(value, { year: undefined })}, ${fmtTime(value)}` : "—";
 }
 
-/** True when a pickup is on an earlier calendar day than the trip start (e.g. the night before). */
+/** True when the pickup is in the evening (5 pm or later) of the day just before the trip starts. */
 export function isNightBefore(pickupValue, tripStart) {
     const p = parseDate(pickupValue);
     const s = parseDate(tripStart);
     if (!p || !s) return false;
-    return new Date(p.getFullYear(), p.getMonth(), p.getDate()) < new Date(s.getFullYear(), s.getMonth(), s.getDate());
+    const dayBefore = new Date(s.getFullYear(), s.getMonth(), s.getDate() - 1);
+    return p.toDateString() === dayBefore.toDateString() && p.getHours() >= 17;
 }
 
 const nightNote = (trip, pickupValue) => (isNightBefore(pickupValue, trip.start_datetime) ? " — the night before the trip" : "");
@@ -46,7 +47,21 @@ export function whoComes(r) {
     return r.traveller_name ? { name: r.traveller_name, phone: r.traveller_phone || r.phone } : { name: r.name, phone: r.phone };
 }
 
-const bookedBy = (r) => (r.partner_name ? ` (booked by ${r.partner_name})` : "");
+const bookedBy = (r) => (r.partner_name ? ` (booked by ${r.partner_name}${r.traveller_name ? "" : ", participant not added"})` : "");
+
+/** Money kept for this booking: what was paid, less what was sent back. "" when nothing was paid online or by hand. */
+const keptAmount = (r) => {
+    if (r.amount_paid === null || r.amount_paid === undefined || r.amount_paid === "") return "";
+    return Math.round(Math.max(0, Number(r.amount_paid) - (Number(r.refunded_amount) || 0)) * 100) / 100;
+};
+
+/** "Paid" only when nothing is left to pay. */
+const paymentText = (r) => {
+    if (r.payment_status === "PARTIALLY_REFUNDED") return "Partly refunded";
+    if (r.payment_status === "REFUNDED") return "Refunded";
+    if (r.payment_status !== "SUCCESS") return r.payment_status || "";
+    return Number(r.balance_due) > 0 ? "Part paid" : "Paid";
+};
 
 /** Phone for WhatsApp links: digits only, Indian numbers get 91 in front. */
 export function waNumber(phone) {
@@ -82,6 +97,7 @@ export function departureMessage(trip, booking) {
     const lines = [];
     lines.push(booking ? `Hi ${booking.name.split(" ")[0]}! 👋` : "Hi everyone! 👋");
     lines.push(`Your trip *${trip.event_title}* is coming up on *${tripDates(trip)}*.`);
+    if (booking?.traveller_name) lines.push(`🧍 *Participant:* ${booking.traveller_name}`); // a partner can have several bookings
     lines.push("");
 
     if (pickup) {
@@ -138,7 +154,7 @@ function safeName(text) {
 export function rosterRows(trip) {
     const s = trip.sheet || {};
     const going = trip.roster.filter((r) => r.going);
-    const COLS = 9;
+    const COLS = 10;
     const rows = [];
     const blank = () => rows.push([]);
     const info = (label, value) => {
@@ -158,7 +174,7 @@ export function rosterRows(trip) {
     info("People going", `${trip.people} ${trip.people === 1 ? "person" : "people"} · ${bookings} ${bookings === 1 ? "booking" : "bookings"}`);
     blank();
 
-    rows.push(["#", "Name", "Phone", "People", "Payment", "Amount paid (₹)", "Message sent", "Present ✓", "Email"].map((v) => ({ v, s: "header" })));
+    rows.push(["#", "Name", "Phone", "People", "Payment", "Amount paid (₹)", "Still to pay (₹)", "Message sent", "Present ✓", "Email"].map((v) => ({ v, s: "header" })));
 
     let n = 0;
     for (const g of groupByPickup(trip, going)) {
@@ -179,8 +195,9 @@ export function rosterRows(trip) {
                 { v: `${whoComes(r).name}${bookedBy(r)}`, s: "cell" },
                 { v: whoComes(r).phone ? String(whoComes(r).phone) : "", s: "cell" },
                 { v: r.people ?? "", s: "center" },
-                { v: r.payment_status === "SUCCESS" ? "Paid" : r.payment_status || "", s: "center" },
-                { v: r.amount_paid === null || r.amount_paid === undefined || r.amount_paid === "" ? "" : Number(r.amount_paid), s: "money" },
+                { v: paymentText(r), s: "center" },
+                { v: keptAmount(r), s: "money" },
+                { v: Number(r.balance_due) > 0 ? Number(r.balance_due) : "", s: "money" },
                 { v: r.notified ? "Yes" : "No", s: "center" },
                 { v: "", s: "center" },
                 { v: r.email || "", s: "muted" },
@@ -188,12 +205,14 @@ export function rosterRows(trip) {
         }
     }
     if (!going.length) rows.push([{ v: "No confirmed bookings yet.", s: "muted", merge: COLS }]);
-    const paid = going.reduce((sum, r) => sum + (Number(r.amount_paid) || 0), 0);
+    const paid = going.reduce((sum, r) => sum + (Number(keptAmount(r)) || 0), 0);
+    const due = going.reduce((sum, r) => sum + (Number(r.balance_due) || 0), 0);
     rows.push([
         { v: "Total", s: "total", merge: 3 }, null, null,
         { v: trip.people || 0, s: "total" },
         { v: "", s: "total" },
-        { v: paid, s: "total" },
+        { v: paid, s: "totalMoney" },
+        { v: due, s: "totalMoney" },
         { v: "", s: "total" }, { v: "", s: "total" }, { v: "", s: "total" },
     ]);
     return rows;
@@ -201,7 +220,7 @@ export function rosterRows(trip) {
 
 /** Downloads the roster as a formatted Excel file (opens in Excel, Numbers, Google Sheets). */
 export function downloadRoster(trip) {
-    const blob = buildXlsx({ sheetName: "Roster", rows: rosterRows(trip), widths: [6, 26, 17, 9, 11, 16, 14, 12, 32] });
+    const blob = buildXlsx({ sheetName: "Roster", rows: rosterRows(trip), widths: [6, 36, 17, 9, 16, 16, 16, 14, 12, 32] });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -232,9 +251,9 @@ export function printTripSheet(trip) {
         const note = g.pickup ? s.pickup_notes?.[g.pickup.pickup_uuid] : "";
         const rows = g.rows.map((r) => {
             n += 1;
-            return `<tr><td>${n}</td><td>${esc(`${whoComes(r).name}${bookedBy(r)}`)}</td><td>${esc(whoComes(r).phone)}</td><td class="c">${r.people}</td><td>${esc(r.payment_status === "SUCCESS" ? "Paid" : r.payment_status || "")}</td><td class="box"></td></tr>`;
+            return `<tr><td>${n}</td><td>${esc(`${whoComes(r).name}${bookedBy(r)}`)}</td><td>${esc(whoComes(r).phone)}</td><td class="c">${r.people}</td><td class="nw">${esc(paymentText(r))}</td><td class="box"></td></tr>`;
         }).join("");
-        return `<h3>${esc(g.pickup ? `${fmtTime(g.pickup.pickup_datetime)} · ${g.pickup.pickup_point}${g.pickup.city_name ? `, ${g.pickup.city_name}` : ""}` : "Pickup not found")} <span>${total} ${total === 1 ? "person" : "people"}</span></h3>
+        return `<h3>${esc(g.pickup ? `${fmtDayTime(g.pickup.pickup_datetime)}${isNightBefore(g.pickup.pickup_datetime, trip.start_datetime) ? " (night before)" : ""} · ${g.pickup.pickup_point}${g.pickup.city_name ? `, ${g.pickup.city_name}` : ""}` : "Pickup not found")} <span>${total} ${total === 1 ? "person" : "people"}</span></h3>
         ${note ? `<p class="note">Meeting spot: ${esc(note)}</p>` : ""}${g.pickup?.address ? `<p class="note">${esc(g.pickup.address)}</p>` : ""}
         <table><thead><tr><th>#</th><th>Name</th><th>Phone</th><th class="c">People</th><th>Payment</th><th>Present</th></tr></thead><tbody>${rows}</tbody></table>`;
     }).join("");
@@ -248,7 +267,7 @@ h1{font-size:22px;margin:0 0 4px}h2{font-size:14px;font-weight:500;color:#5B6475
 h3{font-size:14px;margin:20px 0 4px;display:flex;justify-content:space-between;border-bottom:2px solid #0F3D91;padding-bottom:4px}
 h3 span{font-weight:500;color:#5B6475}.note{margin:2px 0;color:#5B6475}
 table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border:1px solid #E3E8F0;padding:6px 8px;text-align:left}
-th{background:#F3F6FB;font-weight:600;font-size:12px}.c{text-align:center}.box{width:60px}
+th{background:#F3F6FB;font-weight:600;font-size:12px}.c{text-align:center}.box{width:60px}.nw{white-space:nowrap}
 .total{margin-top:18px;font-weight:600}.block{margin-top:14px;white-space:pre-wrap}
 @media print{body{margin:12mm}}
 </style></head><body>
