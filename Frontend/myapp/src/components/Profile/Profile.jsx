@@ -17,6 +17,7 @@ import ReviewButton from "../Reviews/ReviewButton.jsx";
 import CancelRequest from "../CancelRequest/CancelRequest.jsx";
 import BalancePanel from "../PartPayment/BalancePanel.jsx";
 import { rememberPartner, usePartnerName } from "../../utils/partner.js";
+import PartnerNav from "../Partner/PartnerNav.jsx";
 import MyCoupons from "./MyCoupons.jsx";
 import BookingTicketPopup from "../BookingTicket/BookingTicketPopup.jsx";
 import { isConfirmedBooking, money, WHATSAPP_NUMBER } from "../../utils/bookingTicket.js";
@@ -249,12 +250,7 @@ function Profile() {
             <div className="w-full min-w-0 max-w-full px-4 pb-24 sm:px-6 lg:px-8">
                 <div className="mx-auto w-full min-w-0 max-w-5xl">
 
-                    {partner && (
-                        <nav aria-label="Your pages" className="relative z-10 mb-16 flex w-fit rounded-full border border-white/15 bg-black/60 p-1 text-sm font-medium sm:mb-20">
-                            <Link to="/partner" className="inline-flex min-h-9 items-center rounded-full px-4 text-gray-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">Dashboard</Link>
-                            <span aria-current="page" className="inline-flex min-h-9 items-center rounded-full bg-white px-4 text-black">My profile</span>
-                        </nav>
-                    )}
+                    {partner && <PartnerNav current="/profile" className="relative z-10 mb-16 bg-black/60 sm:mb-20" />}
 
                     {/* ── Avatar row ── */}
                     <div className="relative z-10 -mt-12 flex flex-col gap-4 sm:-mt-16 sm:flex-row sm:items-end sm:gap-5">

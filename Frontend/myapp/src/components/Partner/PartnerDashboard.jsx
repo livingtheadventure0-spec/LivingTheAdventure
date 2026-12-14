@@ -9,6 +9,7 @@ import BookingTicketPopup from "../BookingTicket/BookingTicketPopup.jsx";
 import PartnerBookings from "./PartnerBookings.jsx";
 import { primaryClass, quietClass } from "./PartnerDialog.jsx";
 import PartnerMessages from "./PartnerMessages.jsx";
+import PartnerNav from "./PartnerNav.jsx";
 import PartnerOffers from "./PartnerOffers.jsx";
 import ReminderDialog from "./ReminderDialog.jsx";
 import TravellerDialog from "./TravellerDialog.jsx";
@@ -126,10 +127,7 @@ export default function PartnerDashboard() {
                     <h1 className="mt-0.5 break-words font-bebas text-4xl leading-tight tracking-wide sm:text-5xl">{partner.name}</h1>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                    <nav aria-label="Your pages" className="flex rounded-full border border-white/15 p-1 text-sm font-medium">
-                        <span aria-current="page" className="inline-flex min-h-9 items-center rounded-full bg-white px-4 text-black">Dashboard</span>
-                        <Link to="/profile" className="inline-flex min-h-9 items-center rounded-full px-4 text-gray-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">My profile</Link>
-                    </nav>
+                    <PartnerNav current="/partner" />
                     <button type="button" onClick={signOut} className={quietClass}>Log out</button>
                 </div>
             </header>

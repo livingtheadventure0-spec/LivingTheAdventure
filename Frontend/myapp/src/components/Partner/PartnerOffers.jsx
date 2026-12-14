@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { money } from "../../utils/bookingTicket.js";
-import { primaryClass } from "./PartnerDialog.jsx";
+import { primaryClass, quietClass } from "./PartnerDialog.jsx";
 import { day } from "./partnerApi.js";
 
 const SHOWN = 4;
@@ -74,14 +74,34 @@ function OfferCard({ offer }) {
     );
 }
 
-export default function PartnerOffers({ offers }) {
-    if (!offers.length) {
-        return (
-            <div className="rounded-xl border border-dashed border-white/15 px-6 py-14 text-center">
-                <p className="font-medium text-white">No offers right now</p>
-                <p className="mx-auto mt-1.5 max-w-sm text-sm text-gray-400">When we set a partner price on a trip, it shows here. You can also ask us in Messages.</p>
+/** Trips without a partner price can be booked too. */
+function OtherTrips() {
+    return (
+        <section aria-labelledby="other-trips" className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/10 p-4 sm:p-5">
+            <div className="min-w-0">
+                <h2 id="other-trips" className="text-base font-semibold text-white">Book any other trip</h2>
+                <p className="mt-1 text-sm text-gray-400">Other trips are at the website price. They also show in your Bookings tab.</p>
             </div>
-        );
-    }
-    return <ul className="grid items-start gap-4 lg:grid-cols-2">{offers.map((o) => <OfferCard key={o.event_id} offer={o} />)}</ul>;
+            <div className="flex flex-wrap gap-2">
+                <Link to="/" className={primaryClass}>Explore trips</Link>
+                <Link to="/events" className={quietClass}>Upcoming dates</Link>
+            </div>
+        </section>
+    );
+}
+
+export default function PartnerOffers({ offers }) {
+    return (
+        <>
+            {offers.length ? (
+                <ul className="grid items-start gap-4 lg:grid-cols-2">{offers.map((o) => <OfferCard key={o.event_id} offer={o} />)}</ul>
+            ) : (
+                <div className="rounded-xl border border-dashed border-white/15 px-6 py-14 text-center">
+                    <p className="font-medium text-white">No offers right now</p>
+                    <p className="mx-auto mt-1.5 max-w-sm text-sm text-gray-400">When we set a partner price on a trip, it shows here. You can also ask us in Messages.</p>
+                </div>
+            )}
+            <OtherTrips />
+        </>
+    );
 }
