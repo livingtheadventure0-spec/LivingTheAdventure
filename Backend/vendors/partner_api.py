@@ -25,6 +25,7 @@ from schedule.booking_window import departure_of, is_night_before
 from schedule.seats import seats_left
 from trips.api import _departure_detail, _parse_dt
 from upload.s3 import private_media_url
+from upload.webp import webp_url
 from vendors.deals import open_dates, pickup_price
 from vendors.messages import MessageIn, add_message, chat
 from vendors.model import PartnerMessage, Vendor
@@ -51,6 +52,12 @@ def current_partner(decoded=Depends(firebase_auth_dep), db: Session = Depends(ge
 # ------------------------------------------------------------------
 # Offers: the same price as checkout (coupon_amount)
 # ------------------------------------------------------------------
+
+
+def _photo(event) -> Optional[str]:
+    """The trip's photo (the lighter WebP copy if there is one), or None."""
+    url = (event.cover_image_url or event.poster_horizontal_1_url) if event else None
+    return (webp_url(url) or private_media_url(url)) if url else None
 
 
 def _offers(db: Session, partner: Vendor) -> list[dict]:
@@ -96,7 +103,7 @@ def _offers(db: Session, partner: Vendor) -> list[dict]:
         trips.sort(key=lambda t: str(t["start_datetime"]))
         out.append({
             "event_id": str(event.event_id), "page_id": event.id, "title": event.title, "location": event.location,
-            "cover_image_url": private_media_url(event.cover_image_url) if event.cover_image_url else None,
+            "cover_image_url": _photo(event),
             "code": coupon.code, "ends_on": coupon.ends_on, "part_payment": partner_terms(coupon), "dates": trips,
         })
     out.sort(key=lambda o: (not o["dates"], str(o["dates"][0]["start_datetime"]) if o["dates"] else o["title"].lower()))
@@ -158,6 +165,7 @@ def _booking_dict(row: tuple, codes: set[str], own: list) -> dict:
         **money,
         "created_at": booking.created_at.isoformat() if booking.created_at else None,
         # Only on the dashboard
+        "cover_image_url": _photo(event),
         "saved": float(booking.coupon_discount or 0) if booking.coupon_code in codes else 0,
         "mine": booking.user_id in own,  # made on this account, so it can be paid or cancelled here
         "traveller_name": booking.traveller_name,
