@@ -156,7 +156,7 @@ export default function PartnerDashboard() {
                     <PartnerBookings bookings={bookings} user={user} filters={filters} onFilters={setFilters} onTraveller={open("traveller")} onReminder={open("reminder")}
                         onTicket={open("ticket")} onAsk={ask} onPaid={load} onOffers={() => show("offers")} />
                 )}
-                {tab === "messages" && <PartnerMessages user={user} bookings={bookings} about={about} onAbout={setAbout} onRead={read} />}
+                {tab === "messages" && <PartnerMessages user={user} bookings={bookings} about={about} onAbout={setAbout} onRead={read} onView={openBooking} />}
             </div>
 
             {dialog?.kind === "traveller" && <TravellerDialog booking={dialog.booking} user={user} onClose={() => setDialog(null)} onSaved={updated} />}
