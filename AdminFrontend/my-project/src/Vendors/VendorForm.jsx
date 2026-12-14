@@ -4,10 +4,10 @@ import API from "../api";
 import { Dialog, Field } from "../components/AdminDialog";
 import { btn, C, errorText, inputStyle } from "../components/adminUi";
 
-const SERVICES = ["Stay / hotel", "Food", "Transport", "Equipment", "Local guide", "Activity", "Photography", "Other"];
+const SERVICES = ["Runs the trip", "Stay / hotel", "Food", "Transport", "Equipment", "Local guide", "Activity", "Photography", "Other"];
 const EMPTY = {
   kind: "vendor", name: "", contact_name: "", phone: "", email: "", service: "Stay / hotel", area: "",
-  vehicle_details: "", seats: "", commission_type: "percent", commission_value: "", notes: "", is_active: true, event_ids: [],
+  vehicle_details: "", seats: "", commission_type: "percent", commission_value: "", upi_id: "", bank_holder: "", bank_account: "", bank_ifsc: "", notes: "", is_active: true, event_ids: [],
 };
 
 /** Add or edit a vendor, driver (and the events they work on) or travel partner (and their commission). */
@@ -61,7 +61,7 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
     <Dialog title={isNew ? `Add ${word}` : `Edit ${vendor.name}`} onClose={onClose} wide>
       <form onSubmit={save}>
         <div role="group" aria-label="Who are you adding?" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginBottom: 14 }}>
-          {[["vendor", "Vendor", "Hotel, food, equipment…"], ["driver", "Driver", "With a vehicle"], ["b2b", "Travel partner", "Sells your events"]].map(([kind, label, hint]) => {
+          {[["vendor", "Vendor", "Runs trips, hotel, food…"], ["driver", "Driver", "With a vehicle"], ["b2b", "Travel partner", "Sells your events"]].map(([kind, label, hint]) => {
             const on = form.kind === kind;
             return (
               <button key={kind} type="button" aria-pressed={on} onClick={() => setForm((f) => ({ ...f, kind }))}
@@ -105,6 +105,18 @@ export default function VendorForm({ vendor, events, onClose, onSaved }) {
           <Field label="Email (optional)"><input type="email" maxLength={200} value={form.email} onChange={set("email")} style={inputStyle} /></Field>
           <Field label="Town or area (optional)"><input maxLength={120} value={form.area} onChange={set("area")} placeholder="e.g. Lonavala" style={inputStyle} /></Field>
         </div>
+
+        {!isB2B && !isDriver && (
+          <fieldset style={{ border: 0, margin: "16px 0 0", padding: 0, minWidth: 0 }}>
+            <legend style={{ fontSize: 13, fontWeight: 700, padding: 0, marginBottom: 8 }}>Where to pay them <span style={{ fontWeight: 400, color: C.muted }}>(optional)</span></legend>
+            <div className="vendor-form-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <Field label="UPI ID"><input maxLength={120} value={form.upi_id} onChange={set("upi_id")} placeholder="name@bank" autoCapitalize="none" autoComplete="off" spellCheck={false} style={inputStyle} /></Field>
+              <Field label="Bank account name"><input maxLength={120} value={form.bank_holder} onChange={set("bank_holder")} autoComplete="off" style={inputStyle} /></Field>
+              <Field label="Bank account number"><input maxLength={40} inputMode="numeric" value={form.bank_account} onChange={set("bank_account")} autoComplete="off" style={inputStyle} /></Field>
+              <Field label="IFSC"><input maxLength={20} value={form.bank_ifsc} onChange={set("bank_ifsc")} placeholder="ABCD0123456" autoCapitalize="characters" autoComplete="off" spellCheck={false} style={inputStyle} /></Field>
+            </div>
+          </fieldset>
+        )}
 
         {isB2B && (
           <p style={{ margin: "16px 0 0", padding: "10px 12px", borderRadius: 10, background: "var(--bk-soft)", fontSize: 13, lineHeight: 1.5, color: C.muted }}>

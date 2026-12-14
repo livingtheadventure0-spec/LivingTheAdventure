@@ -11,11 +11,13 @@ book on the website, as often as they like until its last day, and works only on
 the account with their phone number. The coupon can also let them pay part now and
 the rest later, even when customers must pay in full. One deal for all partners: vendors/deals.py.
 The partner's own dashboard on the website: vendors/partner_api.py.
+Trips a vendor runs for us, our rate and what we pay them: vendors/vendor_trips.py.
 
 Area: "bookings" (trip details include customers' contact details).
 """
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
@@ -42,7 +44,7 @@ from trips.model import TripSheet
 from vendors.deals import (
     DealTerms, apply_running_deals, check_terms, deal_dict, drop_coupon, lock_deals, lock_partner, partner_coupon, put_terms, set_left_out,
 )
-from vendors.model import PartnerDeal, Vendor, VendorEvent
+from vendors.model import PartnerDeal, Vendor, VendorEvent, VendorTrip
 from vendors.partner import partner_bookings
 
 router = APIRouter(prefix="/vendors", tags=["vendors"])
@@ -63,6 +65,10 @@ class VendorIn(BaseModel):
     seats: Optional[int] = Field(None, ge=1, le=100)
     commission_type: Optional[Literal["percent", "fixed"]] = None
     commission_value: Optional[float] = Field(None, gt=0, le=100000, allow_inf_nan=False)
+    upi_id: Optional[str] = Field(None, max_length=120)
+    bank_holder: Optional[str] = Field(None, max_length=120)
+    bank_account: Optional[str] = Field(None, max_length=40)
+    bank_ifsc: Optional[str] = Field(None, max_length=20)
     notes: Optional[str] = Field(None, max_length=3000)
     is_active: bool = True
     event_ids: list[uuid.UUID] = Field(default_factory=list, max_length=300)
@@ -106,6 +112,10 @@ def _vendor_dict(vendor: Vendor, event_ids: list[str], shares: Optional[list] = 
         "commission_value": vendor.commission_value,
         "shares": shares or [],  # B2B: events shared with them, see _share_dict
         "has_account": has_account,  # B2B: they have signed in on the website with this phone
+        "upi_id": vendor.upi_id,
+        "bank_holder": vendor.bank_holder,
+        "bank_account": vendor.bank_account,
+        "bank_ifsc": vendor.bank_ifsc,
         "notes": vendor.notes,
         "is_active": vendor.is_active is not False,
         "event_ids": event_ids,
@@ -219,6 +229,26 @@ def _log(db: Session, admin_id: str, action: str, vendor_id: int, text: str) -> 
         db.rollback()
 
 
+def _runs_trips(db: Session, vendor_id: int) -> bool:
+    return db.query(VendorTrip.id).filter(VendorTrip.vendor_id == vendor_id).first() is not None
+
+
+def _pay_details(payload: VendorIn) -> dict:
+    """The vendor's UPI and bank details, checked, so a typing mistake is caught before paying."""
+    upi = _clean(payload.upi_id)
+    account = re.sub(r"[\s-]", "", payload.bank_account or "") or None
+    ifsc = re.sub(r"\s", "", payload.bank_ifsc or "").upper() or None
+    if upi and not re.fullmatch(r"[A-Za-z0-9._-]{2,}@[A-Za-z][A-Za-z0-9.-]+", upi):
+        raise HTTPException(status_code=400, detail="The UPI ID should look like name@bank.")
+    if account and not re.fullmatch(r"\d{6,18}", account):
+        raise HTTPException(status_code=400, detail="The bank account number should be 6 to 18 digits.")
+    if ifsc and not re.fullmatch(r"[A-Z]{4}0[A-Z0-9]{6}", ifsc):
+        raise HTTPException(status_code=400, detail="The IFSC should be 11 letters and numbers, like ABCD0123456.")
+    if bool(account) != bool(ifsc):
+        raise HTTPException(status_code=400, detail="For bank transfer, enter both the account number and the IFSC.")
+    return {"upi_id": upi, "bank_holder": _clean(payload.bank_holder), "bank_account": account, "bank_ifsc": ifsc}
+
+
 def _save(db: Session, vendor: Vendor, payload: VendorIn) -> dict:
     key = _phone_key(payload.phone)
     if not key:
@@ -232,6 +262,9 @@ def _save(db: Session, vendor: Vendor, payload: VendorIn) -> dict:
         same = same.filter(Vendor.id != vendor.id)
     if same.first():
         raise HTTPException(status_code=409, detail=taken)
+
+    if vendor.id and payload.kind != "vendor" and _runs_trips(db, vendor.id):
+        raise HTTPException(status_code=400, detail="This vendor runs trips for you (see Vendor trips), so they must stay a vendor.")
 
     driver, b2b = payload.kind == "driver", payload.kind == "b2b"
     if b2b and not (payload.commission_type and payload.commission_value):
@@ -247,6 +280,11 @@ def _save(db: Session, vendor: Vendor, payload: VendorIn) -> dict:
     vendor.commission_type = payload.commission_type if b2b else None
     vendor.commission_value = payload.commission_value if b2b else None
     vendor.is_active = payload.is_active
+    for field, value in _pay_details(payload).items():
+        if payload.kind != "vendor":
+            setattr(vendor, field, None)
+        elif field in payload.model_fields_set:  # an older page that doesn't send them leaves them alone
+            setattr(vendor, field, value)
 
     wanted = set() if b2b else set(payload.event_ids)  # travel partners can sell every event
     if wanted:
@@ -290,6 +328,8 @@ def update_vendor(vendor_id: int, payload: VendorIn, db: Session = Depends(get_d
 def delete_vendor(vendor_id: int, db: Session = Depends(get_db), admin_id: str = Depends(ACCESS)):
     """Remove from the list. Trips a driver was saved on keep the name and phone."""
     vendor = _vendor_or_404(db, vendor_id)
+    if _runs_trips(db, vendor_id):
+        raise HTTPException(status_code=400, detail="This vendor has trips and payments saved in Vendor trips. Untick Active instead, so the records stay.")
     label = f"Removed {KINDS[vendor.kind]} {vendor.name}"
     db.query(VendorEvent).filter(VendorEvent.vendor_id == vendor_id).delete()
     _drop_shares(db, vendor_id)

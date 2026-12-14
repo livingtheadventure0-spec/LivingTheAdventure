@@ -8,15 +8,16 @@ import { EmailButton, EmailStatus } from "./EmailSend";
 import { useVendorEmail } from "./useVendorEmail";
 import { vendorMessage } from "./vendorText";
 
-/** Send one trip date's details to a vendor or driver, on WhatsApp or email. Starts on `eventId`'s next trip, if given. */
-export default function SendTripDialog({ vendor, departures, eventId, onClose, onDriverSaved }) {
+/** Send one trip date's details to a vendor or driver, on WhatsApp or email. Starts on `firstTrip`, or on `eventId`'s next trip.
+ *  `vendorTrips`: the dates this vendor runs for us, which add our rate and the amount to pay. */
+export default function SendTripDialog({ vendor, departures, eventId, scheduleId: firstTrip = "", vendorTrips = [], onClose, onDriverSaved }) {
   const linked = departures.filter((d) => vendor.event_ids.includes(d.event_id));
   const others = departures.filter((d) => !vendor.event_ids.includes(d.event_id));
   const isDriver = vendor.kind === "driver";
 
-  const [scheduleId, setScheduleId] = useState((eventId ? departures.find((d) => d.event_id === eventId) : linked[0])?.schedule_id || "");
+  const [scheduleId, setScheduleId] = useState(firstTrip || (eventId ? departures.find((d) => d.event_id === eventId) : linked[0])?.schedule_id || "");
   const [loaded, setLoaded] = useState(null); // { id, trip } or { id, error }
-  const [include, setInclude] = useState({ pickups: true, coordinator: true, names: false, phones: false });
+  const [include, setInclude] = useState({ pickups: true, coordinator: true, money: true, names: false, phones: false });
   const [note, setNote] = useState("");
   const [edited, setEdited] = useState(null); // the message, once changed by hand
   const [copied, setCopied] = useState(false);
@@ -33,7 +34,8 @@ export default function SendTripDialog({ vendor, departures, eventId, onClose, o
 
   const current = loaded?.id === scheduleId ? loaded : null;
   const trip = current?.trip;
-  const ready = useMemo(() => (trip ? vendorMessage(trip, vendor, include, note) : ""), [trip, vendor, include, note]);
+  const run = vendorTrips.find((t) => t.schedule_id === scheduleId) || null;
+  const ready = useMemo(() => (trip ? vendorMessage(trip, vendor, include, note, run) : ""), [trip, vendor, include, note, run]);
   const text = edited ?? ready;
 
   const mail = useVendorEmail(vendor, trip ? `${trip.event_title}: ${tripDates(trip)}` : "", text);
@@ -87,8 +89,9 @@ export default function SendTripDialog({ vendor, departures, eventId, onClose, o
                 <legend style={{ fontSize: 11, color: C.muted, marginBottom: 8, padding: 0 }}>What to include</legend>
                 <div className="vendor-send-options" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 16px" }}>
                   <Option checked={include.pickups} onChange={() => toggle("pickups")} title="Pickup points and people at each" />
-                  <Option checked={include.coordinator} onChange={() => toggle("coordinator")} title="Our coordinator's phone"
-                    hint={trip.sheet?.coordinator_name ? "" : "No coordinator is saved for this trip yet."} />
+                  <Option checked={include.coordinator} onChange={() => toggle("coordinator")} title={run ? "Trip coordinator" : "Our coordinator's phone"}
+                    hint={trip.sheet?.coordinator_name ? "" : run ? "None saved yet, so the message asks the vendor for one." : "No coordinator is saved for this trip yet."} />
+                  {run && <Option checked={include.money} onChange={() => toggle("money")} title="Our rate and amount to pay" />}
                   <Option checked={include.names} onChange={() => toggle("names")} title="Customer names" hint="Only if they need the list." />
                   <Option checked={include.phones} disabled={!include.names} onChange={() => toggle("phones")} title="Customer phone numbers" hint="Private. Share only when needed." />
                 </div>
