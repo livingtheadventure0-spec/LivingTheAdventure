@@ -49,11 +49,12 @@ from receipts.api import router as receipts_router
 from push.model import PushDevice  # noqa: F401 - register push_devices table
 from push.api import router as push_router
 from office_mail.api import router as office_mail_router
-from vendors.model import PartnerDeal, PartnerMessage, Vendor, VendorEvent  # noqa: F401 - register vendors tables
+from vendors.model import PartnerDeal, PartnerMessage, Vendor, VendorEvent, VendorPayment, VendorTrip  # noqa: F401 - register vendors tables
 from vendors.api import router as vendors_router
 from vendors.deals import router as partner_deals_router
 from vendors.messages import router as partner_messages_router
 from vendors.partner_api import router as partner_router
+from vendors.vendor_trips import router as vendor_trips_router
 from services.model import Attraction, Service  # noqa: F401 - register development services tables
 from services.api import router as services_router
 from services.seed import seed_services
@@ -119,6 +120,12 @@ _COLUMN_UPGRADES = (
     # Travel partners on the Vendors page (see vendors/).
     "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS commission_type VARCHAR",
     "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS commission_value DOUBLE PRECISION",
+    # Where to pay a vendor, and one payment for many trip dates (see vendors/vendor_trips.py).
+    "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS upi_id VARCHAR",
+    "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS bank_holder VARCHAR",
+    "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS bank_account VARCHAR",
+    "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS bank_ifsc VARCHAR",
+    "ALTER TABLE vendor_payments ADD COLUMN IF NOT EXISTS batch_id VARCHAR",
     "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS vendor_id INTEGER",
     # Deals for all travel partners, and who is really going (see vendors/deals.py, partner_api.py).
     "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS partner_deal_id INTEGER",
@@ -222,6 +229,7 @@ app.include_router(receipts_router)
 app.include_router(push_router)
 app.include_router(partner_deals_router)  # before vendors_router, so "deals" isn't read as a vendor id
 app.include_router(partner_messages_router)
+app.include_router(vendor_trips_router)
 app.include_router(vendors_router)
 app.include_router(partner_router)
 app.include_router(services_router)

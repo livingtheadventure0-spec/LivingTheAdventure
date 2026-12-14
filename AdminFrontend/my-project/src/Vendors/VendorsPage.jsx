@@ -11,6 +11,7 @@ import PartnerMessages from "./PartnerMessages";
 import SendDealDialog from "./SendDealDialog";
 import SendTripDialog from "./SendTripDialog";
 import VendorForm from "./VendorForm";
+import VendorTripsTab from "./VendorTripsTab";
 import { commissionText, signInMessage } from "./vendorText";
 
 /**
@@ -19,11 +20,12 @@ import { commissionText, signInMessage } from "./vendorText";
  * and "Send event deal" write a ready message for WhatsApp or email. A travel partner
  * gets one coupon for each event shared with them, and "Bookings" lists what they booked.
  * Opens for one event with ?event=<event id>. "Event deals" (?view=deals) sets the partners' price on
- * each event and "Partner messages" (?view=messages) is the chat with them.
+ * each event, "Vendor trips" (?view=trips) is what we pay vendors who run a trip for us,
+ * and "Partner messages" (?view=messages) is the chat with them.
  */
 
 const TABS = [["all", "All"], ["vendor", "Vendors"], ["driver", "Drivers"], ["b2b", "Travel partners"], ["off", "Turned off"]];
-const VIEWS = [["", "People"], ["deals", "Event deals"], ["messages", "Partner messages"]];
+const VIEWS = [["", "People"], ["trips", "Vendor trips"], ["deals", "Event deals"], ["messages", "Partner messages"]];
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const inTab = (v, tab) => (tab === "off" ? !v.is_active : v.is_active && (tab === "all" || v.kind === tab));
 
@@ -117,6 +119,7 @@ export default function VendorsPage() {
         {error && <div role="alert" style={{ padding: 14, marginBottom: 16, background: C.redBg, border: `1px solid ${C.redBorder}`, borderRadius: 10, color: C.red, fontSize: 13 }}>{error}</div>}
 
         {view === "deals" && (loading ? <Empty>Loading deals…</Empty> : <EventDealsTab data={data} clients={clients} onChanged={refresh} onTell={(event) => setDealFor({ event })} />)}
+        {view === "trips" && (loading ? <Empty>Loading vendor trips…</Empty> : <VendorTripsTab data={data} onChanged={reload} onAddVendor={() => setEditing({ kind: "vendor", service: "Runs the trip", event_ids: [] })} onEditVendor={setEditing} />)}
         {view === "messages" && <PartnerMessages partnerId={partnerId} onOpen={(id) => setParams(id ? { view, partner: String(id) } : { view }, { replace: true })} />}
 
         {!view && data.vendors.length > 0 && (

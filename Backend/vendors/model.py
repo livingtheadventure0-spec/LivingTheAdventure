@@ -25,6 +25,11 @@ class Vendor(Base):
     # Travel partners: what they earn for each person they book.
     commission_type = Column(String, nullable=True)  # "percent" of the price, or "fixed" rupees
     commission_value = Column(Float, nullable=True)
+    # Vendors: where the team pays them (Vendor trips). Never written to the action log.
+    upi_id = Column(String, nullable=True)
+    bank_holder = Column(String, nullable=True)
+    bank_account = Column(String, nullable=True)
+    bank_ifsc = Column(String, nullable=True)
     notes = Column(Text, nullable=True)
     is_active = Column(Boolean, nullable=False, default=True, server_default="true")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -38,6 +43,40 @@ class VendorEvent(Base):
 
     vendor_id = Column(Integer, ForeignKey("vendors.id", ondelete="CASCADE"), primary_key=True)
     event_id = Column(PG_UUID(as_uuid=True), primary_key=True, index=True)
+
+
+class VendorTrip(Base):
+    """A trip date run by a vendor, and what we pay them per person. See vendors/vendor_trips.py."""
+
+    __tablename__ = "vendor_trips"
+
+    id = Column(Integer, primary_key=True, index=True)
+    schedule_id = Column(PG_UUID(as_uuid=True), nullable=False, unique=True, index=True)
+    event_id = Column(PG_UUID(as_uuid=True), nullable=False, index=True)
+    vendor_id = Column(Integer, ForeignKey("vendors.id"), nullable=False, index=True)
+    rate = Column(Float, nullable=False)  # rupees per person
+    note = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class VendorPayment(Base):
+    """Money the team paid a vendor for one trip date (a record only).
+
+    One payment for many dates is saved as a row on each date with the same batch_id. A minus
+    amount there is money paid ahead on that date, used for the other dates."""
+
+    __tablename__ = "vendor_payments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    trip_id = Column(Integer, ForeignKey("vendor_trips.id"), nullable=False, index=True)
+    amount = Column(Float, nullable=False)
+    paid_on = Column(Date, nullable=False)
+    method = Column(String, nullable=False)
+    batch_id = Column(String, nullable=True, index=True)
+    note = Column(String, nullable=True)
+    added_by = Column(String, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
 class PartnerDeal(Base):
