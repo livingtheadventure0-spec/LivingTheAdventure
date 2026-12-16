@@ -5,7 +5,7 @@ import { errorText } from "../components/adminUi";
 
 /**
  * Settings → WhatsApp confirmations. Sends the booking confirmation on
- * WhatsApp too (Meta WhatsApp Cloud API). Stays off until the server has the
+ * WhatsApp too (through AiSensy, or Meta's Cloud API). Stays off until the server has the
  * WhatsApp settings and the switch is on. Backend: Backend/whatsapp/api.py
  * Setup steps for the owner: docs/whatsapp-setup.md
  */
@@ -15,6 +15,14 @@ function ago(value) {
   const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value}Z`); // server times are UTC
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
+
+/** How each message went, saved when it was sent (so changing provider doesn't relabel old ones). */
+const RESULTS = {
+  sent: { label: "Sent", color: "text-[#15803D]" },
+  accepted: { label: "Accepted", color: "text-[#15803D]" },
+  unclear: { label: "Not sure", color: "text-[#B45309]", note: "No clear answer. Check before sending again, it may have gone." },
+  failed: { label: "Not sent", color: "text-[#B42318]" },
+};
 
 export default function WhatsAppCard() {
   const [data, setData] = useState(null);
@@ -56,7 +64,7 @@ export default function WhatsAppCard() {
     setTestNote(null);
     try {
       const { data: r } = await API.post("/whatsapp/admin/test", { phone });
-      setTestNote({ ok: true, text: `Sent to ${r.to}. Check WhatsApp on that phone.` });
+      setTestNote({ ok: true, text: `${r.result === "accepted" ? "AiSensy accepted it for" : "Sent to"} ${r.to}. Check WhatsApp on that phone.` });
     } catch (err) {
       setTestNote({ ok: false, text: errorText(err, "Couldn't send the test.") });
     } finally {
@@ -98,7 +106,10 @@ export default function WhatsAppCard() {
           <div>
             <p className="font-semibold">Not set up yet</p>
             <p className="mt-1 leading-relaxed">
-              Connect your WhatsApp Business number with Meta, then add {data.missing.join(" and ")} to the backend's settings on Vercel.
+              {data.provider === "meta"
+                ? "Connect your WhatsApp Business number with Meta, then add "
+                : "Connect your WhatsApp number in AiSensy, make a live API campaign for the booking template, then add "}
+              {data.missing.join(" and ")} to the backend's settings on Vercel.
               The step-by-step guide is in <code className="rounded px-1" style={{ background: "var(--bk-card)" }}>docs/whatsapp-setup.md</code>.
             </p>
           </div>
@@ -106,7 +117,7 @@ export default function WhatsAppCard() {
       ) : (
         <>
           <div className="mt-5 flex items-center gap-2 text-sm text-[#15803D]">
-            <CircleCheck size={16} aria-hidden="true" /> Connected · message template "{data.template}"
+            <CircleCheck size={16} aria-hidden="true" /> Connected{data.provider === "aisensy" ? " through AiSensy" : ""} · {data.provider === "aisensy" ? "API campaign" : "message template"} "{data.template}"
           </div>
           <form onSubmit={test} className="mt-4 flex flex-col gap-2 sm:flex-row">
             <label htmlFor="wa-test" className="sr-only">Phone number for a test message</label>
@@ -126,17 +137,21 @@ export default function WhatsAppCard() {
       {data.recent?.length > 0 && (
         <div className="mt-5 border-t border-[#E3E8F0] pt-4">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">Recent</p>
+          {data.recent.some((r) => r.result === "accepted") && <p className="mb-3 text-xs text-[#5B6475]">"Accepted" means AiSensy took the message. To see if it was delivered, open the campaign in AiSensy.</p>}
           <ul className="space-y-2">
-            {data.recent.map((r) => (
+            {data.recent.map((r) => {
+              const result = RESULTS[r.result] || RESULTS.failed;
+              return (
               <li key={r.booking_id} className="flex items-start justify-between gap-3 text-sm">
                 <div className="min-w-0">
                   <span className="font-medium text-[#0F172A]">{r.name || "Customer"}</span>
                   <span className="text-[#5B6475]"> · {r.event_title}</span>
-                  {!r.ok && <div className="text-xs text-[#B42318]">{r.status}</div>}
+                  {(r.result === "unclear" || r.result === "failed") && <div className={`text-xs ${result.color}`}>{result.note || r.status}</div>}
                 </div>
-                <span className={`shrink-0 text-xs ${r.ok ? "text-[#15803D]" : "text-[#B42318]"}`}>{r.ok ? "Sent" : "Not sent"} {ago(r.sent_at)}</span>
+                <span className={`shrink-0 text-xs ${result.color}`}>{result.label} {ago(r.sent_at)}</span>
               </li>
-            ))}
+              );
+            })}
           </ul>
         </div>
       )}
