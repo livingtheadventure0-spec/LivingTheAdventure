@@ -182,7 +182,7 @@ export default function ShareSheet({ event, schedules, onClose }) {
 
     return (
         <div
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4"
+            className="ui-fade fixed inset-0 z-[100] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="event-share-title"

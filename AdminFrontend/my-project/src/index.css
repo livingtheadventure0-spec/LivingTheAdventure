@@ -29,3 +29,49 @@ body {
 }
 
 .font-serif { font-weight: 600; letter-spacing: -0.015em; }
+
+/* ------------------------------------------------------------------
+   Micro interactions: quick, calm feedback (transform, opacity, colour).
+   All of it switches off for people who ask for less motion.
+   ------------------------------------------------------------------ */
+@layer base {
+  /* Buttons change colour smoothly and give a little when pressed. */
+  button, [role="button"], a {
+    transition-property: color, background-color, border-color, opacity, box-shadow, scale;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  /* A clear ring for keyboard users (pages that draw their own ring keep it). */
+  :where(button, a, [role="button"], [role="tab"], [tabindex], summary):focus-visible {
+    outline: 2px solid var(--bk-blue);
+    outline-offset: 2px;
+  }
+}
+
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active {
+  scale: 0.97;
+}
+
+@keyframes bk-fade { from { opacity: 0; } }
+@keyframes bk-pop { from { opacity: 0; scale: 0.97; } }
+@keyframes bk-rise { from { opacity: 0; translate: 0 24px; } }
+@keyframes bk-fade-in { from { opacity: 0; translate: 0 4px; } }
+
+/* Pop-up windows: the backdrop fades, the card settles in (slides up on phones). */
+.bk-fade, .bk-dialog-backdrop { animation: bk-fade 180ms ease-out; }
+.bk-pop, .bk-dialog { animation: bk-pop 200ms cubic-bezier(0.2, 0, 0, 1); }
+@media (max-width: 639px) {
+  .bk-pop { animation-name: bk-rise; }
+}
+@media (max-width: 560px) {
+  .bk-dialog { animation-name: bk-rise; }
+}
+
+/* Error and success messages ease in instead of popping. */
+[role="alert"]:not(.Toastify__toast, .Toastify__toast-body) { animation: bk-fade-in 200ms cubic-bezier(0.2, 0, 0, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):active, [role="button"]:active { scale: none; }
+  .bk-fade, .bk-dialog-backdrop, .bk-pop, .bk-dialog, [role="alert"] { animation: none; }
+}

@@ -82,7 +82,7 @@ function ReviewDialog({ booking, review, user, onClose, onSaved }) {
 
     return createPortal(
         <div
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-6"
+            className="ui-fade fixed inset-0 z-[100] flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-6"
             onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}
         >
             <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/10 bg-neutral-950 text-white sm:max-w-lg sm:rounded-3xl">

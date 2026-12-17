@@ -121,7 +121,7 @@ function AllPhotos({ images, onClose, onOpen }) {
     }, [onClose]);
 
     return (
-        <div className="fixed inset-0 z-[100] overflow-y-auto bg-neutral-950" role="dialog" aria-modal="true" aria-labelledby="event-gallery-title">
+        <div className="ui-fade fixed inset-0 z-[100] overflow-y-auto bg-neutral-950" role="dialog" aria-modal="true" aria-labelledby="event-gallery-title">
             <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-white/10 bg-neutral-950/90 px-4 py-3 backdrop-blur sm:px-8">
                 <div>
                     <h3 id="event-gallery-title" className="text-base font-semibold text-white sm:text-lg">Photo gallery</h3>
@@ -185,7 +185,7 @@ function PhotoViewer({ images, index, onChange, onClose }) {
 
     return (
         <div
-            className="fixed inset-0 z-[110] flex flex-col bg-black/95 backdrop-blur-sm"
+            className="ui-fade fixed inset-0 z-[110] flex flex-col bg-black/95 backdrop-blur-sm"
             role="dialog"
             aria-modal="true"
             aria-label={`Photo ${index + 1} of ${count}`}
@@ -222,7 +222,7 @@ function PhotoViewer({ images, index, onChange, onClose }) {
                     key={images[index]}
                     src={images[index]}
                     alt={`Event photo ${index + 1} of ${count}`}
-                    className="max-h-full max-w-full select-none rounded-lg object-contain"
+                    className="ui-fade max-h-full max-w-full select-none rounded-lg object-contain"
                     draggable={false}
                 />
                 {count > 1 && (
