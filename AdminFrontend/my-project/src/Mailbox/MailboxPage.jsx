@@ -107,8 +107,8 @@ function Compose({ draft, onClose, onSent }) {
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/30 p-0 sm:items-center sm:p-6">
-            <form onSubmit={send} className="flex max-h-[95vh] w-full max-w-2xl flex-col rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl" role="dialog" aria-modal="true" aria-label="Write email">
+        <div className="bk-fade fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/30 p-0 sm:items-center sm:p-6">
+            <form onSubmit={send} className="bk-pop flex max-h-[95vh] w-full max-w-2xl flex-col rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl" role="dialog" aria-modal="true" aria-label="Write email">
                 <div className="flex items-center justify-between border-b border-[#E3E8F0] px-5 py-3.5">
                     <h2 className="text-base font-semibold text-[#0F172A]">{draft.replyUid ? "Reply" : "New email"}</h2>
                     <button type="button" onClick={onClose} disabled={sending} className="rounded-lg p-2 text-[#5B6475] hover:bg-[#F3F6FB]" aria-label="Close"><X size={18} /></button>

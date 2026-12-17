@@ -915,7 +915,7 @@ function EventDetail() {
                                                                     : <>{Math.max(1, Math.round((end - start) / 86400000))} day{Math.max(1, Math.round((end - start) / 86400000)) === 1 ? "" : "s"}</>}
                                                             </span>
                                                         </span>
-                                                        {selected && <span className="ml-auto h-2 w-2 shrink-0 rounded-full bg-amber-300" aria-hidden="true" />}
+                                                        {selected && <span className="ui-pop-in ml-auto h-2 w-2 shrink-0 rounded-full bg-amber-300" aria-hidden="true" />}
                                                     </button>
                                                 );
                                             })}

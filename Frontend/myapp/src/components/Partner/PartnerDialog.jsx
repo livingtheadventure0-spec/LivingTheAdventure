@@ -42,7 +42,7 @@ export default function PartnerDialog({ title, subtitle, onClose, footer, childr
 
     return createPortal(
         <div
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-6"
+            className="ui-fade fixed inset-0 z-[100] flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-6"
             onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
         >
             <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-white/10 bg-neutral-950 text-white outline-none sm:max-w-lg sm:rounded-2xl">

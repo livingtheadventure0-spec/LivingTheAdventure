@@ -235,7 +235,7 @@ function SearchOverlay({ onClose }) {
 
     return (
         <div
-            className="fixed inset-0 z-[100] flex flex-col bg-neutral-950/95 text-white backdrop-blur-md"
+            className="ui-fade fixed inset-0 z-[100] flex flex-col bg-neutral-950/95 text-white backdrop-blur-md"
             role="dialog"
             aria-modal="true"
             aria-label="Search adventures"
