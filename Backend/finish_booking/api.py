@@ -5,7 +5,7 @@ Admin (area "bookings"):
     PUT  /finish-booking/admin/settings           on/off switch, how long to wait
     GET  /finish-booking/admin/{booking_id}/preview
     POST /finish-booking/admin/{booking_id}/send  email this person now
-Timer (GitHub Actions every 15 min, see .github/workflows/finish-booking.yml):
+Timer (AWS EventBridge every 15 min, see infra/stack.yaml):
     GET  /finish-booking/run                      sends the due emails when the switch is on.
          Safe to call by anyone: each person gets at most one email, and real
          work happens at most every 4 minutes.

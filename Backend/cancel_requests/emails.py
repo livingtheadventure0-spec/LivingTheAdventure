@@ -15,7 +15,7 @@ from payment.service.booking_email import ADDRESS, CONTACT_EMAIL, PHONE_DISPLAY,
 from seat_alerts.email import display_title, trip_dates
 
 logger = logging.getLogger(__name__)
-ADMIN_URL = "https://admin-portal-livingtheadventure.vercel.app"
+ADMIN_URL = "https://admin.livingtheadventure.in"
 
 
 def rupees(value) -> str:

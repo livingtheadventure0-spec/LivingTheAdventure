@@ -20,10 +20,14 @@ load_dotenv()
 # Vercel DataBase 
 DATABASE_URL = os.getenv("DATABASE_URL")
 # Create engine
+# On AWS each copy of the API answers one request at a time, so it keeps only one
+# connection open (DB_POOL_SIZE=1): the small database can't hold many.
 engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,
-    pool_recycle=300
+    pool_recycle=300,
+    pool_size=int(os.getenv("DB_POOL_SIZE", "5")),
+    max_overflow=int(os.getenv("DB_MAX_OVERFLOW", "10")),
 )
 
 # SessionLocal for DB interaction

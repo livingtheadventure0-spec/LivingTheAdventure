@@ -1,5 +1,8 @@
+import process from "node:process";
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+
+const target = process.env.ADMIN_API_TARGET || 'https://admin.livingtheadventure.in'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -9,9 +12,9 @@ export default defineConfig({
     proxy: {
       // Set ADMIN_API_TARGET=http://127.0.0.1:8000 to use a backend running on this computer.
       '/backend': {
-        target: process.env.ADMIN_API_TARGET || 'https://living-the-adventure.vercel.app',
+        target,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/backend/, ''),
+        rewrite: (path) => path.replace(/^\/backend/, /localhost|127\.0\.0\.1/.test(target) ? '' : '/api'),
       },
     },
   },
