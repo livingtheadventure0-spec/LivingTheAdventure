@@ -4,7 +4,7 @@ import { clearSession } from "./session";
 
 // Running on this computer: go through the local server (vite.config.js),
 // because the backend only accepts browser requests from known sites.
-const BASE_URL = import.meta.env.DEV ? "/backend" : "https://living-the-adventure.vercel.app";
+const BASE_URL = import.meta.env.DEV ? "/backend" : "/api";
 
 const API = axios.create({ baseURL: BASE_URL });
 

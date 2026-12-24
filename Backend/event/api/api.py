@@ -1,3 +1,4 @@
+import os
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from sqlalchemy.orm import Session
@@ -335,7 +336,9 @@ def _website_index():
     if _INDEX_CACHE["html"] and time.time() - _INDEX_CACHE["at"] < 600:
         return _INDEX_CACHE["html"]
     try:
-        response = httpx.get(f"{PUBLIC_SITE_URL}/", timeout=4.0, follow_redirects=True)
+        # WEBSITE_HTML_URL: only while testing at a temporary address, before the real one works.
+        address = os.getenv("WEBSITE_HTML_URL") or f"{PUBLIC_SITE_URL}/"
+        response = httpx.get(address, timeout=4.0, follow_redirects=True)
         if response.status_code == 200 and "</head>" in response.text:
             _INDEX_CACHE.update(html=response.text, at=time.time())
     except httpx.HTTPError:
