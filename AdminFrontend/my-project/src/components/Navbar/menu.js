@@ -3,6 +3,7 @@
 import { CalendarCheck, CalendarClock, CalendarX, CloudRain, Inbox, CalendarDays, ChartColumn, Mail, Compass, PanelsTopLeft, House, Images, LayoutDashboard, ScrollText, BellRing, ShieldCheck, SlidersHorizontal, Star, Store, TicketPercent, TreePine, Users, Wallet } from "lucide-react";
 
 // Grouped by how often the team uses them: daily work first, set-up pages last.
+// `newUntil` = shows a small "New" tag until that moment, so the team notices a new page.
 // `badge` = key in GET /admin-search/counts (things waiting for the team).
 export const NAV_GROUPS = [
     {
@@ -30,7 +31,7 @@ export const NAV_GROUPS = [
         title: "Website",
         links: [
             { label: "Events", keywords: "home trips treks create edit new event prices dates", to: "/admin/home", icon: House },
-            { label: "Tab manager", keywords: "tabs sections categories order priority home page rows menu camping new tab posters vertical horizontal", to: "/admin/tabs", icon: PanelsTopLeft },
+            { label: "Tab manager", keywords: "tabs sections categories order priority home page rows menu camping new tab posters vertical horizontal", to: "/admin/tabs", icon: PanelsTopLeft, newUntil: "2026-12-28T23:59:59+05:30" },
             { label: "Development", keywords: "camp summer school adventure park attractions services corporate training resort brochure", to: "/admin/development", icon: TreePine },
             { label: "Home banners", keywords: "heroes banner slider images photos videos homepage", to: "/admin/heroes", icon: Images },
             { label: "Coupon codes", keywords: "discount promo offer voucher", to: "/admin/coupons", icon: TicketPercent },
