@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from database.database import get_db
 from event.model.model import Event
 from services.api import published_services
+from website_tabs.api import added_tabs
 
 SITE = "https://www.livingtheadventure.in"
 
@@ -39,6 +40,10 @@ def sitemap(db: Session = Depends(get_db)):
     rows = []
     for path, priority in MAIN_PAGES:
         rows.append(f"<url><loc>{SITE}{path}</loc><changefreq>weekly</changefreq><priority>{priority}</priority></url>")
+
+    for tab in added_tabs(db):
+        lastmod = f"<lastmod>{tab.updated_at.date().isoformat()}</lastmod>" if tab.updated_at else ""
+        rows.append(f"<url><loc>{SITE}/explore/{escape(tab.key)}</loc>{lastmod}<changefreq>weekly</changefreq><priority>0.8</priority></url>")
 
     events = db.query(Event).filter(Event.status == "published").order_by(Event.id).all()
     for event in events:

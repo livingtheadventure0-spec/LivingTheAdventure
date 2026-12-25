@@ -5,6 +5,7 @@ import { loadDepartures, peekDepartures } from "../../api/departures.js";
 import { getApiErrorMessage } from "../../api/errors.js";
 import { displayTitle, formatDuration, formatPrice } from "../Common/EventCard/eventCardData.js";
 import { preferWebp } from "../Common/webp.js";
+import { typeName, useTabs } from "../../tabs/tabs.js";
 import Footer from "../Footer/Footer";
 
 /**
@@ -21,6 +22,7 @@ const TYPES = [
     { id: "adventure", label: "Adventure" },
     { id: "peak", label: "Peaks" },
 ];
+const KNOWN_TYPES = new Set(TYPES.map((t) => t.id));
 const TYPE_LABEL = { trek: "Trek", trip: "Tour", adventure: "Adventure", peak: "Peak expedition", special_event: "Special event" };
 
 const toDate = (value) => {
@@ -122,7 +124,7 @@ function DepartureCard({ d, now }) {
                 <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5">
                     <div className="min-w-0 flex-1">
                         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500">
-                            {[TYPE_LABEL[d.event_type] || "Experience", duration, d.difficulty].filter(Boolean).join(" · ")}
+                            {[TYPE_LABEL[d.event_type] || typeName(d.event_type) || "Experience", duration, d.difficulty].filter(Boolean).join(" · ")}
                         </p>
                         <h3 className="mt-1 text-lg font-semibold leading-snug text-white">{title}</h3>
                         <p className="mt-2 flex items-center gap-2 text-sm text-gray-300">
@@ -179,6 +181,7 @@ function Skeleton() {
 export default function Departures() {
     const [items, setItems] = useState(() => peekDepartures() ?? null);
     const [error, setError] = useState("");
+    const { tabs } = useTabs();
     const [now] = useState(() => Date.now());
     const [params, setParams] = useSearchParams();
     const type = params.get("type") || "all";
@@ -208,7 +211,7 @@ export default function Departures() {
         && (skip === "month" || month === "all" || monthKey(toDate(d.start_datetime)) === month)
         && (skip === "city" || city === "all" || (d.cities || []).some((c) => c.toLowerCase() === city));
 
-    const typeItems = TYPES
+    const typeItems = [...TYPES, ...tabs.filter((t) => !t.builtin && !KNOWN_TYPES.has(t.key)).map((t) => ({ id: t.key, label: t.name }))]
         .map((t) => ({ ...t, count: list.filter((d) => matches(d, "type") && (t.id === "all" || d.event_type === t.id)).length }))
         .filter((t) => t.id === "all" || t.count > 0 || t.id === type);
     const months = [...new Set(list.map((d) => monthKey(toDate(d.start_datetime))))].sort();

@@ -2,11 +2,6 @@ import { startTransition, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
     FaHome,
-    FaSuitcaseRolling,
-    FaHiking,
-    FaCampground,
-    FaMountain,
-    FaTree,
     FaUserCircle,
     FaSearch,
     FaTimes,
@@ -16,21 +11,14 @@ import {
 } from 'react-icons/fa';
 import { FiDownload } from 'react-icons/fi';
 import { AnimatePresence, motion } from 'motion/react';
+import { useTabs } from '../../tabs/tabs.js';
 import LumaBar from '../ui/futuristic-nav.tsx';
 import { isInstalled, openInstallDialog } from '../../utils/installApp.js';
 
-const TABS = [
-    { href: '/', label: 'Home', Icon: FaHome },
-    { href: '/trips', label: 'Tours', Icon: FaSuitcaseRolling },
-    { href: '/treks', label: 'Treks', Icon: FaHiking },
-    { href: '/adventure-activity', label: 'Adventure', Icon: FaCampground },
-];
-
-const MORE = [
-    { href: '/events', label: 'Upcoming dates', hint: 'Every trip date, soonest first', Icon: FaRegCalendarAlt },
-    { href: '/peak-expedition', label: 'Peak Expedition', hint: 'Summit climbs and expeditions', Icon: FaMountain },
-    { href: '/development', label: 'Development', hint: 'Camps, adventure parks and training', Icon: FaTree },
-];
+// The bottom bar has room for Home, the first tabs of the admin's Tab manager, and More.
+const TABS_IN_BAR = 3;
+const HOME = { href: '/', label: 'Home', Icon: FaHome };
+const DATES = { href: '/events', label: 'Upcoming dates', hint: 'Every trip date, soonest first', Icon: FaRegCalendarAlt };
 
 // More menu: panel springs up, rows follow one after another.
 const SHEET_SPRING = { type: 'spring', stiffness: 380, damping: 34 };
@@ -45,6 +33,10 @@ function MobileNav({ user, partner, onSearch }) {
     const [open, setOpen] = useState(false);
     const { pathname: path } = useLocation();
     const navigate = useNavigate();
+    const { tabs } = useTabs();
+    const menuTabs = tabs.filter((tab) => tab.show_in_menu);
+    const barTabs = [HOME, ...menuTabs.slice(0, TABS_IN_BAR).map((tab) => ({ href: tab.path, label: tab.short, Icon: tab.Icon }))];
+    const moreTabs = menuTabs.slice(TABS_IN_BAR).map((tab) => ({ href: tab.path, label: tab.name, hint: tab.hint, Icon: tab.Icon }));
 
     const addShortcut = () => {
         setOpen(false);
@@ -54,7 +46,7 @@ function MobileNav({ user, partner, onSearch }) {
         ? { href: '/partner', label: 'Partner dashboard', hint: 'Your prices, bookings and messages', Icon: FaUserCircle }
         : user ? { href: '/profile', label: 'My Profile', hint: 'Bookings and favourites', Icon: FaUserCircle }
         : { href: '/auth', label: 'Login / Signup', hint: 'Save favourites and book', Icon: FaUserCircle };
-    const moreItems = [...MORE, account];
+    const moreItems = [DATES, ...moreTabs, account];
     const moreActive = open || moreItems.some((item) => item.href === path);
 
     // The tab you tapped, shown at once so the ball starts gliding before the new
@@ -175,10 +167,10 @@ function MobileNav({ user, partner, onSearch }) {
             <LumaBar
                 compact={compact && !open}
                 items={[
-                    ...TABS.map(({ href, label, Icon }) => ({ id: href, label, icon: <Icon className="h-[22px] w-[22px]" /> })),
+                    ...barTabs.map(({ href, label, Icon }) => ({ id: href, label, icon: <Icon className="h-[22px] w-[22px]" /> })),
                     { id: 'more', label: 'More', icon: <FaThLarge className="h-[22px] w-[22px]" /> },
                 ]}
-                activeId={tapped ?? (open || (moreActive && !TABS.some((tab) => tab.href === path)) ? 'more' : TABS.find((tab) => tab.href === path)?.href)}
+                activeId={tapped ?? (open || (moreActive && !barTabs.some((tab) => tab.href === path)) ? 'more' : barTabs.find((tab) => tab.href === path)?.href)}
                 onSelect={(item) => {
                     if (item.id === 'more') {
                         setOpen((value) => !value);

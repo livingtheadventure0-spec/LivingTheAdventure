@@ -25,6 +25,7 @@ const pageFiles = {
   TripsPage: () => import("./Trips/TripsPage"),
   MailboxPage: () => import("./Mailbox/MailboxPage"),
   FiltersPage: () => import("./Filters/FiltersPage"),
+  TabManagerPage: () => import("./Tabs/TabManagerPage"),
   GuidesPage: () => import("./Guides/GuidesPage"),
   EnquiriesPage: () => import("./Enquiries/EnquiriesPage"),
   CouponsPage: () => import("./Coupons/CouponsPage"),
@@ -55,6 +56,7 @@ const LogsPage = lazy(pageFiles.LogsPage);
 const TripsPage = lazy(pageFiles.TripsPage);
 const MailboxPage = lazy(pageFiles.MailboxPage);
 const FiltersPage = lazy(pageFiles.FiltersPage);
+const TabManagerPage = lazy(pageFiles.TabManagerPage);
 const GuidesPage = lazy(pageFiles.GuidesPage);
 const EnquiriesPage = lazy(pageFiles.EnquiriesPage);
 const CouponsPage = lazy(pageFiles.CouponsPage);
@@ -219,6 +221,12 @@ function App() {
         <Route path="/admin/mailbox" element={
           <ProtectedRoute>
             <MailboxPage />
+          </ProtectedRoute>
+        }
+        />
+        <Route path="/admin/tabs" element={
+          <ProtectedRoute>
+            <TabManagerPage />
           </ProtectedRoute>
         }
         />

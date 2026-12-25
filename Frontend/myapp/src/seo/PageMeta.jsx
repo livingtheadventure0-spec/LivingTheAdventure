@@ -19,13 +19,15 @@ const TITLES = {
     "/best_of_the_year": "Best of the Year | Living The Adventure",
 };
 
-/** Browser-tab title, description and main address of each page. Trip and service pages set their own title. */
+/** Browser-tab title, description and main address of each page. Trip, service and added tab pages set their own title. */
 export default function PageMeta() {
     const { pathname } = useLocation();
 
     useEffect(() => {
         const path = pathname.replace(/\/+$/, "") || "/";
-        const main = SAME_AS[path.split("/")[1]] || path;
+        const [, first, second] = path.split("/");
+        // A tab added in the admin: /explore/camping/all shows the same trips as /explore/camping.
+        const main = first === "explore" && second ? `/explore/${second.toLowerCase()}` : SAME_AS[first] || path;
         setCanonical(main);
         const page = PAGES[main];
         if (TITLES[path]) document.title = TITLES[path];

@@ -5,7 +5,8 @@ import { GoPlus, GoCheck } from "react-icons/go";
 import { STATUS, formatDate, formatPrice } from "./eventCardData.js";
 import Photo from "../Photo.jsx";
 
-function EventGridCard({ event, isFavourite, onToggleFavourite }) {
+/** `wide`: a landscape photo, for tabs with horizontal posters. */
+function EventGridCard({ event, wide = false, isFavourite, onToggleFavourite }) {
     const status = STATUS[event.status];
     const meta = [event.duration, event.difficulty].filter(Boolean);
 
@@ -15,7 +16,7 @@ function EventGridCard({ event, isFavourite, onToggleFavourite }) {
                 to={`/eventDetails/${event.id}`}
                 className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-neutral-950"
             >
-                <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-neutral-800">
+                <div className={`relative overflow-hidden rounded-2xl bg-neutral-800 ${wide ? "aspect-[5/3]" : "aspect-[4/5]"}`}>
                     {event.image ? (
                         <Photo
                             src={event.image}

@@ -51,6 +51,7 @@ var FOR_CRAWLERS = [
   [/^\/trip(\/[a-z]+)?\/?$/, '/seo/page/trips'],
   [/^\/adventure(\/[a-z]+)?\/?$/, '/seo/page/adventure-activity'],
   [/^\/pe[ea]k(\/[a-z]+)?\/?$/, '/seo/page/peak-expedition'],
+  [/^\/explore\/([a-z0-9-]+)(\/[a-z]+)?\/?$/, '/seo/tab/$1'], // tabs added in the admin, e.g. Camping
   [/^\/development\/?$/, '/services/page'],
   [/^\/development\/([a-z0-9-]+)\/?$/, '/services/page/$1'],
   [/^\/eventDetails\/(\d+)\/?$/, '/events/page/$1'],
@@ -60,6 +61,7 @@ var FOR_CRAWLERS = [
 var PAGES = [
   /^\/(treks|trips|adventure-activity|peak-expedition|development|auth|signup|events|event|profile|partner|about|contact-us|privacy-policy|terms-conditions|refund-policy|help)?\/?$/,
   /^\/(development|eventDetails|rate)\/[^/]+\/?$/,
+  /^\/explore\/[a-z0-9-]+(\/(all|upcoming|launched|completed|inprogress|launch))?\/?$/,
   /^\/(adventure|trip|trek|peak|peek|special_event|best_of_the_year)(\/(upcoming|launched|completed|inprogress|launch))?\/?$/,
 ];
 var PRIVATE = /^\/(auth|signup|profile|partner|rate)(\/.*)?$/;

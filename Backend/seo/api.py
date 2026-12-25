@@ -15,6 +15,7 @@ from schedule.model.model import EventSchedule
 from seo.body import SITE, breadcrumbs, main_page_body
 from seo.texts import PAGES
 from services.api import crawler_page
+from website_tabs.api import added_tabs
 
 router = APIRouter(prefix="/seo", include_in_schema=False)
 
@@ -24,7 +25,33 @@ def page_for_search(name: str, db: Session = Depends(get_db)):
     page = PAGES.get(name)
     if not page:
         raise HTTPException(status_code=404, detail="Page not found")
+    tabs = added_tabs(db)
+    if name in ("home", "events"):  # these list every kind of trip, so also the tabs made in the admin
+        page = {**page, "types": (*page["types"], *(t.key for t in tabs)), "labels": {t.key: t.name for t in tabs}}
+    return _page(name, page, db)
 
+
+@router.get("/tab/{key}", response_class=HTMLResponse)
+def tab_for_search(key: str, db: Session = Depends(get_db)):
+    """A tab made in the admin (/explore/<key> on the website)."""
+    tab = next((t for t in added_tabs(db) if t.key == key.lower()), None)
+    if not tab:
+        raise HTTPException(status_code=404, detail="Page not found")
+    description = " ".join((tab.description or "").split())
+    short = description if len(description) <= 160 else description[:157].rsplit(" ", 1)[0] + "…"
+    return _page(tab.key, {
+        "path": f"/explore/{tab.key}",
+        # The same words as Frontend/myapp/src/tabs/TabPage.jsx
+        "title": f"{tab.heading or tab.name} | Living The Adventure",
+        "description": short or f"{tab.name} with Living The Adventure, Pune. See upcoming dates and prices and book online.",
+        "heading": tab.heading or tab.name,
+        "text": [description] if description else [],
+        "types": (tab.key,),
+        "labels": {tab.key: tab.name},
+    }, db)
+
+
+def _page(name: str, page: dict, db: Session) -> HTMLResponse:
     events, schedules = [], defaultdict(list)
     if page["types"]:
         events = [event for event in db.query(Event).filter(Event.status == "published").order_by(Event.id).all()

@@ -1,7 +1,7 @@
 import Event from '../Event/Event';
 import Slider from '../Slider/Slider';
 
-function MainPage({ heroType, heroContent, favourites, onToggleFavourite }) {
+function MainPage({ heroType, tab, heroContent, favourites, onToggleFavourite }) {
     return (
         <div>
             <Slider
@@ -9,7 +9,7 @@ function MainPage({ heroType, heroContent, favourites, onToggleFavourite }) {
                 favourites={favourites}
                 onToggleFavourite={onToggleFavourite}
             />
-            <Event heroType={heroType} />
+            <Event heroType={heroType} tab={tab} />
         </div>
     );
 }

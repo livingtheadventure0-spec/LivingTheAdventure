@@ -8,12 +8,14 @@ import AuthButton from '../../Authentication/authButton';
 import { useAuth } from '../../context/AuthContext';
 import fetchEvents from '../Common/Event/FetchEvent';
 import fetchHero from '../Hero/FetchHero';
+import { loadTabs } from '../../tabs/tabs.js';
 import { fetchScheduleSummary } from '../Common/EventCard/eventCardData.js';
 
 // Pages in the menu (their banner type).
 const MENU_PAGES = ['home', 'trip', 'trek', 'adventure', 'peek'];
 
-function Home({ heroType }) {
+/** `tab`: set on the page of a tab added in the admin (see tabs/TabPage.jsx). */
+function Home({ heroType, tab }) {
     const { user } = useAuth();
 
     // Ask for the event list and the dates/prices now, together with the banner,
@@ -21,6 +23,7 @@ function Home({ heroType }) {
     useEffect(() => {
         fetchEvents(heroType).catch(() => {});
         fetchScheduleSummary().catch(() => {});
+        loadTabs().catch(() => {});
         // A new menu page starts at the top, like a fresh page.
         window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     }, [heroType]);
@@ -57,13 +60,13 @@ function Home({ heroType }) {
             </div>}
             {/* Hero */}
             <div className="relative z-20">
-                <Hero heroType={heroType} />
+                <Hero heroType={heroType} tab={tab} />
             </div>
 
             {/* Divider + Footer */}
             <div className="relative z-30 w-full">
 
-                <PageIntro />
+                <PageIntro page={tab && { heading: tab.heading || tab.name, text: tab.description ? [tab.description] : [] }} />
 
                 {/* Center Divider */}
                 <div className="flex justify-center my-6">

@@ -9,8 +9,15 @@ import Photo from "../Photo.jsx";
  * poster and slides up the key facts (status, place, price, next date) with a
  * "View details" button. No loading spinner: everything is already on the page.
  */
-function VerticalEventCard({ item, card, isFavourite, onToggleFavourite }) {
+const WIDTHS = {
+    small: { card: "w-32 sm:w-36 lg:w-44", sizes: "(min-width: 1024px) 176px, (min-width: 640px) 144px, 128px" },
+    medium: { card: "w-40 sm:w-44 lg:w-52", sizes: "(min-width: 1024px) 208px, (min-width: 640px) 176px, 160px" },
+    large: { card: "w-52 sm:w-60 lg:w-72", sizes: "(min-width: 1024px) 288px, (min-width: 640px) 240px, 208px" },
+};
+
+function VerticalEventCard({ item, card, size = "medium", isFavourite, onToggleFavourite }) {
     const title = card?.title || displayTitle(item.name);
+    const width = WIDTHS[size] || WIDTHS.medium;
     const status = card ? STATUS[card.status] : null;
     const facts = [card?.duration, card?.difficulty].filter(Boolean);
     // One quiet line under the poster title on phones, e.g. "1 Day · ₹1,999".
@@ -24,7 +31,7 @@ function VerticalEventCard({ item, card, isFavourite, onToggleFavourite }) {
     };
 
     return (
-        <div className="group/card w-40 shrink-0 sm:w-44 lg:w-52">
+        <div className={`group/card shrink-0 ${width.card}`}>
             <div className="relative">
                 <Link
                     to={`/eventDetails/${item.id}`}
@@ -38,7 +45,7 @@ function VerticalEventCard({ item, card, isFavourite, onToggleFavourite }) {
                                 alt=""
                                 width="208"
                                 height="312"
-                                sizes="(min-width: 1024px) 208px, (min-width: 640px) 176px, 160px"
+                                sizes={width.sizes}
                                 loading="lazy"
                                 decoding="async"
                                 className="h-full w-full transform-gpu object-cover transition-[transform,filter] duration-[900ms] ease-out lg:group-hover/card:scale-110 lg:group-hover/card:brightness-[0.85]"

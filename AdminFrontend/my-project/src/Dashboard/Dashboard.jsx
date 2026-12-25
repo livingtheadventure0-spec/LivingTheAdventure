@@ -354,7 +354,8 @@ export default function DashboardPage() {
         { key: "adventure_events", label: "Adventure", type: "adventure" },
         { key: "peak_events", label: "Peak", type: "peak" },
         { key: "special_events", label: "Special Event", type: "special event" },
-    ].map((t) => ({ ...t, value: meta[t.key] ?? 0 }));
+        ...(meta.tabs || []).map((tab) => ({ key: `tab-${tab.key}`, label: tab.name, type: tab.key, value: tab.events })),
+    ].map((t) => ({ ...t, value: t.value ?? meta[t.key] ?? 0 }));
     const maxTypeValue = Math.max(1, ...typeStats.map((t) => t.value));
 
     const labelEntries = Object.entries(meta.labels || {}).sort((a, b) => b[1] - a[1]);

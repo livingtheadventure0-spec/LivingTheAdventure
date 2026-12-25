@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import API from "../api";
 import { forgetEvents } from "../utils/sharedData";
 import Navbar from "../components/Navbar/NavBar";
@@ -7,6 +7,7 @@ import ImageUploadField from "./Imageuploadfield";
 import GalleryUploadField from "./Galleryuploadfield";
 import TagListInput from "./Taglistinput";
 import WebsiteFiltersPicker from "./WebsiteFiltersPicker";
+import { useAddedTabs } from "../Tabs/tabOptions";
 
 const DIFFICULTY_OPTIONS = ["Easy", "Moderate", "Difficult", "Strenuous", "Extreme"];
 const STATE_SUGGESTIONS = ["Upcoming", "Launched Now!", "In Progress", "Completed", "Sold Out"];
@@ -206,6 +207,9 @@ export default function CreateEventPage() {
     const [loadingEvent, setLoadingEvent] = useState(Boolean(eventId));
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
+    const addedTabs = useAddedTabs();
+    const [params] = useSearchParams();
+    const startType = params.get("type"); // from "Add an event" in the Tab manager
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -265,6 +269,12 @@ export default function CreateEventPage() {
         };
     }, [eventId]);
 
+    useEffect(() => {
+        const tab = addedTabs.find((item) => item.key === startType);
+        if (eventId || !tab) return;
+        setForm((current) => (current.event_type ? current : { ...current, event_type: tab.key, label: current.label || tab.name }));
+    }, [eventId, addedTabs, startType]);
+
     const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
     const setList = (key) => (values) => setForm((f) => ({ ...f, [key]: values }));
     const setUrl = (key) => (url) => setForm((f) => ({ ...f, [key]: url }));
@@ -318,19 +328,28 @@ export default function CreateEventPage() {
         }
     };
 
-    const typeChoice = EVENT_TYPE_CHOICES.find((choice) => choice.value === form.event_type);
-    const difficultyField = DIFFICULTY_FIELD_BY_TYPE[form.event_type];
+    const typeChoices = [
+        ...EVENT_TYPE_CHOICES,
+        ...addedTabs.map((tab) => ({ value: tab.key, label: tab.name, where: `${tab.name} page`, defaultLabel: tab.name })),
+    ];
+    const typeChoice = typeChoices.find((choice) => choice.value === form.event_type);
+    // Events of an added tab keep their difficulty in the adventure field.
+    const difficultyField = DIFFICULTY_FIELD_BY_TYPE[form.event_type]
+        || (addedTabs.some((tab) => tab.key === form.event_type) ? "adventure_difficulty_level" : undefined);
     const homeRowSuggestions = LABEL_SUGGESTIONS.includes(typeChoice?.defaultLabel) || !typeChoice
         ? LABEL_SUGGESTIONS
         : [typeChoice.defaultLabel, ...LABEL_SUGGESTIONS];
 
-    // Choosing a type also fills the home page row name if it is still empty.
+    // Choosing a type also fills the home page row name.
+    // Changing the type moves it to that type's row too, unless another row name was typed.
     const chooseType = (value) => setForm((current) => {
-        const choice = EVENT_TYPE_CHOICES.find((item) => item.value === value);
+        const choice = typeChoices.find((item) => item.value === value);
+        const usual = typeChoices.find((item) => item.value === current.event_type)?.defaultLabel;
+        const label = current.label?.trim();
         return {
             ...current,
             event_type: value,
-            label: current.label?.trim() ? current.label : (choice?.defaultLabel || current.label),
+            label: label && label !== usual ? current.label : (choice?.defaultLabel || current.label),
         };
     });
     const pick = (key) => (value) => setForm((current) => ({ ...current, [key]: value }));
@@ -371,7 +390,7 @@ export default function CreateEventPage() {
                     <Section step="1" title="Basics" description="What the event is. This decides which website page lists it.">
                         <Field label="Event type" required full hint={typeChoice ? `Will be listed on the ${typeChoice.where}.` : "Choose one. The event is listed on that page of the website."}>
                             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" role="radiogroup" aria-label="Event type">
-                                {EVENT_TYPE_CHOICES.map((choice) => {
+                                {typeChoices.map((choice) => {
                                     const active = form.event_type === choice.value;
                                     return (
                                         <button
@@ -392,7 +411,7 @@ export default function CreateEventPage() {
                             </div>
                             {form.event_type && !typeChoice && (
                                 <p className="mt-2 text-xs text-[#B42318]">
-                                    Saved type "{form.event_type}" isn't one of these, so the website may not list it. Pick one above.
+                                    Saved type "{form.event_type}" isn't one of these tabs, so the website may not list it. Pick one above.
                                 </p>
                             )}
                         </Field>
@@ -556,7 +575,7 @@ export default function CreateEventPage() {
                             folder="poster"
                             value={form.poster_horizontal_1_url}
                             onChange={setUrl("poster_horizontal_1_url")}
-                            hint="Wide photo at the top of the event page. Use a landscape photo."
+                            hint="Wide photo at the top of the event page, and on cards of tabs with horizontal posters. Use a landscape photo."
                         />
                         <MediaField
                             label="Promo video"

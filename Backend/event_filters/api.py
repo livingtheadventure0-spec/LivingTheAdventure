@@ -17,6 +17,7 @@ from admin.service.access import require_area
 from database.database import get_db
 from event_filters.model import EventFilter
 from logs.service.service import create_user_action_log
+from website_tabs.model import WebsiteTab
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/event-filters", tags=["event filters"])
@@ -45,13 +46,6 @@ class FilterIn(BaseModel):
     match_pickup_city: bool = False
     options: list[OptionIn] = Field(default_factory=list, max_length=MAX_OPTIONS)
 
-    @field_validator("event_type")
-    @classmethod
-    def known_page(cls, value: str) -> str:
-        if value not in PAGES:
-            raise ValueError(f"event_type must be one of: {', '.join(PAGES)}")
-        return value
-
     @field_validator("name")
     @classmethod
     def strip_name(cls, value: str) -> str:
@@ -64,6 +58,12 @@ class FilterIn(BaseModel):
 class OrderIn(BaseModel):
     event_type: str
     ids: list[int]
+
+
+def _check_page(db: Session, event_type: str) -> None:
+    """A filter belongs to one of the website's own tabs or to a tab made in the admin."""
+    if event_type not in PAGES and not db.query(WebsiteTab.id).filter(WebsiteTab.key == event_type).first():
+        raise HTTPException(status_code=422, detail="Choose one of the website's pages for this filter.")
 
 
 def _out(f: EventFilter) -> dict:
@@ -154,6 +154,7 @@ def all_filters(db: Session = Depends(get_db), _: str = Depends(require_area("ev
 
 @router.post("")
 def create_filter(payload: FilterIn, db: Session = Depends(get_db), admin_id: str = Depends(require_area("events"))):
+    _check_page(db, payload.event_type)
     last = (
         db.query(EventFilter.position).filter(EventFilter.event_type == payload.event_type)
         .order_by(EventFilter.position.desc()).first()
@@ -186,6 +187,7 @@ def update_filter(filter_id: int, payload: FilterIn, db: Session = Depends(get_d
     f = db.query(EventFilter).filter(EventFilter.id == filter_id).first()
     if not f:
         raise HTTPException(status_code=404, detail="Filter not found.")
+    _check_page(db, payload.event_type)
     existing = {str(o.get("id")) for o in (f.options or []) if isinstance(o, dict)}
     f.name = payload.name
     f.visible = payload.visible

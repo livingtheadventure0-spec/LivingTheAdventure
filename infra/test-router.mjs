@@ -57,5 +57,11 @@ eq(aws("/contact", "", undefined, { utm: { value: "x" } }).redirect, "/contact-u
 for (const [from, to] of [["/trips/punebhimashanka", "/trips"], ["/trips/bhandardara-stargazing", "/trips"], ["/Kang.html", "/peak-expedition"], ["/Hanuman_tibba.html", "/peak-expedition"],
   ["/gallery.html", "/about"], ["/adventureevents - 3.html", "/adventure-activity"], ["/adventureevents%20-%203.html", "/adventure-activity"], ["/trekkingtips.html", "/help"], ["/thingtocarrym.html", "/help"], ["/Bandarpunch.html", "/peak-expedition"]])
   for (const a of agents) eq(aws(from, a).redirect, to);
+// Tabs added in the admin (after Vercel): people get the website, search engines the page with its text.
+for (const p of ["/explore/camping", "/explore/camping/", "/explore/water-park-2/all", "/explore/camping/upcoming"]) {
+  eq(aws(p, agents[0]).page, 200);
+  eq(aws(p, agents[1]).api, `/seo/tab/${p.split("/")[2]}`);
+}
+for (const p of ["/explore", "/explore/camping/x", "/explore/a_b", "/explore/camping/all/x"]) eq(aws(p, agents[0]).page, 404);
 console.log(`${n} checks, ${bad} different`);
 process.exit(bad ? 1 : 0);

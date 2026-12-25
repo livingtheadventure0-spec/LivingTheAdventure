@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from authentication.model.model import User
 from event.model.model import Event
+from website_tabs.model import WebsiteTab
 
 
 NO_LABEL = "No label"
@@ -63,6 +64,14 @@ def get_event_metadata(db: Session) -> dict:
         .all()
     )
 
+    tabs = [
+        {"key": key, "name": name, "events": count}
+        for key, name, count in db.query(WebsiteTab.key, WebsiteTab.name, func.count(Event.id))
+        .outerjoin(Event, Event.event_type == WebsiteTab.key)
+        .filter(WebsiteTab.builtin.is_(False))
+        .group_by(WebsiteTab.id).order_by(WebsiteTab.position, WebsiteTab.id).all()
+    ]
+
     return {
         "total_events": stats.total_events,
         "published_events": stats.published_events,
@@ -77,6 +86,7 @@ def get_event_metadata(db: Session) -> dict:
         "adventure_events": stats.adventure_events,
         "peak_events": stats.peak_events,
         "special_events": stats.special_events,
+        "tabs": tabs,
         "labels": labels,
         "created_today": stats.created_today,
         "created_this_week": stats.created_this_week,

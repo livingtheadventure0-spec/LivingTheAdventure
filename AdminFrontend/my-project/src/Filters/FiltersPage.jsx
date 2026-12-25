@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Check, Eye, EyeOff, MapPin, Plus, Save, SlidersHorizontal, Trash2, X } from "lucide-react";
 import API from "../api";
 import Navbar from "../components/Navbar/NavBar";
+import { useAddedTabs } from "../Tabs/tabOptions";
 
 /**
  * Website filters: for each website page (Tours, Treks, Adventure…) admins create
@@ -197,7 +198,10 @@ function FilterCard({ filter, index, count, onSaved, onDeleted, onMove, onCancel
 }
 
 export default function FiltersPage() {
-    const [page, setPage] = useState("trip");
+    const [params] = useSearchParams();
+    const [page, setPage] = useState(params.get("page") || "trip"); // ?page= comes from the Tab manager
+    const addedTabs = useAddedTabs();
+    const pages = [...FILTER_PAGES, ...addedTabs.map((tab) => ({ key: tab.key, label: tab.name, example: "Area → Pawna, Bhandardara · Stay → Tent, Cottage" }))];
     const [filters, setFilters] = useState([]);
     const [drafts, setDrafts] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -213,7 +217,7 @@ export default function FiltersPage() {
 
     const pageFilters = useMemo(() => filters.filter((f) => f.event_type === page).sort((a, b) => a.position - b.position || a.id - b.id), [filters, page]);
     const pageDrafts = drafts.filter((d) => d.event_type === page);
-    const pageInfo = FILTER_PAGES.find((p) => p.key === page);
+    const pageInfo = pages.find((p) => p.key === page) || pages[0];
 
     const addDraft = () => setDrafts((list) => [...list, { key: `d${Date.now()}`, id: null, event_type: page, name: "", visible: true, match_pickup_city: false, options: [], position: 0 }]);
     const saved = (data, before) => {
@@ -246,7 +250,7 @@ export default function FiltersPage() {
 
                 <div className="-mx-4 mt-6 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
                     <div className="flex w-max gap-1 rounded-2xl border border-[#E3E8F0] bg-white p-1" role="tablist" aria-label="Website page">
-                        {FILTER_PAGES.map((p) => {
+                        {pages.map((p) => {
                             const n = filters.filter((f) => f.event_type === p.key).length;
                             const active = page === p.key;
                             return (

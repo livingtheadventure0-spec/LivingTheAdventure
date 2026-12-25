@@ -24,6 +24,7 @@ const HelpCenter = lazy(() => import('./components/Legal/HelpCenter.jsx'));
 const NotFound = lazy(() => import('./components/Legal/NotFound.jsx'));
 const RateTrip = lazy(() => import('./components/Reviews/RateTrip.jsx'));
 const DevelopmentPage = lazy(() => import('./components/Development/DevelopmentPage.jsx'));
+const TabPage = lazy(() => import('./tabs/TabPage.jsx'));
 const ServicePage = lazy(() => import('./components/Development/ServicePage.jsx'));
 
 function App() {
@@ -39,6 +40,9 @@ function App() {
           <Route path="/trips" element={<Home heroType="trip" />} />
           <Route path="/adventure-activity" element={<Home heroType="adventure" />} />
           <Route path="/peak-expedition" element={<Home heroType="peek" />} />
+          {/* Tabs added in the admin's Tab manager, e.g. Camping */}
+          <Route path="/explore/:slug" element={<TabPage />} />
+          <Route path="/explore/:slug/:list" element={<TabPage />} />
           <Route path="/development" element={<DevelopmentPage />} />
           <Route path="/development/:slug" element={<ServicePage />} />
           {/* The page's old address, kept for links people already have */}
