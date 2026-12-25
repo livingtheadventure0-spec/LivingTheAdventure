@@ -7,6 +7,12 @@ import FirstPhoto from "../first/FirstPhoto.jsx";
 
 const AuthContext = createContext();
 
+// Firebase reads the saved sign-in from the browser's storage. When the phone or computer is
+// full, that can hang for ever, so the page is shown as signed out after a few seconds. If the
+// answer comes later, the visitor is signed in then. Pages only for signed-in people send
+// others away, so they wait longer.
+const waitForSignIn = () => (/^\/(profile|partner)\b/.test(window.location.pathname) ? 15000 : 4000);
+
 export function AuthProvider({ children }) {
 
     const [user, setUser] = useState(null);
@@ -56,7 +62,12 @@ export function AuthProvider({ children }) {
             setLoading(false);
         });
 
-        return unsubscribe;
+        const giveUp = setTimeout(() => setLoading(false), waitForSignIn());
+
+        return () => {
+            clearTimeout(giveUp);
+            unsubscribe();
+        };
 
     }, []);
 
