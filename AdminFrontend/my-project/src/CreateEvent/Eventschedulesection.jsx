@@ -16,7 +16,7 @@ const STATUS_CHOICES = [
     { value: "active", title: "Open for booking", text: "Shown on the website. Customers can book this date." },
     { value: "draft", title: "Hidden (draft)", text: "Not shown yet. Save now, finish later." },
     { value: "completed", title: "Finished", text: "This trip is done. Not shown." },
-    { value: "cancelled", title: "Cancelled", text: "Not shown and can't be booked." },
+    { value: "cancelled", title: "Cancelled", text: "Not shown and can't be booked. If people have booked, use Cancel trip instead." },
 ];
 const STATUS_LABELS = Object.fromEntries(STATUS_CHOICES.map((s) => [s.value, s.title]));
 

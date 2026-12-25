@@ -1,8 +1,12 @@
 """Cancel a trip date: stop new bookings, then settle every customer on it.
 
-    GET  /trip-cancel                       dates that still have confirmed bookings (deleted dates too)
+A date whose end time passed without being cancelled is a trip that happened.
+A deleted date has lost its day, so the team says once which of the two it was.
+
+    GET  /trip-cancel                       dates to look at, and the past ones (happened or cancelled)
     GET  /trip-cancel/{schedule_id}         the people on one date, and the dates they can move to
-    POST /trip-cancel/{schedule_id}/close   mark the date Cancelled: nobody new can book it
+    POST /trip-cancel/{schedule_id}/close   cancel the date, with a reason: nobody new can book it
+    POST /trip-cancel/{schedule_id}/happened  a deleted date: the trip took place
     POST /trip-cancel/bookings/{booking_id} settle one customer:
          REFUND   cancel and refund everything through Razorpay
          DIRECT   cancel; the money was already paid back outside Razorpay
@@ -35,6 +39,7 @@ from schedule.model.model import EventSchedule
 from schedule.seats import give_back_seats, seats_left, take_seats
 from seat_alerts.email import trip_dates
 from trip_cancel.emails import cancelled_email, moved_email
+from trip_cancel.model import TripOutcome
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/trip-cancel", tags=["Cancel a trip"])
@@ -54,6 +59,25 @@ def _ended(s: EventSchedule) -> bool:
     return bool(end and end < datetime.now(IST))
 
 
+def _outcome(db: Session, schedule_id) -> Optional[TripOutcome]:
+    return db.query(TripOutcome).filter(TripOutcome.schedule_id == schedule_id).first()
+
+
+def _state(s: Optional[EventSchedule], o: Optional[TripOutcome]) -> str:
+    """upcoming, happened, cancelled, or unknown (deleted, and nobody said yet)."""
+    if s:
+        return "cancelled" if _is_cancelled(s) else "happened" if _ended(s) else "upcoming"
+    return o.outcome.lower() if o else "unknown"
+
+
+def _decide(db: Session, schedule_id, admin_id: str, outcome: str, reason: Optional[str], trip_day: Optional[date]) -> None:
+    o = _outcome(db, schedule_id)
+    if not o:
+        o = TripOutcome(schedule_id=schedule_id)
+        db.add(o)
+    o.outcome, o.reason, o.trip_day, o.decided_by = outcome, reason, trip_day or o.trip_day, admin_id
+
+
 def _name(user: Optional[User]) -> Optional[str]:
     if not user:
         return None
@@ -70,38 +94,47 @@ def _money(booking: Booking, payment: Optional[Payment]) -> dict:
     return {"paid": round(paid, 2), "refunded": round(back, 2), "left": left, "online": round(max(0.0, min(online, left)), 2)}
 
 
-def _date_dict(schedule_id, event: Optional[Event], s: Optional[EventSchedule]) -> dict:
+def _date_dict(schedule_id, event: Optional[Event], s: Optional[EventSchedule], o: Optional[TripOutcome]) -> dict:
     return {
         "schedule_id": str(schedule_id),
         "event_id": str(event.event_id) if event else None,
         "event_title": event.title if event else "Deleted event",
-        "start_datetime": _basic(s).get("start_datetime"),
+        "start_datetime": _basic(s).get("start_datetime") or (o.trip_day.isoformat() if o and o.trip_day else None),
         "end_datetime": _basic(s).get("end_datetime"),
         "deleted": s is None,
-        "cancelled": bool(s and _is_cancelled(s)),
-        "ended": bool(s and _ended(s)),
+        "state": _state(s, o),
+        "reason": o.reason if o and o.outcome == "CANCELLED" else None,
     }
 
 
 @router.get("")
 def list_dates(db: Session = Depends(get_db), _: str = Depends(ADMIN)):
     rows = (
-        db.query(Booking, EventSchedule, Event)
+        db.query(Booking, EventSchedule, Event, TripOutcome)
         .outerjoin(EventSchedule, EventSchedule.schedule_id == Booking.schedule_id)
         .outerjoin(Event, Event.event_id == Booking.event_id)
-        .filter(Booking.booking_status == "CONFIRMED")
+        .outerjoin(TripOutcome, TripOutcome.schedule_id == Booking.schedule_id)
+        .filter(Booking.booking_status.in_(["CONFIRMED", "CANCELLED"]))
         .order_by(Booking.id.desc())
         .all()
     )
-    dates: dict = {}
-    for b, s, event in rows:
-        if s and _ended(s) and not _is_cancelled(s):
-            continue  # a trip that already happened
-        d = dates.setdefault(str(b.schedule_id), {**_date_dict(b.schedule_id, event, s), "bookings": 0, "people": 0, "last_booked_at": None})
+    found: dict = {}
+    for b, s, event, o in rows:
+        d = found.setdefault(str(b.schedule_id), {**_date_dict(b.schedule_id, event, s, o), "bookings": 0, "people": 0, "settled": 0, "last_booked_at": None})
+        if b.booking_status == "CANCELLED":
+            d["settled"] += 1
+            continue
         d["bookings"] += 1
         d["people"] += b.number_of_people or 0
         d["last_booked_at"] = d["last_booked_at"] or (b.created_at.isoformat() if b.created_at else None)
-    return {"dates": sorted(dates.values(), key=lambda d: (not (d["deleted"] or d["cancelled"]), d["start_datetime"] or ""))}
+    # Something to do: coming up, not decided yet, or cancelled with people still to settle.
+    todo = [d for d in found.values() if d["bookings"] and d["state"] != "happened"]
+    past = [d for d in found.values() if (d["state"] == "happened" and d["bookings"]) or (d["state"] == "cancelled" and not d["bookings"])]
+    first = {"cancelled": 0, "unknown": 1, "upcoming": 2}
+    return {
+        "dates": sorted(todo, key=lambda d: (first[d["state"]], d["start_datetime"] or "")),
+        "past": sorted(past, key=lambda d: d["start_datetime"] or "", reverse=True)[:30],
+    }
 
 
 def _load(db: Session, schedule_id: uuid.UUID):
@@ -131,7 +164,7 @@ def one_date(schedule_id: uuid.UUID, db: Session = Depends(get_db), _: str = Dep
     s, rows, event, event_id = _load(db, schedule_id)
     pickups = {str(p.get("pickup_uuid")): p for p in ((s.schedule_data if s else None) or {}).get("pickups") or []}
     return {
-        "date": _date_dict(schedule_id, event, s),
+        "date": _date_dict(schedule_id, event, s, _outcome(db, schedule_id)),
         "bookings": [
             {
                 "booking_id": str(b.booking_id),
@@ -163,24 +196,59 @@ def one_date(schedule_id: uuid.UUID, db: Session = Depends(get_db), _: str = Dep
     }
 
 
+class CloseIn(BaseModel):
+    reason: str = Field(..., max_length=500)
+    trip_day: Optional[date] = None  # typed by the admin when the date was deleted
+
+
 @router.post("/{schedule_id}/close")
-def close_date(schedule_id: uuid.UUID, db: Session = Depends(get_db), admin_id: str = Depends(ADMIN)):
+def close_date(schedule_id: uuid.UUID, payload: CloseIn, db: Session = Depends(get_db), admin_id: str = Depends(ADMIN)):
+    reason = payload.reason.strip()
+    if len(reason) < 3:
+        raise HTTPException(status_code=400, detail="Write why the trip is cancelled.")
     s = db.query(EventSchedule).filter(EventSchedule.schedule_id == schedule_id).with_for_update().first()
     if not s:
-        raise HTTPException(status_code=404, detail="This date was already deleted, so nobody can book it.")
-    if _ended(s):
+        _load(db, schedule_id)  # 404 when no booking ever used it
+    elif _state(s, None) == "happened":
         raise HTTPException(status_code=409, detail="This trip has already finished, so it can't be cancelled.")
-    if not _is_cancelled(s):
+    _decide(db, schedule_id, admin_id, "CANCELLED", reason, None if s else payload.trip_day)
+    if s:
         s.status = "cancelled"
-        db.commit()
+    db.commit()
+    if s:
         from schedule.api.api import _refresh_event_state
 
         _refresh_event_state(db, s.event_id)
-        create_user_action_log(
-            db=db, user_id=admin_id, action="TRIP_CANCELLED", entity="EVENT_SCHEDULE", entity_id=str(s.id),
-            description=f"Cancelled the trip date {trip_dates(_basic(s).get('start_datetime'), None)}",
-        )
+    day = _basic(s).get("start_datetime") or (payload.trip_day.isoformat() if payload.trip_day else None)
+    create_user_action_log(
+        db=db, user_id=admin_id, action="TRIP_CANCELLED", entity="EVENT_SCHEDULE", entity_id=str(s.id if s else schedule_id),
+        description=f"Cancelled the trip date {trip_dates(day, None) if day else '(deleted date)'}: {reason}",
+    )
     return {"cancelled": True}
+
+
+class HappenedIn(BaseModel):
+    trip_day: Optional[date] = None
+
+
+@router.post("/{schedule_id}/happened")
+def trip_happened(schedule_id: uuid.UUID, payload: HappenedIn, db: Session = Depends(get_db), admin_id: str = Depends(ADMIN)):
+    """Only for deleted dates. The others are marked by themselves when their end time passes."""
+    s, rows, _event, _id = _load(db, schedule_id)
+    if s:
+        raise HTTPException(status_code=409, detail="This date still has its day, so it is marked by itself when the trip ends.")
+    if payload.trip_day and payload.trip_day > today_ist():
+        raise HTTPException(status_code=400, detail="That day hasn't come yet, so the trip can't have happened.")
+    o = _outcome(db, schedule_id)
+    if o and o.outcome == "CANCELLED" and any(b.booking_status == "CANCELLED" for b, _p, _u in rows):
+        raise HTTPException(status_code=409, detail="Customers on this date were already told it is cancelled.")
+    _decide(db, schedule_id, admin_id, "HAPPENED", None, payload.trip_day)
+    db.commit()
+    create_user_action_log(
+        db=db, user_id=admin_id, action="TRIP_HAPPENED", entity="EVENT_SCHEDULE", entity_id=str(schedule_id),
+        description="Marked a deleted trip date as a trip that happened",
+    )
+    return {"happened": True}
 
 
 class SettleIn(BaseModel):
@@ -190,7 +258,6 @@ class SettleIn(BaseModel):
     new_schedule_id: Optional[uuid.UUID] = None
     new_pickup_uuid: Optional[str] = Field(None, max_length=100)
     note: str = Field("", max_length=1000)
-    trip_day: Optional[date] = None  # typed by the admin when the date was deleted
     send_email: bool = True
 
 
@@ -203,13 +270,14 @@ def settle_booking(booking_id: uuid.UUID, payload: SettleIn, db: Session = Depen
     if b.booking_status != "CONFIRMED":
         raise HTTPException(status_code=409, detail="This booking is already cancelled or was never paid. Refresh the page.")
     old = db.query(EventSchedule).filter(EventSchedule.schedule_id == b.schedule_id).first()
-    if old and not _is_cancelled(old):
-        raise HTTPException(status_code=409, detail="Cancel the trip date first, so nobody new can book it.")
+    outcome = _outcome(db, b.schedule_id)
+    if _state(old, outcome) != "cancelled":
+        raise HTTPException(status_code=409, detail="Cancel the trip date first, and say why.")
     payment = db.query(Payment).filter(Payment.booking_id == b.booking_id).first()
     user = db.query(User).filter(User.user_id == b.user_id).first()
     event = db.query(Event).filter(Event.event_id == b.event_id).first()
     title = event.title if event else "your trip"
-    start = _basic(old).get("start_datetime") or (payload.trip_day.isoformat() if payload.trip_day else None)
+    start = _basic(old).get("start_datetime") or (outcome.trip_day.isoformat() if outcome and outcome.trip_day else None)
     when = trip_dates(start, _basic(old).get("end_datetime")) if start else None
     note, number = payload.note.strip(), b.id
 
@@ -226,7 +294,8 @@ def settle_booking(booking_id: uuid.UUID, payload: SettleIn, db: Session = Depen
             raise HTTPException(status_code=409, detail="The amount has changed. Refresh the page and check it again.")
         if payload.action == "REFUND" and online <= 0:
             raise HTTPException(status_code=400, detail="Nothing here can be refunded through Razorpay. Pay it back yourself, then choose \"Already paid back\".")
-        reason = "Trip cancelled by us" + (", paid back directly (not through Razorpay)" if direct else "")
+        why = f": {outcome.reason}" if outcome and outcome.reason else ""
+        reason = f"Trip cancelled by us{why}" + (", paid back directly (not through Razorpay)" if direct else "")
         if direct:
             # So the totals are right and nobody refunds it again. Saved together with the cancellation.
             payment.refunded_amount = round(money["refunded"] + direct, 2)
