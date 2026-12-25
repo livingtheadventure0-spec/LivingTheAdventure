@@ -5,8 +5,9 @@ import { GoPlus, GoCheck } from "react-icons/go";
 
 const WIDTHS = { small: "w-44 sm:w-72", medium: "w-52 sm:w-96", large: "w-[80vw] max-w-80 sm:w-[32rem] sm:max-w-none" };
 
-const HorizontalEventCard = ({ item, size = "medium", isFavourite, onToggleFavourite }) => {
+const HorizontalEventCard = ({ item, card, size = "medium", isFavourite, onToggleFavourite }) => {
     const cardRef = useRef(null);
+    const title = card?.title || item.name;
 
     const {
         isHovered,
@@ -45,7 +46,7 @@ const HorizontalEventCard = ({ item, size = "medium", isFavourite, onToggleFavou
                     {/* Image */}
                     <img
                         src={item.imageUrl}
-                        alt={item.name}
+                        alt={title}
                         loading="lazy"
                         decoding="async"
                         width="480"
@@ -71,7 +72,7 @@ const HorizontalEventCard = ({ item, size = "medium", isFavourite, onToggleFavou
                     {/* Name on the photo (desktop; phones show it below) */}
                     {!isHovered && (
                         <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden bg-gradient-to-t from-black/85 to-transparent px-4 pb-3 pt-12 lg:block">
-                            <h3 className="truncate text-base font-semibold text-white">{item.name}</h3>
+                            <h3 className="truncate text-base font-semibold text-white">{title}</h3>
                         </div>
                     )}
 
@@ -86,7 +87,7 @@ const HorizontalEventCard = ({ item, size = "medium", isFavourite, onToggleFavou
                     {isHovered && !isLoading && (
                         <div className="absolute inset-0 hidden lg:flex flex-col justify-end p-3 z-20">
                             <h3 className="text-sm font-semibold text-white truncate mb-0.5">
-                                {item.name}
+                                {title}
                             </h3>
 
                             <p className="text-xs text-gray-300 line-clamp-2 mb-2">
@@ -120,7 +121,7 @@ const HorizontalEventCard = ({ item, size = "medium", isFavourite, onToggleFavou
             {/* Mobile / Tablet content (always visible) */}
             <div className="mt-2 px-1 lg:hidden">
                 <h3 className="text-sm font-semibold text-white truncate">
-                    {item.name}
+                    {title}
                 </h3>
                 <p className="text-xs text-gray-400 line-clamp-2">
                     {item.description}

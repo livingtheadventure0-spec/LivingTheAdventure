@@ -16,15 +16,9 @@ function routeFor(title, tab, type) {
     return state ? `/${kind === "peak" ? "peek" : kind}/${state}` : "/events";
 }
 
-// Width of the cards on an added tab's own page, by the poster size chosen for it.
-const WIDE_CARD = { small: "w-[56vw] max-w-[240px] sm:w-64", medium: "w-[74vw] max-w-[320px] sm:w-80", large: "w-[84vw] max-w-[380px] sm:w-[26rem]" };
-const TALL_CARD = { small: "w-[46vw] max-w-[200px] sm:w-48", medium: "w-[62vw] max-w-[260px] sm:w-56 lg:w-60", large: "w-[74vw] max-w-[320px] sm:w-72" };
-
 /** One row of events. `tab`: the tab it belongs to; `type`: set on a tab's own page, where rows are by state. */
 const CategoryRoller = ({ title, tab, type, items = [], cards = null, cardById, favourites, onToggleFavourite }) => {
     const route = routeFor(title, tab, type);
-    const wide = tab?.poster_shape === "horizontal";
-    const cardWidth = (wide ? WIDE_CARD : TALL_CARD)[tab?.poster_size] || TALL_CARD.medium;
     const scrollRef = useRef(null);
 
     if (!items.length) return null;
@@ -80,10 +74,9 @@ const CategoryRoller = ({ title, tab, type, items = [], cards = null, cardById, 
                 >
                     {cards
                         ? cards.map((card) => (
-                            <div key={card.id} className={`flex-shrink-0 ${cardWidth}`}>
+                            <div key={card.id} className="w-[62vw] max-w-[260px] flex-shrink-0 sm:w-56 lg:w-60">
                                 <EventGridCard
                                     event={card}
-                                    wide={wide}
                                     isFavourite={Boolean(favourites?.has?.(card.uuid))}
                                     onToggleFavourite={onToggleFavourite}
                                 />

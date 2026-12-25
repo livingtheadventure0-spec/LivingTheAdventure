@@ -69,12 +69,8 @@ export function formatDuration(days, nights) {
     return `${d} ${d === 1 ? "Day" : "Days"}`;
 }
 
-/** Tall cards show the vertical poster and wide ones the event page's wide photo (undefined: use the cover). */
-export const cardPhoto = (raw, wide) =>
-    [wide ? "poster_horizontal_1_url" : "poster_vertical_3_url"].find((field) => raw[field]);
-
 /** Turn an event from the API (plus the schedule summary) into what the card shows. */
-export function toCardEvent(raw, scheduleSummary, wide = false) {
+export function toCardEvent(raw, scheduleSummary) {
     const plan = scheduleSummary?.get?.(raw.event_id) || {};
     const photo = (field) => preferWebp(raw[field], raw.webp_urls?.[field]);
     const fallbackField = raw.cover_image_url ? "cover_image_url" : "poster_horizontal_1_url";
@@ -82,7 +78,8 @@ export function toCardEvent(raw, scheduleSummary, wide = false) {
         id: raw.id,
         uuid: raw.event_id ?? raw.id,
         title: displayTitle(raw.title),
-        image: photo(cardPhoto(raw, wide) || fallbackField),
+        // Cards are tall: use the vertical poster, falling back to the cover.
+        image: photo(raw.poster_vertical_3_url ? "poster_vertical_3_url" : fallbackField),
         fallbackImage: photo(fallbackField),
         location: String(raw.location || "").trim().replace(/\.$/, ""),
         duration: formatDuration(raw.duration_days, raw.duration_nights),

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Lock } from "lucide-react";
 import API from "../api";
 import { Dialog } from "../components/AdminDialog";
 import { errorText } from "../components/adminUi";
@@ -51,20 +50,21 @@ export default function TabDialog({ tab, onClose, onSaved }) {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
     const own = Boolean(tab?.builtin);
+    const missing = (!tab?.menu_only && tab?.missing_posters?.[form.poster_shape]) || [];
     const set = (key) => (value) => setForm((now) => ({ ...now, [key]: value }));
 
     const save = async (event) => {
         event.preventDefault();
         if (!own && form.name.trim().length < 2) { setError("Give the tab a name, e.g. Camping."); return; }
-        if (!tab && !form.poster_shape) { setError("Choose vertical or horizontal posters. It can't be changed later."); return; }
+        if (!tab && !form.poster_shape) { setError("Choose vertical or horizontal posters."); return; }
         setSaving(true);
         setError("");
         try {
-            const { name, icon, heading, description, poster_shape, ...looks } = form;
+            const { name, icon, heading, description, ...looks } = form;
             const words = { name, icon, heading, description };
             const { data } = tab
                 ? await API.put(`/tabs/${tab.id}`, own ? looks : { ...words, ...looks })
-                : await API.post("/tabs", { ...words, ...looks, poster_shape });
+                : await API.post("/tabs", { ...words, ...looks });
             onSaved(data);
         } catch (err) {
             setError(errorText(err, "Couldn't save. Please try again."));
@@ -81,8 +81,8 @@ export default function TabDialog({ tab, onClose, onSaved }) {
                     </Part>
                 )}
 
-                {!tab ? (
-                    <Part title="Poster direction" hint="Choose carefully: this can't be changed after the tab is created.">
+                {!tab?.menu_only && (
+                    <Part title="Poster direction" hint="Only for its row on the home page. Every event's own poster is used, and you can change this any time.">
                         <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Poster direction">
                             {Object.entries(SHAPES).map(([shape, label]) => (
                                 <button key={shape} type="button" role="radio" aria-checked={form.poster_shape === shape} onClick={() => set("poster_shape")(shape)}
@@ -93,15 +93,16 @@ export default function TabDialog({ tab, onClose, onSaved }) {
                             ))}
                         </div>
                     </Part>
-                ) : !tab.menu_only && (
-                    <p className="flex items-center gap-2 rounded-xl bg-[#F3F6FB] px-3.5 py-2.5 text-sm text-[#334155]">
-                        <Lock size={14} className="shrink-0" aria-hidden="true" />
-                        {SHAPES[tab.poster_shape]}. The direction is fixed once a tab is created.
-                    </p>
+                )}
+                {missing.length > 0 && (
+                    <div className="rounded-xl border border-[#B45309]/25 bg-[#B45309]/[0.06] px-4 py-3 text-sm text-[#B45309]">
+                        <p className="font-medium">No {form.poster_shape} poster yet: the cover photo is shown for these</p>
+                        <p className="mt-1">{missing.join(", ")}</p>
+                    </div>
                 )}
 
                 {!tab?.menu_only && (
-                    <Part title="Poster size">
+                    <Part title="Poster size on the home page">
                         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Poster size">
                             {SIZES.map(([size, label]) => (
                                 <button key={size} type="button" role="radio" aria-checked={form.poster_size === size} onClick={() => set("poster_size")(size)}

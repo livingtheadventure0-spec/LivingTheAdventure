@@ -6,7 +6,7 @@ import { LuListFilter, LuChevronDown, LuMapPin, LuMountain, LuTag, LuCalendarChe
 import Filters, { FilterPills } from "../ui/filters.jsx";
 import { apiUrl } from "../../api/config.js";
 import EventGridCard from "../Common/EventCard/EventGridCard.jsx";
-import { STATUS, cardPhoto, displayTitle, fetchScheduleSummary, formatDuration, statusKey } from "../Common/EventCard/eventCardData.js";
+import { STATUS, displayTitle, fetchScheduleSummary, formatDuration, statusKey } from "../Common/EventCard/eventCardData.js";
 import fetchEventsByType from "./FetchEvent";
 import Footer from "../Footer/Footer";
 import { getApiErrorMessage } from "../../api/errors.js";
@@ -146,7 +146,6 @@ function ViewAll({ event_type, state, tab }) {
     const [panelOpen, setPanelOpen] = useState(false);
 
     const { user } = useAuth();
-    const wide = tab?.poster_shape === "horizontal";
     const pageTitle = tab?.name || PAGE_TITLES[event_type] || "All Events";
 
     // A new page type starts from its own URL.
@@ -222,7 +221,8 @@ function ViewAll({ event_type, state, tab }) {
                 id: event.id,
                 uuid: event.event_uuid ?? event.id,
                 title: displayTitle(event.title),
-                image: raw[cardPhoto(raw, wide)] || event.imageUrl || raw.poster_horizontal_1_url,
+                // Cards are tall: use the vertical poster, falling back to the cover.
+                image: raw.poster_vertical_3_url || event.imageUrl || raw.poster_horizontal_1_url,
                 fallbackImage: event.imageUrl || raw.poster_horizontal_1_url || "",
                 location: String(event.location || "").trim().replace(/\.$/, ""),
                 duration: formatDuration(event.durationDays, event.durationNights),
@@ -231,7 +231,7 @@ function ViewAll({ event_type, state, tab }) {
             };
         })
         .sort((a, b) => STATUS[a.status].rank - STATUS[b.status].rank
-            || (a.next?.getTime() ?? Infinity) - (b.next?.getTime() ?? Infinity)), [events, schedules, event_type, wide]);
+            || (a.next?.getTime() ?? Infinity) - (b.next?.getTime() ?? Infinity)), [events, schedules, event_type]);
 
 
     // Everything a visitor can filter by. Each one knows how to test a card.
@@ -436,12 +436,11 @@ function ViewAll({ event_type, state, tab }) {
                             </div>
                         </div>
                     ) : (
-                        <div className={`grid gap-x-4 gap-y-8 sm:gap-x-5 ${wide ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"}`}>
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 xl:grid-cols-5">
                             {visible.map((event) => (
                                 <EventGridCard
                                     key={event.id}
                                     event={event}
-                                    wide={wide}
                                     isFavourite={favourites.has(event.uuid)}
                                     onToggleFavourite={handleToggleFavourite}
                                 />
