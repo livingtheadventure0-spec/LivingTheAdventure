@@ -6,6 +6,7 @@ import Navbar from "../components/Navbar/NavBar";
 import { Check, Link2, QrCode } from "lucide-react";
 import { eventLink } from "../Share/eventQr";
 import ShareEventDialog from "../Share/ShareEventDialog";
+import { useAddedTabs } from "../Tabs/tabOptions";
 
 /**
  * Same "Basecamp" palette as the login page and navbar — ink / paper /
@@ -126,6 +127,8 @@ export default function EventsListPage() {
     const [pageSize, setPageSize] = useState(25);
 
     const navigate = useNavigate();
+    const addedTabs = useAddedTabs();
+    const typeLabel = (type) => TYPE_LABELS[normalizeType(type)] || addedTabs.find((tab) => tab.key === type)?.name || type;
 
     const [copiedId, setCopiedId] = useState(null); // event whose link was just copied
     const copyLink = async (event) => {
@@ -304,7 +307,7 @@ export default function EventsListPage() {
                         <option value="all">All types</option>
                         {typeOptions.map((t) => (
                             <option key={t} value={t}>
-                                {TYPE_LABELS[t] || t}
+                                {typeLabel(t)}
                             </option>
                         ))}
                     </select>
@@ -407,7 +410,7 @@ export default function EventsListPage() {
                                         )}
                                         <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${STATE_STYLES[bucket]}`}>{event.state}</span>
                                         <span className="rounded-full bg-[#0F3D91]/[0.06] px-2 py-0.5 text-[11px] font-medium text-[#0F172A]/75">
-                                            {TYPE_LABELS[normalizeType(event.event_type)] || event.event_type}
+                                            {typeLabel(event.event_type)}
                                         </span>
                                         <span className="text-[11px] text-[#5B6475]">{meta.join(" · ")}</span>
                                     </div>
@@ -520,8 +523,7 @@ export default function EventsListPage() {
                                                 </td>
                                                 <td className="px-5 py-3.5">
                                                     <span className="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-[#0F3D91]/[0.06] text-[#0F172A]/75">
-                                                        {TYPE_LABELS[normalizeType(event.event_type)] ||
-                                                            event.event_type}
+                                                        {typeLabel(event.event_type)}
                                                     </span>
                                                 </td>
                                                 <td className="px-5 py-3.5 text-[#0F172A]/80">

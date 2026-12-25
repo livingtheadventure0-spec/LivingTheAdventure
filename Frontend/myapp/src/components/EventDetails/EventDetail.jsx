@@ -37,6 +37,7 @@ import {
 
 import { useAuth } from "../../context/AuthContext.jsx";
 import { preferWebp } from "../Common/webp.js";
+import { formatDuration } from "../Common/EventCard/eventCardData.js";
 import { bookingClosed } from "../../utils/bookingWindow.js";
 import { readDraft } from "../../utils/bookingDraft.js";
 import TripReviews from "../Reviews/TripReviews.jsx";
@@ -471,7 +472,7 @@ function EventDetail() {
                 }
 
                 event_type={
-                    event.event_type
+                    event.event_type?.replace(/[-_]+/g, " ")
                 }
 
                 event_title={
@@ -775,6 +776,21 @@ function EventDetail() {
 
                             </>
                         )}
+
+
+                        {/* ===================================== */}
+                        {/* TABS ADDED IN THE ADMIN (CAMPING…): only what was filled in */}
+                        {/* ===================================== */}
+
+                        {!["adventure", "trek", "trip", "peak"].includes(eventType) && [
+                            ["Location", event.location],
+                            ["Duration", formatDuration(event.duration_days, event.duration_nights)],
+                            ["Fitness", event.fitness_requirement],
+                            ["Age", event.age_requirement ? `${event.age_requirement}+` : ""],
+                            ["Difficulty", event.adventure_difficulty_level],
+                        ].filter(([, value]) => value).map(([title, value]) => (
+                            <StarCard key={title} title={title} value={value} />
+                        ))}
 
                     </div>
 

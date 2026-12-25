@@ -11,7 +11,7 @@ class EventFilter(Base):
     __tablename__ = "event_filters"
 
     id = Column(Integer, primary_key=True, index=True)
-    event_type = Column(String, nullable=False, index=True)  # trek | trip | adventure | peak | special_event
+    event_type = Column(String, nullable=False, index=True)  # trek | trip | adventure | peak | special_event | a website tab's key
     name = Column(String, nullable=False)
     position = Column(Integer, nullable=False, default=0)
     visible = Column(Boolean, nullable=False, default=True)

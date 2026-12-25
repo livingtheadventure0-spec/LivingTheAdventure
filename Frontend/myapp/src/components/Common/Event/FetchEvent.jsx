@@ -12,7 +12,7 @@ const loadEvents = async (event_type) => {
     try {
         const url =
             event_type === "home"
-                ? apiUrl(`/events/?skip=0&limit=50`)
+                ? apiUrl(`/events/?skip=0&limit=200`)
                 : apiUrl(`/events/by-type/${event_type}`);
 
         const response = await axios.get(url);

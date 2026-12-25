@@ -20,6 +20,7 @@ from event.share_preview import build_share_text, event_structured_data, google_
 from schedule.model.model import EventSchedule
 from schedule.service.service import get_event_schedules_by_event_id, why_not_delete
 from seo.body import event_body, event_breadcrumbs, fill_root
+from website_tabs.api import added_tabs
 from upload.phone_photo import phone_photo_response
 from upload.s3 import bucket, client, key_from_url
 
@@ -363,6 +364,7 @@ def event_page_for_search(event_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
 
     schedules = db.query(EventSchedule).filter(EventSchedule.event_id == event.event_id).all()
+    tabs = {t.key: t.name for t in added_tabs(db)}
     title, description = google_text(event, schedules)
     url = f"{PUBLIC_SITE_URL}/eventDetails/{event.id}"
     has_poster = bool(event.poster_horizontal_1_url or event.cover_image_url)
@@ -380,7 +382,7 @@ def event_page_for_search(event_id: int, db: Session = Depends(get_db)):
     ]
     if image:
         tags += [f'<meta property="og:image" content="{e(image)}" />', f'<meta name="twitter:image" content="{e(image)}" />']
-    for data in (event_structured_data(event, schedules, url, image), event_breadcrumbs(event)[1]):
+    for data in (event_structured_data(event, schedules, url, image), event_breadcrumbs(event, tabs)[1]):
         if not data:
             continue
         # "</" inside JSON would end the script tag early.
@@ -390,7 +392,7 @@ def event_page_for_search(event_id: int, db: Session = Depends(get_db)):
     # Other trips of the same kind, nearest ids first, so every trip page is linked from several others.
     others = db.query(Event).filter(Event.status == "published", Event.event_type == event.event_type, Event.id != event.id).all()
     others = sorted(others, key=lambda other: (abs(other.id - event.id), other.id))[:8]
-    body = event_body(event, schedules, others, image)
+    body = event_body(event, schedules, others, image, tabs)
 
     if index_html:
         page = fill_root(inject_head(index_html, head, title, description), body)

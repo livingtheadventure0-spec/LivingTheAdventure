@@ -9,6 +9,7 @@ import EventPartPayment from "./EventPartPayment";
 import { downloadEventPdf } from "../utils/eventPdf.js";
 import { useAccess } from "../access";
 import { QrCode } from "lucide-react";
+import { useAddedTabs } from "../Tabs/tabOptions";
 import ShareEventDialog from "../Share/ShareEventDialog";
 
 const EASE = [0.16, 1, 0.3, 1];
@@ -182,6 +183,7 @@ function MediaTile({ label, url, kind = "image" }) {
 export default function EventDetailPage() {
     const { eventId } = useParams();
     const navigate = useNavigate();
+    const addedTabs = useAddedTabs();
     const location = useLocation();
     const { can } = useAccess();
 
@@ -366,7 +368,7 @@ export default function EventDetailPage() {
                     <div className="p-6 md:p-7">
                         <div className="flex flex-wrap items-center gap-2 mb-3">
                             <span className="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-[#0F3D91]/[0.06] text-[#0F172A]/75">
-                                {TYPE_LABELS[event.event_type] || event.event_type}
+                                {TYPE_LABELS[event.event_type] || addedTabs.find((tab) => tab.key === event.event_type)?.name || event.event_type}
                             </span>
                             {event.label && (
                                 <span className="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-[#1E4FB4]/10 text-[#1E4FB4] border border-[#1E4FB4]/25">

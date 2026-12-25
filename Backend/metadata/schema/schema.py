@@ -21,6 +21,7 @@ class EventMetadataOut(BaseModel):
     adventure_events: int
     peak_events: int
     special_events: int
+    tabs: list[dict] = []  # events in each tab made in the admin
 
     labels: Dict[str, int]
 

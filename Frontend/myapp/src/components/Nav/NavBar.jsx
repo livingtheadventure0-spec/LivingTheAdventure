@@ -7,37 +7,24 @@ import { usePartnerName } from '../../utils/partner.js';
 import Logo from '../Common/Logo/logo';
 import {
     FaHome,
-    FaSuitcaseRolling,
-    FaHiking,
-    FaCampground,
-    FaMountain,
-    FaTree,
     FaUserCircle,
     FaSearch,
     FaRegCalendarAlt
 } from 'react-icons/fa';
+import { useTabs } from '../../tabs/tabs.js';
 import SearchOverlay from './SearchOverlay.jsx';
 
 const iconClass = 'h-5 w-5 sm:h-[21px] sm:w-[21px]';
 const linkClass = 'block rounded-full text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-300';
 
-// Grouped: getting around, trips you can book, services. A thin line separates the groups.
-// `also` lists the other pages that belong to the same tab (e.g. "View all treks").
+// A thin line separates the groups. The second one is followed by the website's tabs,
+// in the order of the admin's Tab manager.
 const SECTIONS = [
     [
         { to: '/', label: 'Home', Icon: FaHome, exact: true },
         { search: true, Icon: FaSearch },
     ],
-    [
-        { to: '/events', label: 'Upcoming dates', Icon: FaRegCalendarAlt },
-        { to: '/trips', label: 'Tours', Icon: FaSuitcaseRolling, also: ['/trip'] },
-        { to: '/treks', label: 'Treks', Icon: FaHiking, also: ['/trek'] },
-        { to: '/adventure-activity', label: 'Adventure Activity', Icon: FaCampground, also: ['/adventure'] },
-    ],
-    [
-        { to: '/peak-expedition', label: 'Peak Expedition', Icon: FaMountain, also: ['/peak', '/peek'] },
-        { to: '/development', label: 'Development', aria: 'Development: camps, adventure parks and training', Icon: FaTree },
-    ],
+    [{ to: '/events', label: 'Upcoming dates', Icon: FaRegCalendarAlt }],
 ];
 
 const startsWith = (path, base) => path === base || path.startsWith(`${base}/`);
@@ -53,6 +40,10 @@ function NavBar() {
     const account = !user ? { to: '/auth', label: 'Sign in' } : partner ? { to: '/partner', label: 'Partner dashboard' } : { to: '/profile', label: 'My profile' };
     const onAccount = ['/profile', '/partner', '/auth'].includes(path);
     const initial = (user?.displayName || user?.email || '').trim().charAt(0).toUpperCase();
+    const { tabs } = useTabs();
+    const menuTabs = tabs.filter((tab) => tab.show_in_menu)
+        .map((tab) => ({ to: tab.path, label: tab.name, aria: tab.aria, Icon: tab.Icon, also: tab.also }));
+    const sections = [SECTIONS[0], [...SECTIONS[1], ...menuTabs]];
     const [searchOpen, setSearchOpen] = useState(false);
     const closeSearch = useCallback(() => setSearchOpen(false), []);
 
@@ -85,7 +76,7 @@ function NavBar() {
 
                 {/* Stays below the logo even on short laptop screens. */}
                 <nav className="flex min-h-0 w-full flex-1 flex-col justify-center-safe gap-2 px-2 [@media(max-height:720px)]:gap-0" aria-label="Explore">
-                    {SECTIONS.map((section, sectionIndex) => (
+                    {sections.map((section, sectionIndex) => (
                         <div key={sectionIndex} className="flex flex-col gap-2 [@media(max-height:720px)]:gap-0">
                             {sectionIndex > 0 && <span aria-hidden="true" className="mx-auto my-1 h-px w-6 bg-white/15" />}
                             {section.map((item) => {

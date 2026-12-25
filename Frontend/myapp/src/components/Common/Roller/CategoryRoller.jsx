@@ -1,34 +1,30 @@
-import React, { useRef } from "react";
+import { useRef } from "react";
 import EventCard from "../../Common/EventCard/EventCard";
 import EventGridCard from "../EventCard/EventGridCard.jsx";
 import scroll from "./Scroll";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
-const CategoryRoller = ({ title, items = [], cards = null, cardById, favourites, onToggleFavourite }) => {
+const STATES = ["Upcoming", "Launch", "Launched Now!", "In Progress", "Completed"];
 
-    const ROUTE_MAP = {
-        "adventure activity": "/adventure",
-        "trip": "/trip",
-        "trips": "/trip",
-        "tours": "/trip",
-        "trek": "/trek",
-        "peak expedition": "/peak",
-        "special event": "/special_event",
-        "best of the year": "/best_of_the_year"
-    };
+/** Where "View all" goes. */
+function routeFor(title, tab, type) {
+    if (!type) return tab?.viewAll || "/events"; // a home page row
+    const state = STATES.includes(title) ? title.toLowerCase().replace(/ now!$/, "").replace(/\s+/g, "") : "";
+    if (tab && !tab.builtin) return `${tab.path}/${state || "all"}`;
+    // The same words as the routes in App.jsx ("Launched Now!" is /trip/launched).
+    const kind = type.toLowerCase();
+    return state ? `/${kind === "peak" ? "peek" : kind}/${state}` : "/events";
+}
 
-    // Dynamic route for state-based categories (e.g., /trip/upcoming)
-    let route = ROUTE_MAP[title?.toLowerCase()] || "/events";
-    if (items.length > 0 && items[0].event_type && title) {
-        const eventType = items[0].event_type?.toLowerCase();
-        // The same words as the routes in App.jsx ("Launched Now!" is /trip/launched).
-        const stateSlug = title.toLowerCase().replace(/ now!$/, "").replace(/\s+/g, "");
-        if (["Upcoming", "Launch", "Launched Now!", "In Progress", "Completed"].includes(title)) {
-            route = `/${eventType === "peak" ? "peek" : eventType}/${stateSlug}`;
-        }
-    }
-    // UI copy change: normalize legacy category titles for display only; keep existing route keys.
-    const displayTitle = ["trip", "trips"].includes((title || "").trim().toLowerCase()) ? "Tours" : title;
+// Width of the cards on an added tab's own page, by the poster size chosen for it.
+const WIDE_CARD = { small: "w-[56vw] max-w-[240px] sm:w-64", medium: "w-[74vw] max-w-[320px] sm:w-80", large: "w-[84vw] max-w-[380px] sm:w-[26rem]" };
+const TALL_CARD = { small: "w-[46vw] max-w-[200px] sm:w-48", medium: "w-[62vw] max-w-[260px] sm:w-56 lg:w-60", large: "w-[74vw] max-w-[320px] sm:w-72" };
+
+/** One row of events. `tab`: the tab it belongs to; `type`: set on a tab's own page, where rows are by state. */
+const CategoryRoller = ({ title, tab, type, items = [], cards = null, cardById, favourites, onToggleFavourite }) => {
+    const route = routeFor(title, tab, type);
+    const wide = tab?.poster_shape === "horizontal";
+    const cardWidth = (wide ? WIDE_CARD : TALL_CARD)[tab?.poster_size] || TALL_CARD.medium;
     const scrollRef = useRef(null);
 
     if (!items.length) return null;
@@ -44,7 +40,7 @@ const CategoryRoller = ({ title, items = [], cards = null, cardById, favourites,
         "
             >
                 <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-white capitalize">
-                    {displayTitle}
+                    {title}
                 </h2>
 
                 <a href={route}>
@@ -84,9 +80,10 @@ const CategoryRoller = ({ title, items = [], cards = null, cardById, favourites,
                 >
                     {cards
                         ? cards.map((card) => (
-                            <div key={card.id} className="w-[62vw] max-w-[260px] flex-shrink-0 sm:w-56 lg:w-60">
+                            <div key={card.id} className={`flex-shrink-0 ${cardWidth}`}>
                                 <EventGridCard
                                     event={card}
+                                    wide={wide}
                                     isFavourite={Boolean(favourites?.has?.(card.uuid))}
                                     onToggleFavourite={onToggleFavourite}
                                 />
@@ -95,7 +92,8 @@ const CategoryRoller = ({ title, items = [], cards = null, cardById, favourites,
                         : items.map((item) => (
                             <div key={item.id} className="flex-shrink-0">
                                 <EventCard
-                                    title={title}
+                                    shape={tab?.poster_shape}
+                                    size={tab?.poster_size}
                                     item={item}
                                     card={cardById?.get(item.id)}
                                     favourites={favourites}

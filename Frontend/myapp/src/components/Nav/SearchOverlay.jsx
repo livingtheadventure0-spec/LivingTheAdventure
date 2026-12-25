@@ -5,22 +5,13 @@ import {
     FaArrowRight,
     FaMapMarkerAlt,
     FaMountain,
-    FaHiking,
-    FaSuitcaseRolling,
-    FaCampground,
     FaHistory,
 } from 'react-icons/fa';
 import { apiUrl } from '../../api/config.js';
+import { typeName, useTabs } from '../../tabs/tabs.js';
 import BorderBeam from '../ui/border-beam.jsx';
 
 const QUICK_SEARCHES = ['Trek', 'Trip', 'Adventure', 'Peak', 'Climbing', 'Rappelling', 'Camping', 'Waterfall'];
-
-const CATEGORIES = [
-    { label: 'Treks', href: '/treks', icon: <FaHiking className="h-4 w-4" /> },
-    { label: 'Tours', href: '/trips', icon: <FaSuitcaseRolling className="h-4 w-4" /> },
-    { label: 'Adventure', href: '/adventure-activity', icon: <FaCampground className="h-4 w-4" /> },
-    { label: 'Peaks', href: '/peak-expedition', icon: <FaMountain className="h-4 w-4" /> },
-];
 
 const GROUPS = [
     { key: 'open', title: 'Booking open' },
@@ -106,7 +97,7 @@ function ResultCard({ event, term, active, onHover }) {
                 ) : (
                     <div className="flex h-full flex-col items-center justify-center gap-1 text-neutral-400">
                         <FaMountain className="h-5 w-5" />
-                        <span className="text-[9px] font-semibold uppercase tracking-[0.15em]">{event.event_type || 'Adventure'}</span>
+                        <span className="text-[9px] font-semibold uppercase tracking-[0.15em]">{typeName(event.event_type) || 'Adventure'}</span>
                     </div>
                 )}
             </div>
@@ -121,7 +112,7 @@ function ResultCard({ event, term, active, onHover }) {
                     </p>
                 )}
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs">
-                    {event.event_type && <span className="rounded-full border border-white/10 px-2 py-0.5 capitalize text-neutral-300">{event.event_type}</span>}
+                    {event.event_type && <span className="rounded-full border border-white/10 px-2 py-0.5 capitalize text-neutral-300">{typeName(event.event_type)}</span>}
                     {duration && <span className="rounded-full border border-white/10 px-2 py-0.5 text-neutral-300">{duration}</span>}
                 </div>
             </div>
@@ -131,6 +122,7 @@ function ResultCard({ event, term, active, onHover }) {
 }
 
 function SearchOverlay({ onClose }) {
+    const { tabs } = useTabs();
     const [query, setQuery] = useState('');
     const [results, setResults] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -316,10 +308,10 @@ function SearchOverlay({ onClose }) {
                             <section>
                                 <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-neutral-400">Browse by type</h2>
                                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                    {CATEGORIES.map(({ label, href, icon }) => (
+                                    {tabs.filter((tab) => tab.show_in_menu && tab.key !== 'development').map(({ name: label, path: href, Icon }) => (
                                         <a key={label} href={href} onClick={onClose} className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:border-white/25 hover:bg-white/[0.06]">
                                             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-300/10 text-amber-300">
-                                                {icon}
+                                                <Icon className="h-4 w-4" />
                                             </span>
                                             <span className="text-sm font-medium text-white">{label}</span>
                                         </a>

@@ -5,11 +5,33 @@ import MainPage from "../Common/MainPage/MainPage";
 import { useAuth } from "../../context/AuthContext";
 import { fetchFavourites, toggleFavourite } from "../../api/favourites";
 import { getApiErrorMessage } from "../../api/errors.js";
+import fetchEvents from "../Common/Event/FetchEvent";
+import { formatDuration } from "../Common/EventCard/eventCardData.js";
 
-function Hero({ heroType }) {
+/** A page with no banners of its own shows photos of its trips instead. */
+async function bannersFor(heroType) {
+    const heroes = await fetchHero(heroType);
+    if (heroes.length) return heroes;
+    const trips = await fetchEvents(heroType).catch(() => []);
+    return trips
+        .filter((trip) => trip.poster_horizontal_1_url || trip.cover_image_url)
+        .slice(0, 5)
+        .map((trip) => ({
+            id: `trip-${trip.id}`,
+            eventId: trip.event_id,
+            title: trip.title,
+            video: trip.promo_video_url || null,
+            thumbnail: trip.poster_horizontal_1_url || trip.cover_image_url,
+            description: trip.short_description,
+            details: [formatDuration(trip.duration_days, trip.duration_nights), trip.location].filter(Boolean),
+            genres: [],
+        }));
+}
+
+function Hero({ heroType, tab }) {
     // A page opened before shows its banners at once (no loading screen).
     const [events, setEvents] = useState(() => peekHero(heroType) || []);
-    const [isLoading, setIsLoading] = useState(() => !peekHero(heroType));
+    const [isLoading, setIsLoading] = useState(() => !peekHero(heroType)?.length);
     const [error, setError] = useState(null);
     const [favourites, setFavourites] = useState(new Set());
 
@@ -20,7 +42,7 @@ function Hero({ heroType }) {
 
         const loadData = async () => {
             const ready = peekHero(heroType);
-            if (ready) {
+            if (ready?.length) {
                 setEvents(ready);
                 setIsLoading(false);
             } else {
@@ -29,7 +51,7 @@ function Hero({ heroType }) {
             setError(null);
 
             try {
-                const heroes = await fetchHero(heroType);
+                const heroes = await bannersFor(heroType);
 
                 if (!isMounted) return;
 
@@ -138,7 +160,12 @@ function Hero({ heroType }) {
         flex items-center justify-center
         text-center px-4
       ">
-                No events found
+                {tab ? (
+                    <div>
+                        <p className="font-bebas text-4xl uppercase tracking-widest sm:text-5xl">{tab.name}</p>
+                        <p className="mt-3 text-gray-400">New dates are coming soon.</p>
+                    </div>
+                ) : "No events found"}
             </div>
         );
     }
@@ -156,6 +183,7 @@ function Hero({ heroType }) {
         >
             <MainPage
                 heroType={heroType}
+                tab={tab}
                 heroContent={events}
                 favourites={favourites}
                 onToggleFavourite={handleToggleFavourite}

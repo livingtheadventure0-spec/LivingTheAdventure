@@ -72,6 +72,10 @@ function whatHappened(log) {
     case "EVENT_SCHEDULE_DELETED": return `removed dates & prices${t ? ` for ${q(t)}` : ""}`;
     case "TRIP_CANCELLED":
     case "TRIP_HAPPENED":
+    case "TAB_CREATED":
+    case "TAB_UPDATED":
+    case "TAB_DELETED":
+    case "TABS_REORDERED":
     case "TRIP_CANCEL_SETTLED": return desc.charAt(0).toLowerCase() + desc.slice(1);
     case "TRIP_SHEET_UPDATED": return `updated the trip details (coordinator, vehicle, pickups) for ${event}`;
     case "BEST_OF_THE_YEAR_CREATED": return `added ${event} to Best of the Year`;

@@ -3,7 +3,9 @@ import Spinner from "../../Spinner/Spinner";
 import useHoverDetails from "./useHoverDetails";
 import { GoPlus, GoCheck } from "react-icons/go";
 
-const HorizontalEventCard = ({ item, isFavourite, onToggleFavourite }) => {
+const WIDTHS = { small: "w-44 sm:w-72", medium: "w-52 sm:w-96", large: "w-[80vw] max-w-80 sm:w-[32rem] sm:max-w-none" };
+
+const HorizontalEventCard = ({ item, size = "medium", isFavourite, onToggleFavourite }) => {
     const cardRef = useRef(null);
 
     const {
@@ -25,11 +27,7 @@ const HorizontalEventCard = ({ item, isFavourite, onToggleFavourite }) => {
     return (
         <div
             ref={cardRef}
-            className="
-        shrink-0
-        w-full
-        max-w-52 sm:max-w-sm md:max-w-sm
-        group"
+            className={`group shrink-0 ${WIDTHS[size] || WIDTHS.medium}`}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
         >
@@ -69,6 +67,13 @@ const HorizontalEventCard = ({ item, isFavourite, onToggleFavourite }) => {
               pointer-events-none
             "
                     />
+
+                    {/* Name on the photo (desktop; phones show it below) */}
+                    {!isHovered && (
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden bg-gradient-to-t from-black/85 to-transparent px-4 pb-3 pt-12 lg:block">
+                            <h3 className="truncate text-base font-semibold text-white">{item.name}</h3>
+                        </div>
+                    )}
 
                     {/* Loader (desktop hover only) */}
                     {isHovered && isLoading && (

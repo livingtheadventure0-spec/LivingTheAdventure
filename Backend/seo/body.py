@@ -137,26 +137,31 @@ def event_link(event, schedules: Iterable = (), heading: str = "") -> str:
     return text + (f"<p>{e(detail)}</p>" if detail else "")
 
 
-def event_breadcrumbs(event) -> tuple[str, dict]:
+def event_breadcrumbs(event, tabs: dict | None = None) -> tuple[str, dict]:
+    """`tabs`: those made in the admin, {key: name}."""
     kind = _clean(getattr(event, "event_type", "")).lower()
     steps = [("Home", "/")]
     if kind in MAIN_PAGE_FOR_TYPE:
         steps.append((TYPE_LABELS[kind], PAGES[MAIN_PAGE_FOR_TYPE[kind]]["path"]))
+    elif kind in (tabs or {}):
+        steps.append((tabs[kind], f"/explore/{kind}"))
     steps.append((_clean(event.title) or SITE_NAME, f"/eventDetails/{int(event.id)}"))
     return breadcrumbs(*steps)
 
 
-def event_body(event, schedules: Iterable, more: Iterable = (), image: str = "") -> str:
+def event_body(event, schedules: Iterable, more: Iterable = (), image: str = "", tabs: dict | None = None) -> str:
     """A trip page's own text: facts, dates, plan, what is included, and similar trips."""
     schedules = list(schedules or [])
     name = _clean(event.title) or SITE_NAME
     kind = _clean(getattr(event, "event_type", "")).lower()
-    level = _clean(getattr(event, f"{kind}_difficulty_level", "")) if kind in ("trek", "adventure", "peak") else ""
+    # Events of a tab made in the admin keep their level in the adventure field.
+    level_field = f"{kind if kind in ('trek', 'peak') else 'adventure'}_difficulty_level"
+    level = _clean(getattr(event, level_field, "")) if kind not in ("trip", "special_event") else ""
     facts = [event_facts(event), f"Difficulty: {level}" if level else "",
              f"Minimum age: {event.age_requirement} years" if getattr(event, "age_requirement", None) else ""]
     dates = [date_text(row) for row in open_dates(schedules)]
     return (
-        event_breadcrumbs(event)[0]
+        event_breadcrumbs(event, tabs)[0]
         + f"<main><h1>{e(name)}</h1>"
         + (f'<img src="{e(image)}" alt="{e(name)}" width="1200" height="630" />' if image else "")
         + f"<p>{e(' · '.join(fact for fact in facts if fact))}</p>"
@@ -170,7 +175,7 @@ def event_body(event, schedules: Iterable, more: Iterable = (), image: str = "")
         + section("Things to carry", paragraphs(getattr(event, "things_to_carry_text", "")))
         + section("Safety guidelines", paragraphs(getattr(event, "safety_guidelines_text", "")))
         + section("Cancellation policy", paragraphs(getattr(event, "cancellation_policy_text", "")))
-        + section("More " + TYPE_LABELS.get(kind, "trips").lower(), "".join(event_link(other) for other in more))
+        + section("More " + (TYPE_LABELS.get(kind) or (tabs or {}).get(kind) or "trips").lower(), "".join(event_link(other) for other in more))
         + "</main>" + menu()
     )
 
@@ -190,7 +195,7 @@ def main_page_body(page: dict, events: Iterable, schedules_by_event: dict) -> st
             group = [event for event in events if _clean(event.event_type).lower() == kind]
             if group:
                 links = "".join(event_link(event, schedules_by_event.get(event.event_id), "h3") for event in group)
-                html.append(section(TYPE_LABELS[kind], links))
+                html.append(section(TYPE_LABELS.get(kind) or page.get("labels", {}).get(kind, "Trips"), links))
     return "".join(html) + "</main>" + menu()
 
 

@@ -12,6 +12,7 @@ from sqlalchemy import text
 from database.database import Base, SessionLocal, engine
 from event_filters.api import seed_default_filters
 from services.seed import seed_services
+from website_tabs.api import seed_builtin_tabs
 
 logger = logging.getLogger(__name__)
 
@@ -120,8 +121,8 @@ def run_upgrades() -> dict:
             logger.warning("Column upgrade skipped (%s): %s", statement, exc)
 
     # The Adventure page's old Water / Land / Air filter becomes an editable website filter;
-    # the Development page's first services are added once. Later edits in admin are kept.
-    for name, seed in (("Default website filters", seed_default_filters), ("Development services", seed_services)):
+    # the Development page's first services and the website's own tabs are added once. Later edits in admin are kept.
+    for name, seed in (("Default website filters", seed_default_filters), ("Development services", seed_services), ("Website tabs", seed_builtin_tabs)):
         try:
             with SessionLocal() as db:
                 seed(db)

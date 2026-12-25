@@ -77,7 +77,7 @@ const LumaBar = ({ items, activeId, onSelect, compact = false, className = "" }:
 
               {/* Name under the icon; folds away while the bar is small */}
               <span
-                className={`overflow-hidden whitespace-nowrap text-[11px] leading-[14px] transition-[max-height,margin,opacity] duration-300 ease-out ${
+                className={`max-w-[60px] overflow-hidden text-ellipsis whitespace-nowrap text-[11px] leading-[14px] transition-[max-height,margin,opacity] duration-300 ease-out ${
                   compact ? "max-h-0 mt-0 opacity-0" : "max-h-[14px] mt-1 opacity-100"
                 } ${isActive ? "font-semibold" : "font-medium"}`}
               >

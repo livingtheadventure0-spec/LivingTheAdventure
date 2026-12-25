@@ -50,7 +50,8 @@
       (function () {
         try {
           var api = "__API_BASE_URL__", path = location.pathname;
-          var banner = { "/": "home", "/treks": "trek", "/trips": "trip", "/adventure-activity": "adventure", "/peak-expedition": "peek" }[path.replace(/\/+$/, "") || "/"];
+          var banner = { "/": "home", "/treks": "trek", "/trips": "trip", "/adventure-activity": "adventure", "/peak-expedition": "peek" }[path.replace(/\/+$/, "") || "/"]
+            || (path.match(/^\/explore\/([a-z0-9-]+)\/?$/) || [])[1]; // a tab added in the admin
           var trip = (path.match(/^\/eventDetails\/(\d+)\/?$/) || [])[1];
           if (!banner && !trip) return;
           var phone = matchMedia("(max-width: 639px)").matches;

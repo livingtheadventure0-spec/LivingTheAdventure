@@ -2,9 +2,9 @@ import { useLocation } from "react-router-dom";
 import { PAGES } from "./pages.js";
 
 /** The page's main heading and a few plain sentences about it, for visitors and for Google. */
-export default function PageIntro() {
+export default function PageIntro({ page: own }) {
     const { pathname } = useLocation();
-    const page = PAGES[pathname.replace(/\/+$/, "") || "/"];
+    const page = own || PAGES[pathname.replace(/\/+$/, "") || "/"];
     if (!page) return null;
 
     return (

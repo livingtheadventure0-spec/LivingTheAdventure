@@ -5,11 +5,16 @@ import Spinner from "../../Spinner/Spinner";
 import { useAuth } from "../../../context/AuthContext";
 import { fetchFavourites, toggleFavourite } from "../../../api/favourites";
 import { getApiErrorMessage } from "../../../api/errors.js";
+import { loadTabs, peekTabs } from "../../../tabs/tabs.js";
 
-const Event = ({ heroType }) => {
+const isReady = (heroType) => Boolean(peekEvents(heroType) && (heroType !== "home" || peekTabs()));
+
+const Event = ({ heroType, tab }) => {
     // Events already loaded (e.g. in the background) show at once.
     const [events, setEvents] = useState(() => peekEvents(heroType) || []);
-    const [loading, setLoading] = useState(() => !peekEvents(heroType));
+    const [loading, setLoading] = useState(() => !isReady(heroType));
+    // The home page's rows follow the Tab manager's order (null: the server didn't say).
+    const [tabs, setTabs] = useState(() => peekTabs() || null);
     const [error, setError] = useState(null);
     const [favourites, setFavourites] = useState(new Set());
 
@@ -20,16 +25,18 @@ const Event = ({ heroType }) => {
 
         const loadData = async () => {
             try {
-                const ready = peekEvents(heroType);
-                if (ready) {
-                    setEvents(ready);
+                if (isReady(heroType)) {
+                    setEvents(peekEvents(heroType));
                     setLoading(false);
                 } else {
                     setLoading(true);
                 }
                 setError(null);
 
-                const eventsData = await fetchEvents(heroType);
+                const [eventsData, tabList] = await Promise.all([
+                    fetchEvents(heroType),
+                    heroType === "home" ? loadTabs().catch(() => null) : null,
+                ]);
 
                 let favIds = [];
                 if (user) {
@@ -39,6 +46,7 @@ const Event = ({ heroType }) => {
 
                 if (!mounted) return;
 
+                setTabs(tabList);
                 setEvents(eventsData);
                 setFavourites(new Set(favIds));
             } catch (err) {
@@ -112,6 +120,8 @@ const Event = ({ heroType }) => {
         <div className="min-h-screen font-sans ml-0 sm:ml-10 mt-4">
             <EventCollection
                 heroType={heroType}
+                tab={tab}
+                tabs={tabs}
                 data={events}
                 favourites={favourites}
                 onToggleFavourite={handleToggleFavourite}

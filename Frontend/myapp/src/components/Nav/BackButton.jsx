@@ -11,7 +11,8 @@ function BackButton() {
     const location = useLocation();
     const navigate = useNavigate();
 
-    if (MENU_PAGES.includes(location.pathname)) return null;
+    // Tabs added in the admin (/explore/camping) are menu pages too.
+    if (MENU_PAGES.includes(location.pathname) || /^\/explore\/[^/]+\/?$/.test(location.pathname)) return null;
 
     // Opened straight from a link (no earlier page on our site): go to the home page instead.
     const goBack = () => (location.key === 'default' ? navigate('/') : navigate(-1));
