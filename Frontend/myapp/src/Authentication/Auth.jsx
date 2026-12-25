@@ -5,16 +5,8 @@ import { auth } from "./firebase";
 import { freshRecaptcha } from "./recaptcha.js";
 import { apiUrl } from "../api/config.js";
 import { rememberPartner } from "../utils/partner.js";
-import {
-    FaPhone,
-    FaKey,
-    FaSpinner,
-    FaCheckCircle,
-    FaArrowRight,
-    FaUser,
-    FaEnvelope,
-} from "react-icons/fa";
-import Logo from "../components/Common/Logo/logo.jsx";
+import { FaCheckCircle, FaChevronDown, FaExclamationCircle, FaSpinner } from "react-icons/fa";
+import logo from "../assets/livinglogowhite.png";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 const normalizePhone = (phone) => {
@@ -24,10 +16,71 @@ const normalizePhone = (phone) => {
     throw new Error("Enter valid Indian phone number");
 };
 
-const inputClass =
-    "w-full rounded-xl border border-white/15 bg-white/[0.04] py-3.5 pl-11 pr-4 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-white/50 focus:bg-white/[0.07] focus:ring-2 focus:ring-white/10 disabled:cursor-not-allowed disabled:opacity-50";
+// Pasted or auto-filled numbers often come with the country code.
+const tenDigits = (value) => {
+    const digits = value.replace(/\D/g, "");
+    return (digits.length >= 12 && digits.startsWith("91") ? digits.slice(2) : digits).slice(0, 10);
+};
 
-export default function Auth() {
+const labelClass = "mb-2 block text-sm font-medium text-white/85";
+// 16px text: anything smaller makes iPhones zoom in when the field is tapped.
+const fieldClass =
+    "h-14 w-full rounded-xl border border-white/25 bg-white/[0.06] px-4 text-base text-white outline-none transition-colors placeholder:text-white/50 hover:border-white/40 focus:border-amber-300 focus:ring-2 focus:ring-amber-300/40 aria-invalid:border-red-400";
+const linkClass =
+    "rounded font-medium text-white underline decoration-white/40 underline-offset-4 transition-colors hover:decoration-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300";
+
+/** One line under the fields. Its space is always kept, so nothing moves when a message appears. */
+function Message({ error, success, hint }) {
+    return (
+        <div className="min-h-14 pb-2 pt-2 text-sm leading-5">
+            {error ? (
+                <p id="auth-error" role="alert" className="flex gap-2 text-red-300">
+                    <FaExclamationCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{error}</span>
+                </p>
+            ) : success ? (
+                <p role="status" className="flex gap-2 text-emerald-300">
+                    <FaCheckCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{success}</span>
+                </p>
+            ) : (
+                hint && <p className="text-white/70">{hint}</p>
+            )}
+        </div>
+    );
+}
+
+/** Six boxes drawn under one real input, so pasting and the phone's code auto-fill keep working. */
+function CodeInput({ value, onChange, readOnly, invalid }) {
+    return (
+        <div className="group relative grid grid-cols-6 gap-2">
+            {Array.from({ length: 6 }, (_, i) => (
+                <span
+                    key={i}
+                    aria-hidden="true"
+                    className={`flex h-14 items-center justify-center rounded-xl border bg-white/[0.06] text-xl font-semibold tabular-nums text-white transition-colors ${invalid ? "border-red-400" : value[i] ? "border-white/50" : "border-white/25"} ${i === Math.min(value.length, 5) ? "group-focus-within:border-amber-300 group-focus-within:ring-2 group-focus-within:ring-amber-300/40" : ""}`}
+                >
+                    {value[i]}
+                </span>
+            ))}
+            <input
+                id="otp-input"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={value}
+                onChange={(event) => onChange(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                readOnly={readOnly}
+                aria-invalid={invalid}
+                aria-describedby={invalid ? "auth-error" : undefined}
+                className="absolute inset-0 h-full w-full cursor-text text-base opacity-0"
+            />
+        </div>
+    );
+}
+
+/** Sign in (/auth) and create an account (/signup): the same steps, worded for each. */
+export default function Auth({ signup = false }) {
     const location = useLocation();
     const navigate = useNavigate();
     const partnerName = useRef(null); // set when this number belongs to a travel partner
@@ -55,8 +108,14 @@ export default function Auth() {
     }, [timer]);
 
     useEffect(() => {
-        if (otpSent && !otpVerified) document.getElementById("otp-input")?.focus();
+        if (otpVerified) document.getElementById("first-name")?.focus();
+        else if (otpSent) document.getElementById("otp-input")?.focus();
     }, [otpSent, otpVerified]);
+
+    // Straight back to the field that needs fixing.
+    useEffect(() => {
+        if (error) document.getElementById(otpSent ? "otp-input" : "phone-input")?.focus();
+    }, [error, otpSent]);
 
     const sendOtp = async () => {
         setError("");
@@ -77,7 +136,7 @@ export default function Auth() {
             setConfirmation(result);
             setOtpSent(true);
             setTimer(60);
-            setSuccess("A verification code has been sent to your phone.");
+            setSuccess("Code sent. It can take a few seconds to arrive.");
         } catch (err) {
             console.error(err);
             if (err.code === "auth/invalid-phone-number") setError("That phone number is invalid.");
@@ -134,7 +193,7 @@ export default function Auth() {
             } else if (res.data.status === "SIGNUP_REQUIRED") {
                 setOtpVerified(true);
                 setProfileRequired(true);
-                setSuccess("Phone verified. Add a few details to finish setting up your account.");
+                setSuccess("");
             } else {
                 setError("We couldn't determine your account status. Please try again.");
             }
@@ -187,169 +246,191 @@ export default function Auth() {
 
     const handleResend = () => {
         setOtp("");
-        setOtpSent(false);
         setConfirmation(null);
         sendOtp();
     };
 
-    const updateProfile = (field, value) => setProfile((current) => ({ ...current, [field]: value }));
+    const changeNumber = () => {
+        setOtp("");
+        setOtpSent(false);
+        setConfirmation(null);
+        setTimer(0);
+        setError("");
+        setSuccess("");
+        setTimeout(() => document.getElementById("phone-input")?.focus());
+    };
+
+    const submit = (event) => {
+        event.preventDefault();
+        if (loading) return;
+        if (profileRequired) completeSignup();
+        else if (otpSent) verifyOtp();
+        else sendOtp();
+    };
+
+    const updateProfile = (field, value) => {
+        setProfile((current) => ({ ...current, [field]: value }));
+        setError("");
+    };
+
+    const step = profileRequired ? "details" : otpSent ? "code" : "phone";
+    const { title, text, button, busy } = {
+        phone: {
+            title: signup ? "Create your account" : "Welcome back",
+            text: signup ? "Start with your mobile number. Your name and email come next." : "Sign in with your mobile number.",
+            button: "Send verification code",
+            busy: "Sending code…",
+        },
+        code: {
+            title: "Enter your code",
+            text: <>We sent a 6-digit code to <span className="whitespace-nowrap font-medium text-white">+91 {phone.slice(0, 5)} {phone.slice(5)}</span></>,
+            button: "Verify and continue",
+            busy: confirmation ? "Checking code…" : "Sending code…",
+        },
+        details: {
+            title: "Your details",
+            text: "Your number is verified. Add these to finish your account.",
+            button: "Create account",
+            busy: "Creating account…",
+        },
+    }[step];
 
     return (
-        <main className="relative isolate flex min-h-screen items-center justify-center overflow-hidden bg-[#080a0d] px-4 py-24 sm:px-6">
-            <div className="fixed inset-0 -z-20">
+        <main className="relative min-h-dvh bg-black text-white lg:grid lg:grid-cols-2">
+            <div className="relative h-48 overflow-hidden sm:h-64 lg:sticky lg:top-0 lg:h-dvh">
                 <img
-                    src="https://images.pexels.com/photos/14394294/pexels-photo-14394294.jpeg"
+                    src="/service-photos/company-trek.webp"
                     alt=""
-                    className="h-full w-full object-cover object-center"
+                    fetchPriority="high"
+                    className="h-full w-full object-cover object-[50%_53%]"
                 />
-                <div className="absolute inset-0 bg-[#05070a]/75" />
-                <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/70" />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent via-60% to-black lg:to-black/80" />
+                <p className="absolute inset-x-10 bottom-10 hidden max-w-md text-lg leading-7 lg:block">
+                    Fort treks, waterfall rappelling and group tours with Living The Adventure, Pune
+                </p>
             </div>
 
-            <Link to="/" aria-label="Living the Adventure home" className="absolute left-5 top-5 z-20 opacity-90 transition hover:opacity-100 sm:left-8 sm:top-7">
-                <Logo />
+            {/* Level with the round back button (Nav/BackButton.jsx) */}
+            <Link
+                to="/"
+                aria-label="Living the Adventure home"
+                className="absolute left-[52px] top-[calc(env(safe-area-inset-top)+0.25rem)] z-20 flex h-14 items-center rounded-xl px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:left-16 sm:top-2"
+            >
+                <img src={logo} alt="" className="h-14 w-auto max-w-none" />
             </Link>
 
-            <div id="recaptcha-container" />
+            <section className="mx-auto w-full max-w-[448px] px-4 pb-12 pt-6 sm:pt-10 lg:pb-16 lg:pt-[max(4rem,calc(50vh-17rem))]">
+                <h1 className="font-bebas text-[clamp(1.75rem,9.6vw,2.25rem)] leading-none sm:text-5xl">{title}</h1>
+                <p className="mb-6 mt-3 min-h-12 text-base leading-6 text-white/75">{text}</p>
 
-            <section className="relative z-10 w-full max-w-[420px]">
-                <div className="rounded-2xl border border-white/15 bg-[#090b0e]/90 p-6 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-8">
-                    <div className="mb-7">
-                        <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.24em] text-white/45">Living the Adventure</p>
-                        <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[28px]">
-                            {profileRequired ? "Complete your profile" : otpSent ? "Verify your number" : "Welcome back"}
-                        </h1>
-                        <p className="mt-2 text-sm leading-6 text-white/60">
-                            {profileRequired
-                                ? "Just a few details and you're ready to explore."
-                                : otpSent
-                                    ? `Enter the 6-digit code sent to ${phone}.`
-                                    : "Sign in securely with your mobile number."}
-                        </p>
-                    </div>
-
-                    {success && (
-                        <div role="status" className="mb-5 flex items-start gap-2.5 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.07] p-3 text-sm text-emerald-200">
-                            <FaCheckCircle className="mt-0.5 shrink-0" />
-                            <span>{success}</span>
-                        </div>
-                    )}
-                    {error && (
-                        <div role="alert" className="mb-5 rounded-xl border border-red-400/20 bg-red-400/[0.07] p-3 text-sm leading-5 text-red-200">
-                            {error}
-                        </div>
-                    )}
-
-                    {!profileRequired ? (
+                <form onSubmit={submit} noValidate aria-busy={loading}>
+                    {step === "phone" && (
                         <>
-                            <label htmlFor="phone-input" className="mb-2 block text-xs font-medium text-white/75">Mobile number</label>
+                            <label htmlFor="phone-input" className={labelClass}>Mobile number</label>
                             <div className="relative">
-                                <FaPhone className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-white/40 -scale-x-100 rotate-45" />
-                                <span className="absolute left-10 top-1/2 -translate-y-1/2 border-r border-white/15 pr-3 text-sm text-white/55">+91</span>
+                                <span className="pointer-events-none absolute inset-y-4 left-4 flex items-center border-r border-white/25 pr-3 text-base text-white/85">+91</span>
                                 <input
                                     id="phone-input"
                                     type="tel"
                                     inputMode="numeric"
                                     autoComplete="tel-national"
-                                    placeholder="10-digit mobile number"
+                                    placeholder="10-digit number"
                                     value={phone}
-                                    onChange={(event) => setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))}
-                                    disabled={otpSent || loading}
-                                    className={`${inputClass} pl-[82px]`}
+                                    onChange={(event) => { setPhone(tenDigits(event.target.value)); setError(""); }}
+                                    readOnly={loading}
+                                    aria-invalid={Boolean(error)}
+                                    aria-describedby={error ? "auth-error" : undefined}
+                                    className={`${fieldClass} pl-[68px]`}
                                 />
                             </div>
-
-                            {otpSent && !otpVerified && (
-                                <div className="mt-5">
-                                    <label htmlFor="otp-input" className="mb-2 block text-xs font-medium text-white/75">Verification code</label>
-                                    <div className="relative">
-                                        <FaKey className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-white/40" />
-                                        <input
-                                            id="otp-input"
-                                            type="text"
-                                            inputMode="numeric"
-                                            autoComplete="one-time-code"
-                                            maxLength={6}
-                                            placeholder="Enter 6-digit code"
-                                            value={otp}
-                                            onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))}
-                                            className={`${inputClass} tracking-[0.3em]`}
-                                        />
-                                    </div>
-                                    <div className="mt-3 flex items-center justify-between text-xs text-white/50">
-                                        <span>Didn't receive the code?</span>
-                                        {timer > 0 ? (
-                                            <span>Resend in {timer}s</span>
-                                        ) : (
-                                            <button type="button" onClick={handleResend} disabled={loading} className="font-medium text-white/85 underline underline-offset-4 hover:text-white disabled:opacity-50">
-                                                Resend code
-                                            </button>
-                                        )}
-                                    </div>
-                                </div>
-                            )}
                         </>
-                    ) : (
+                    )}
+
+                    {step === "code" && (
+                        <>
+                            <label htmlFor="otp-input" className={labelClass}>Verification code</label>
+                            <CodeInput value={otp} onChange={(code) => { setOtp(code); setError(""); }} readOnly={loading} invalid={Boolean(error)} />
+                        </>
+                    )}
+
+                    {step === "details" && (
                         <div className="space-y-4">
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label htmlFor="first-name" className="mb-2 block text-xs font-medium text-white/75">First name</label>
-                                    <div className="relative">
-                                        <FaUser className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-white/35" />
-                                        <input id="first-name" autoComplete="given-name" placeholder="First name" value={profile.first_name} onChange={(e) => updateProfile("first_name", e.target.value)} className={`${inputClass} pl-9`} />
-                                    </div>
+                                    <label htmlFor="first-name" className={labelClass}>First name</label>
+                                    <input id="first-name" autoComplete="given-name" value={profile.first_name} onChange={(e) => updateProfile("first_name", e.target.value)} className={fieldClass} />
                                 </div>
                                 <div>
-                                    <label htmlFor="last-name" className="mb-2 block text-xs font-medium text-white/75">Last name</label>
-                                    <input id="last-name" autoComplete="family-name" placeholder="Last name" value={profile.last_name} onChange={(e) => updateProfile("last_name", e.target.value)} className={inputClass.replace("pl-11", "pl-4")} />
+                                    <label htmlFor="last-name" className={labelClass}>Last name</label>
+                                    <input id="last-name" autoComplete="family-name" value={profile.last_name} onChange={(e) => updateProfile("last_name", e.target.value)} className={fieldClass} />
                                 </div>
                             </div>
                             <div>
-                                <label htmlFor="email" className="mb-2 block text-xs font-medium text-white/75">Email address</label>
+                                <label htmlFor="email" className={labelClass}>Email address</label>
+                                <input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={profile.email} onChange={(e) => updateProfile("email", e.target.value)} className={fieldClass} />
+                            </div>
+                            <div>
+                                <label htmlFor="gender" className={labelClass}>Gender</label>
                                 <div className="relative">
-                                    <FaEnvelope className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-white/40" />
-                                    <input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={profile.email} onChange={(e) => updateProfile("email", e.target.value)} className={inputClass} />
+                                    <select id="gender" value={profile.gender} onChange={(e) => updateProfile("gender", e.target.value)} className={`${fieldClass} appearance-none pr-11 ${profile.gender ? "" : "text-white/70"}`}>
+                                        <option value="" className="bg-neutral-900">Select gender</option>
+                                        <option value="Male" className="bg-neutral-900 text-white">Male</option>
+                                        <option value="Female" className="bg-neutral-900 text-white">Female</option>
+                                        <option value="Other" className="bg-neutral-900 text-white">Other</option>
+                                        <option value="Prefer not to say" className="bg-neutral-900 text-white">Prefer not to say</option>
+                                    </select>
+                                    <FaChevronDown className="pointer-events-none absolute right-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/70" aria-hidden="true" />
                                 </div>
-                            </div>
-                            <div>
-                                <label htmlFor="gender" className="mb-2 block text-xs font-medium text-white/75">Gender</label>
-                                <select id="gender" value={profile.gender} onChange={(e) => updateProfile("gender", e.target.value)} className={`${inputClass} pl-4`}>
-                                    <option value="" className="bg-[#090b0e]">Select gender</option>
-                                    <option value="Male" className="bg-[#090b0e]">Male</option>
-                                    <option value="Female" className="bg-[#090b0e]">Female</option>
-                                    <option value="Other" className="bg-[#090b0e]">Other</option>
-                                    <option value="Prefer not to say" className="bg-[#090b0e]">Prefer not to say</option>
-                                </select>
                             </div>
                         </div>
                     )}
+
+                    <Message error={error} success={success} hint={step === "phone" && "We'll text you a 6-digit code."} />
 
                     <button
-                        type="button"
-                        onClick={profileRequired ? completeSignup : otpSent ? verifyOtp : sendOtp}
-                        disabled={loading || (!profileRequired && !otpSent && phone.length !== 10) || (!profileRequired && otpSent && otp.length !== 6) || (profileRequired && (!profile.first_name.trim() || !profile.last_name.trim() || !profile.email.trim() || !profile.gender))}
-                        className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3.5 text-sm font-semibold text-[#090b0e] transition hover:bg-white/90 focus:outline-none focus:ring-2 focus:ring-white/50 focus:ring-offset-2 focus:ring-offset-[#090b0e] disabled:cursor-not-allowed disabled:bg-white/30 disabled:text-white/50"
+                        type="submit"
+                        disabled={loading}
+                        className="flex h-14 w-full items-center justify-center gap-3 rounded-xl bg-white px-4 text-base font-semibold text-black hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:cursor-wait disabled:bg-neutral-300"
                     >
-                        {loading ? (
-                            <><FaSpinner className="animate-spin" /><span>Please wait…</span></>
-                        ) : (
-                            <><span>{profileRequired ? "Create account" : otpSent ? "Verify and continue" : "Send verification code"}</span><FaArrowRight /></>
-                        )}
+                        {loading && <FaSpinner className="animate-spin" aria-hidden="true" />}
+                        {loading ? busy : button}
                     </button>
+                </form>
 
-                    {!profileRequired && !otpSent && (
-                        <p className="mt-5 text-center text-xs leading-5 text-white/45">
-                            By continuing, you agree to our Terms of Service and Privacy Policy.
+                {step === "phone" && (
+                    <>
+                        <p className="mt-4 min-h-12 text-sm leading-6 text-white/70">
+                            By continuing, you agree to our{" "}
+                            <Link to="/terms-conditions" className={linkClass}>Terms of Service</Link> and{" "}
+                            <Link to="/privacy-policy" className={linkClass}>Privacy Policy</Link>.
                         </p>
-                    )}
-                    {!profileRequired && (
-                        <div className="mt-6 border-t border-white/10 pt-5 text-center text-sm text-white/55">
-                            New to Living the Adventure?{" "}
-                            <Link to="/signup" className="font-medium text-white transition hover:text-white/75">Create an account</Link>
-                        </div>
-                    )}
-                </div>
-                <p className="mt-5 text-center text-[11px] tracking-wide text-white/40">Your number is used only to verify your account.</p>
+                        <p className="mt-4 border-t border-white/15 pt-5 text-base leading-6 text-white/75">
+                            {signup ? "Already have an account?" : "New here?"}{" "}
+                            <Link to={signup ? "/auth" : "/signup"} state={location.state} className={linkClass}>
+                                {signup ? "Sign in" : "Create an account"}
+                            </Link>
+                        </p>
+                    </>
+                )}
+
+                {step === "code" && (
+                    <>
+                        <p className="mt-4 min-h-12 text-sm leading-6 text-white/70">
+                            Didn't get the code?{" "}
+                            {timer > 0 ? (
+                                <span className="tabular-nums text-white">Resend in {timer}s</span>
+                            ) : (
+                                <button type="button" onClick={handleResend} disabled={loading} className={`${linkClass} disabled:opacity-60`}>Resend code</button>
+                            )}
+                        </p>
+                        <p className="mt-4 border-t border-white/15 pt-5 text-base leading-6 text-white/75">
+                            Wrong number?{" "}
+                            <button type="button" onClick={changeNumber} disabled={loading} className={`${linkClass} disabled:opacity-60`}>Change it</button>
+                        </p>
+                    </>
+                )}
+
+                <div id="recaptcha-container" />
             </section>
         </main>
     );
