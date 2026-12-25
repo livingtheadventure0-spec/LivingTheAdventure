@@ -65,6 +65,8 @@ def _status(booking: Booking, payment: Payment | None) -> dict:
 def cancel_booking(db: Session, booking_id: str, admin_id: str, reason: str | None, refund_amount: float | None) -> dict:
     """Cancel a booking. A refund_amount above 0 refunds that much of a
     Razorpay payment to the customer's original payment method."""
+    # Locked until this is saved, so a double click can't refund the same booking twice.
+    db.query(Booking.id).filter(Booking.booking_id == booking_id).with_for_update().first()
     booking, payment = _booking_and_payment(db, booking_id)
 
     if booking.booking_status == "CANCELLED":

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FaChevronRight, FaChevronDown, FaChevronUp } from "react-icons/fa";
 
+// KEEP THE SAME as Backend/seo/help.py, which search engines are given.
 const FAQ_CATEGORIES = [
     {
         category: "Bookings",
@@ -50,7 +51,7 @@ const FAQ_CATEGORIES = [
         faqs: [
             {
                 q: "How do I cancel my booking?",
-                a: "Contact us at info@livingtheadventure.in with your booking reference number. Our team will process the cancellation as per our Refund Policy.",
+                a: "Open My Profile, find the booking and tap 'Cancel booking'. It shows what you'd get back before you send the request. You can also email us at info@livingtheadventure.in with your booking reference number. Refunds follow our Refund Policy.",
             },
             {
                 q: "How long does a refund take?",
@@ -104,16 +105,16 @@ function FAQItem({ q, a }) {
         <div className="border border-gray-800 rounded-lg overflow-hidden">
             <button
                 onClick={() => setOpen(!open)}
+                aria-expanded={open}
                 className="w-full flex items-center justify-between px-5 py-4 text-left text-sm font-medium text-gray-200 hover:bg-white/[0.03] transition-colors cursor-pointer"
             >
                 <span>{q}</span>
                 {open ? <FaChevronUp className="text-gray-500 text-xs shrink-0 ml-4" /> : <FaChevronDown className="text-gray-500 text-xs shrink-0 ml-4" />}
             </button>
-            {open && (
-                <div className="px-5 pb-5 pt-1 text-sm text-gray-400 leading-relaxed border-t border-gray-800 bg-[#020617]/40">
-                    {a}
-                </div>
-            )}
+            {/* Always on the page, only hidden while closed, so search engines can read it too. */}
+            <div hidden={!open} className="px-5 pb-5 pt-1 text-sm text-gray-400 leading-relaxed border-t border-gray-800 bg-[#020617]/40">
+                {a}
+            </div>
         </div>
     );
 }

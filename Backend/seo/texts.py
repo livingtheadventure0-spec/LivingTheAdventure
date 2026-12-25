@@ -4,6 +4,8 @@ KEEP THE SAME as Frontend/myapp/src/seo/pages.js: visitors read that copy on the
 page, and Google is given this one. Python, not JSON, so Vercel always bundles it.
 """
 
+from seo.help import HELP_QUESTIONS
+
 HOME_TITLE = "Treks, Rappelling & Adventure Trips near Pune | Living The Adventure"
 
 # page name -> address, title, description, heading, text, which events it lists
@@ -94,6 +96,7 @@ PAGES = {
         "heading": "Help centre",
         "text": ["Answers about booking, payment, cancellation, refunds and what to bring on a trip."],
         "types": (),
+        "questions": HELP_QUESTIONS,
     },
 }
 

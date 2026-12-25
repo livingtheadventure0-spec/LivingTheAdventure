@@ -18,6 +18,7 @@ import httpx
 
 from event.share_preview import build_share_text, event_structured_data, google_text, inject_head, make_preview_jpeg
 from schedule.model.model import EventSchedule
+from schedule.service.service import get_event_schedules_by_event_id, why_not_delete
 from seo.body import event_body, event_breadcrumbs, fill_root
 from upload.phone_photo import phone_photo_response
 from upload.s3 import bucket, client, key_from_url
@@ -533,6 +534,11 @@ def remove_event(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Event not found",
         )
+
+    dates = [s.schedule_id for s in get_event_schedules_by_event_id(db, db_event.event_id)]
+    blocked = why_not_delete(db, *dates)
+    if blocked:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=blocked.replace("this date", "this event's dates"))
 
     event_title = db_event.title
 

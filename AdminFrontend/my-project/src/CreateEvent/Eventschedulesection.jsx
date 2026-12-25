@@ -763,6 +763,7 @@ function ScheduleCard({ schedule, onEdit, onDelete }) {
         <div className="border border-[#0F172A]/10 rounded-xl mb-4 overflow-hidden">
             <div className="flex flex-wrap items-center justify-end gap-2 border-b border-[#0F172A]/8 px-4 py-2">
                 <button type="button" onClick={onEdit} className="text-xs font-medium text-[#0F172A] hover:text-[#1E4FB4]">Edit</button>
+                {schedule.schedule_id && <a href={"/admin/cancel-trip?date=" + schedule.schedule_id} className="text-xs font-medium text-[#0F172A] hover:text-[#1E4FB4]">Cancel trip</a>}
                 <button type="button" onClick={onDelete} className="text-xs font-medium text-[#C2362F] hover:underline">Delete</button>
             </div>
             <button
@@ -1034,7 +1035,13 @@ export default function EventScheduleSection({ eventId }) {
                                 setSchedules(current => current.filter(item => item.id !== s.id));
                                 if (editingSchedule?.id === s.id) { setEditingSchedule(null); setShowForm(false); }
                             } catch (err) {
-                                setError(err.readableMessage || err.response?.data?.detail || err.response?.data?.message || "Could not delete this schedule.");
+                                const detail = err.response?.data?.detail;
+                                if (err.response?.status === 409 && typeof detail === "string") {
+                                    // People booked this date: keep it, and offer the right way to cancel.
+                                    if (window.confirm(detail + "\n\nOpen Cancel a trip now?")) window.location.assign("/admin/cancel-trip?date=" + s.schedule_id);
+                                    return;
+                                }
+                                setError(err.readableMessage || detail || err.response?.data?.message || "Could not delete this schedule.");
                             }
                         }}
                     />

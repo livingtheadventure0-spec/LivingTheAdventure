@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import html
 import logging
+import re
 import uuid
 from datetime import datetime
 from typing import Literal, Optional
@@ -331,6 +332,8 @@ def balance_verify(booking_id: str, payload: VerifyIn, decoded=Depends(firebase_
     left = balance_left(booking, payment)
     if left <= 0:
         raise HTTPException(status_code=400, detail="Nothing is left to pay on this booking.")
+    if not re.fullmatch(r"pay_[A-Za-z0-9]+", payload.razorpay_payment_id):
+        raise HTTPException(status_code=400, detail="Payment check failed. If money was taken, message us on WhatsApp.")
     client = get_razorpay_client()
     try:
         client.utility.verify_payment_signature({
@@ -339,7 +342,8 @@ def balance_verify(booking_id: str, payload: VerifyIn, decoded=Depends(firebase_
             "razorpay_signature": payload.razorpay_signature,
         })
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=400, detail="Payment check failed. If money was taken, message us on WhatsApp.") from exc
+        # Not the end: Razorpay itself is asked next, and it has the final word.
+        logger.warning("Booking %s: balance signature check failed (%s), asking Razorpay", booking.booking_id, type(exc).__name__)
     try:
         rp = client.payment.fetch(payload.razorpay_payment_id)
     except Exception as exc:  # noqa: BLE001
