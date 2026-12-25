@@ -277,7 +277,7 @@ export default function Auth({ signup = false }) {
     const { title, text, button, busy } = {
         phone: {
             title: signup ? "Create your account" : "Welcome back",
-            text: signup ? "Start with your mobile number. Your name and email come next." : "Sign in with your mobile number.",
+            text: location.state?.booking ? `${signup ? "Create your account" : "Sign in"} to finish booking. Your trip choices are saved.` : signup ? "Start with your mobile number. Your name and email come next." : "Sign in with your mobile number.",
             button: "Send verification code",
             busy: "Sending code…",
         },

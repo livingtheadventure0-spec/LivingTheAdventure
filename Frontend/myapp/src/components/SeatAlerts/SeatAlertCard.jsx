@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { FaBell, FaCheckCircle, FaEnvelope, FaMinus, FaPlus } from "react-icons/fa";
 import { getApiErrorMessage } from "../../api/errors.js";
+import { addressWithDate } from "../../utils/bookingDraft.js";
 import { fetchMyAlerts, joinWaitlist, leaveWaitlist } from "./seatAlertsApi.js";
 
 /**
@@ -98,7 +99,7 @@ export default function SeatAlertCard({ schedule, user, defaultEmail = "", other
                 {alert !== undefined && !user && (
                     <button
                         type="button"
-                        onClick={() => navigate("/auth", { state: { from: window.location.pathname + window.location.search } })}
+                        onClick={() => navigate("/auth", { state: { from: addressWithDate(scheduleId) } })}
                         className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-black transition-colors hover:bg-amber-300 sm:w-auto"
                     >
                         <FaBell className="text-xs" /> Log in to get notified
