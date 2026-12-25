@@ -50,6 +50,16 @@ Resources:
                 Effect: Allow
                 Action: ["scheduler:GetSchedule", "scheduler:CreateSchedule", "scheduler:UpdateSchedule", "scheduler:DeleteSchedule"]
                 Resource: !Sub "arn:aws:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/lta-*"
+              # Updating one part makes AWS look up the parts it is connected to. Reading only.
+              - Sid: LookUpRoles
+                Effect: Allow
+                Action: ["iam:GetRole", "iam:GetRolePolicy", "iam:ListRolePolicies", "iam:ListAttachedRolePolicies", "iam:ListRoleTags"]
+                Resource: [!Sub "arn:aws:iam::${AWS::AccountId}:role/lta-ApiRole-*", !Sub "arn:aws:iam::${AWS::AccountId}:role/lta-TimerRole-*"]
+              - Sid: LookUpBuckets
+                Effect: Allow
+                Action: ["s3:GetBucket*", "s3:GetEncryptionConfiguration", "s3:GetLifecycleConfiguration", "s3:GetReplicationConfiguration", "s3:GetAccelerateConfiguration", "s3:GetAnalyticsConfiguration", "s3:GetIntelligentTieringConfiguration", "s3:GetInventoryConfiguration", "s3:GetMetricsConfiguration"]
+                Resource: ["arn:aws:s3:::lta-webbucket-*", "arn:aws:s3:::lta-adminbucket-*", !Sub "arn:aws:s3:::lta-media-${AWS::AccountId}"]
+              - { Sid: LookUpLogs, Effect: Allow, Action: ["logs:DescribeLogGroups", "logs:ListTagsForResource", "logs:DescribeIndexPolicies", "logs:GetDataProtectionPolicy"], Resource: "*" }
               - Sid: KeepUsingTheSameRoles
                 Effect: Allow
                 Action: "iam:PassRole"
