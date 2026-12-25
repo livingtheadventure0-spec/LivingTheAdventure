@@ -1,0 +1,58 @@
+name: Release
+# Pull request: checks that everything builds. Merged into responsiveui: checks again, then puts it live on AWS.
+on:
+  pull_request:
+    branches: [responsiveui]
+  push:
+    branches: [responsiveui]
+    paths-ignore: ["docs/**", "**/*.md"]
+  workflow_dispatch: # the "Run workflow" button, to publish again
+
+permissions: { contents: read }
+
+jobs:
+  check:
+    name: Check it builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - name: Old links still work
+        run: node infra/test-router.mjs
+      - name: API code has no typing mistakes
+        run: python -m compileall -q Backend
+      - name: Website builds
+        run: cd Frontend/myapp && npm ci --no-audit --no-fund && npx vite build --logLevel error
+      - name: Admin builds
+        run: cd AdminFrontend/my-project && npm ci --no-audit --no-fund && npx vite build --logLevel error
+
+  live:
+    name: Put it live
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/responsiveui'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency: { group: live, cancel-in-progress: false } # one at a time, never stopped halfway
+    permissions: { contents: read, id-token: write } # id-token: proves to AWS that this is our repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT }}:role/lta-github-deploy
+          aws-region: ap-south-1
+      - run: bash infra/deploy.sh
+      - name: The live site answers
+        run: |
+          for url in https://www.livingtheadventure.in/ https://www.livingtheadventure.in/treks https://admin.livingtheadventure.in/ https://www.livingtheadventure.in/api/events/departures; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 5 "$url"); echo "$code $url"; [[ $code == 200 ]]
+          done

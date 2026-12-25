@@ -1,0 +1,60 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Lets GitHub put merged code live. Kept apart from stack.yaml and changed by hand only, so a merge can't give itself more rights.
+
+Parameters:
+  # GitHub's name for "this repository, main branch". The numbers never change, even if the repository is renamed.
+  Subject: { Type: String, Default: "repo:livingtheadventure0-spec@239102947/LivingTheAdventure@1414049323:ref:refs/heads/responsiveui" }
+
+Resources:
+  GitHub:
+    Type: AWS::IAM::OIDCProvider
+    Properties: { Url: "https://token.actions.githubusercontent.com", ClientIdList: [sts.amazonaws.com] }
+  Deploy:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: lta-github-deploy
+      Description: Used by .github/workflows/release.yml to put merged code live
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Ref GitHub }
+            Action: "sts:AssumeRoleWithWebIdentity"
+            Condition: { StringEquals: { "token.actions.githubusercontent.com:aud": sts.amazonaws.com, "token.actions.githubusercontent.com:sub": !Ref Subject } }
+      Policies:
+        - PolicyName: release
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: UpdateTheStack
+                Effect: Allow
+                Action: ["cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents", "cloudformation:CreateChangeSet", "cloudformation:DescribeChangeSet", "cloudformation:ExecuteChangeSet", "cloudformation:DeleteChangeSet"]
+                Resource: !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/lta/*"
+              - { Sid: ReadTemplates, Effect: Allow, Action: "cloudformation:GetTemplateSummary", Resource: "*" }
+              - { Sid: FindFiles, Effect: Allow, Action: "s3:ListBucket", Resource: [!Sub "arn:aws:s3:::lta-deploy-${AWS::AccountId}", "arn:aws:s3:::lta-webbucket-*", "arn:aws:s3:::lta-adminbucket-*"] }
+              - Sid: UploadFiles
+                Effect: Allow
+                Action: ["s3:GetObject", "s3:PutObject"]
+                Resource: [!Sub "arn:aws:s3:::lta-deploy-${AWS::AccountId}/api/*", !Sub "arn:aws:s3:::lta-deploy-${AWS::AccountId}/*.template", "arn:aws:s3:::lta-webbucket-*/*", "arn:aws:s3:::lta-adminbucket-*/*"]
+              - { Sid: CloudFrontSecret, Effect: Allow, Action: "ssm:GetParameter", Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/lta/deploy/ORIGIN_SECRET" }
+              - Sid: UpdateTheApi
+                Effect: Allow
+                Action: ["lambda:GetFunction*", "lambda:GetPolicy", "lambda:GetRuntimeManagementConfig", "lambda:ListTags", "lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfiguration", "lambda:PutFunctionConcurrency", "lambda:DeleteFunctionConcurrency", "lambda:InvokeFunction"]
+                Resource: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:lta-api"
+              - Sid: UpdateCloudFront
+                Effect: Allow
+                Action: ["cloudfront:Get*", "cloudfront:DescribeFunction", "cloudfront:ListTagsForResource", "cloudfront:CreateInvalidation", "cloudfront:UpdateDistribution", "cloudfront:UpdateFunction", "cloudfront:PublishFunction", "cloudfront:UpdateCachePolicy", "cloudfront:UpdateResponseHeadersPolicy"]
+                Resource: "*"
+              - Sid: UpdateTimedJobs
+                Effect: Allow
+                Action: ["scheduler:GetSchedule", "scheduler:CreateSchedule", "scheduler:UpdateSchedule", "scheduler:DeleteSchedule"]
+                Resource: !Sub "arn:aws:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/lta-*"
+              - Sid: KeepUsingTheSameRoles
+                Effect: Allow
+                Action: "iam:PassRole"
+                Resource: [!Sub "arn:aws:iam::${AWS::AccountId}:role/lta-ApiRole-*", !Sub "arn:aws:iam::${AWS::AccountId}:role/lta-TimerRole-*"]
+                Condition: { StringEquals: { "iam:PassedToService": [lambda.amazonaws.com, scheduler.amazonaws.com] } }
+
+Outputs:
+  RoleArn: { Value: !GetAtt Deploy.Arn }
