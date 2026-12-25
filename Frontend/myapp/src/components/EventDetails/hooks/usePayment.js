@@ -6,6 +6,7 @@ import {
     verifyPayment,
 } from "../components/utils/payment.js";
 import { refreshPush } from "../../../utils/push.js";
+import { addressWithDate, saveDraft } from "../../../utils/bookingDraft.js";
 
 
 function usePayment({
@@ -127,10 +128,18 @@ function usePayment({
 
         if (!user) {
 
+            // Remember every choice: after signing in they land back on this step.
+            saveDraft({
+                schedule_id: schedule?.schedule_id,
+                pickup_uuid: selectedPickup?.pickup_uuid,
+                people: numberOfPeople,
+                pay_mode: payMode,
+            });
+
             navigate("/auth", {
                 state: {
-                    from:
-                        window.location.pathname,
+                    from: addressWithDate(schedule?.schedule_id),
+                    booking: true,
                 },
             });
 

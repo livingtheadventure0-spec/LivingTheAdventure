@@ -90,8 +90,9 @@ function App() {
           <Route path="/best_of_the_year/inprogress" element={<ViewAll event_type="best_of_the_year" state="In Progress" />} />
           <Route path="/best_of_the_year/launch" element={<ViewAll event_type="best_of_the_year" state="Launch" />} />
 
-          <Route path="/auth" element={<Auth />} />
-          <Route path="/signup" element={<Navigate to="/auth" replace />} />
+          {/* Same steps on both; the key starts each page fresh */}
+          <Route path="/auth" element={<Auth key="login" />} />
+          <Route path="/signup" element={<Auth key="signup" signup />} />
 
           {/* There is no separate "all events" page: the home page lists them */}
           <Route path="/events" element={<Departures />} />

@@ -4,7 +4,7 @@ import React, {
     useState,
 } from "react";
 
-import { FaEnvelope } from "react-icons/fa";
+import { FaCheckCircle, FaEnvelope } from "react-icons/fa";
 import { fetchMe, updateProfile } from "../../../Profile/Profileapi.js";
 import { getApiErrorMessage } from "../../../../api/errors.js";
 import { rememberPartner, usePartnerName } from "../../../../utils/partner.js";
@@ -23,6 +23,7 @@ import { calculateDiscount, money, partPlan } from "../utils/pricing.js";
 import { fetchPartSettings } from "../utils/payment.js";
 
 import usePayment from "../../hooks/usePayment.js";
+import { clearDraft, readDraft } from "../../../../utils/bookingDraft.js";
 import BookingTicketPopup from "../../../BookingTicket/BookingTicketPopup.jsx";
 import SeatAlertCard from "../../../SeatAlerts/SeatAlertCard.jsx";
 
@@ -39,16 +40,19 @@ function BookingSection({
     onSeatsChanged,
 }) {
 
+    // Came back from signing in: start from what they had already chosen.
+    const [draft] = useState(() => readDraft(schedule?.schedule_id));
+
     const [
         selectedPickup,
         setSelectedPickup
-    ] = useState(null);
+    ] = useState(() => (draft && schedule?.schedule_data?.pickups?.find((p) => p.pickup_uuid === draft.pickup_uuid)) || null);
 
 
     const [
         peopleWanted,
         setNumberOfPeople
-    ] = useState(1);
+    ] = useState(draft?.people || 1);
 
 
     // Coupon the server accepted: { code, offer, coupon_discount, final_amount, ... }
@@ -57,7 +61,7 @@ function BookingSection({
 
     // Pay part now, rest later (only when the team has it on in admin).
     const [partSettings, setPartSettings] = useState(null);
-    const [payChoice, setPayChoice] = useState("FULL");
+    const [payChoice, setPayChoice] = useState(draft?.pay_mode || "FULL");
 
     useEffect(() => {
         let mounted = true;
@@ -65,6 +69,13 @@ function BookingSection({
         return () => { mounted = false; };
     }, [event?.event_id]);
 
+
+    // Signed in and back on this step: the saved choices have done their job.
+    useEffect(() => {
+        if (!user || !draft) return undefined;
+        const timer = setTimeout(clearDraft, 2000);
+        return () => clearTimeout(timer);
+    }, [user, draft]);
 
     // Travel partners say who is really going: { name, phone } or themselves.
     const partner = Boolean(usePartnerName(user));
@@ -451,8 +462,17 @@ function BookingSection({
             )}
 
 
+            {/* BACK FROM SIGNING IN */}
+            {user && draft && selectedPickup && (
+                <p role="status" className="flex items-start gap-2 text-sm text-emerald-300">
+                    <FaCheckCircle className="mt-0.5 shrink-0" aria-hidden="true" />
+                    You're signed in and your choices are saved. Continue to payment.
+                </p>
+            )}
+
             {/* PAYMENT */}
 
+            <div id="booking-pay">
             <PaymentButton
 
                 onClick={
@@ -477,6 +497,7 @@ function BookingSection({
                         : "Proceed to Payment"
                 }
             />
+            </div>
 
 
             {!selectedPickup && (

@@ -38,6 +38,7 @@ import {
 import { useAuth } from "../../context/AuthContext.jsx";
 import { preferWebp } from "../Common/webp.js";
 import { bookingClosed } from "../../utils/bookingWindow.js";
+import { readDraft } from "../../utils/bookingDraft.js";
 import TripReviews from "../Reviews/TripReviews.jsx";
 
 
@@ -121,7 +122,10 @@ function EventDetail() {
         if (!wantedDate || scrolledToDate.current || eventSchedule?.schedule_id !== wantedDate) return undefined;
         scrolledToDate.current = true;
         const timer = setTimeout(() => {
-            document.getElementById("event-booking-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            // Just signed in to pay: go to the payment step, not the top of the booking form.
+            const payStep = readDraft(wantedDate) && document.getElementById("booking-pay");
+            if (payStep) payStep.scrollIntoView({ behavior: "smooth", block: "center" });
+            else document.getElementById("event-booking-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
         }, 350);
         return () => clearTimeout(timer);
     }, [wantedDate, eventSchedule?.schedule_id]);
