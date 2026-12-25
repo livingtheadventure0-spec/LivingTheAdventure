@@ -16,6 +16,7 @@ import { SHAPES, SITE, iconOf, loadTabs } from "./tabOptions";
  */
 
 const toolClass = "flex h-9 w-9 items-center justify-center rounded-lg text-[#5B6475] hover:bg-[#F3F6FB] hover:text-[#0F3D91] disabled:opacity-30 disabled:hover:bg-transparent";
+const orderOf = (list) => list.map((tab) => tab.id).join();
 const counted = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function Chip({ children }) {
@@ -24,12 +25,19 @@ function Chip({ children }) {
 
 function TabRow({ tab, index, count, onMove, onEdit, onDelete, onDropped }) {
     const controls = useDragControls();
+    // With a mouse the whole row can be grabbed. With a finger only the dots, so the page still scrolls.
+    const grab = (event) => {
+        if (event.button || event.target.closest("[data-tools]")) return;
+        if (event.pointerType !== "mouse" && !event.target.closest("[data-handle]")) return;
+        event.preventDefault();
+        controls.start(event);
+    };
     const size = tab.poster_size[0].toUpperCase() + tab.poster_size.slice(1);
     return (
-        <Reorder.Item value={tab} dragListener={false} dragControls={controls} onDragEnd={onDropped}
-            className={`relative flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[#E3E8F0] bg-white p-3 shadow-sm sm:flex-nowrap sm:p-4 ${tab.visible ? "" : "opacity-70"}`}>
-            <button type="button" onPointerDown={(event) => controls.start(event)} tabIndex={-1} aria-hidden="true" title="Drag to move"
-                className="hidden cursor-grab touch-none p-1 text-[#94A3B8] hover:text-[#0F3D91] active:cursor-grabbing sm:block"><GripVertical size={18} /></button>
+        <Reorder.Item value={tab} dragListener={false} dragControls={controls} onPointerDown={grab} onDragEnd={onDropped}
+            whileDrag={{ scale: 1.02, boxShadow: "0 18px 40px -12px rgba(0,0,0,0.55)" }}
+            className={`relative flex cursor-grab select-none active:cursor-grabbing hover:border-[#1E4FB4] flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-[#E3E8F0] bg-white p-3 shadow-sm sm:flex-nowrap sm:p-4 ${tab.visible ? "" : "opacity-70"}`}>
+            <span data-handle aria-hidden="true" title="Drag to move" className="-m-1 touch-none p-2 text-[#5B6475]"><GripVertical size={20} /></span>
             <span className="w-6 text-center text-sm font-semibold tabular-nums text-[#5B6475]">{index + 1}</span>
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EAF0FB] text-[#1E4FB4]">{createElement(iconOf(tab), { size: 19, "aria-hidden": true })}</span>
             <div className="min-w-0 flex-1">
@@ -44,7 +52,7 @@ function TabRow({ tab, index, count, onMove, onEdit, onDelete, onDropped }) {
                     {!tab.menu_only && <Chip>{counted(tab.live_events, "live event")}</Chip>}
                 </div>
             </div>
-            <div className="ml-auto flex items-center">
+            <div data-tools className="flex w-full cursor-default items-center justify-end sm:ml-auto sm:w-auto">
                 <button type="button" onClick={() => onMove(index, 0)} disabled={index === 0} aria-label={`Move ${tab.name} to the top`} title="Move to the top" className={toolClass}><ArrowUpToLine size={17} /></button>
                 <button type="button" onClick={() => onMove(index, index - 1)} disabled={index === 0} aria-label={`Move ${tab.name} up`} title="Move up" className={toolClass}><ArrowUp size={17} /></button>
                 <button type="button" onClick={() => onMove(index, index + 1)} disabled={index === count - 1} aria-label={`Move ${tab.name} down`} title="Move down" className={toolClass}><ArrowDown size={17} /></button>
@@ -63,10 +71,11 @@ export default function TabManagerPage() {
     const { can } = useAccess();
     const latest = useRef([]); // the order on screen, for when a drag ends
     const saving = useRef(Promise.resolve());
+    const savedOrder = useRef(""); // the order the website has, so a tab dropped where it was isn't saved again
 
     const show = useCallback((list) => { latest.current = list; setTabs(list); }, []);
     const load = useCallback(() => loadTabs()
-        .then(show)
+        .then((list) => { savedOrder.current = orderOf(list); show(list); })
         .catch((err) => setNotice({ ok: false, text: errorText(err, "Couldn't load the tabs. Please refresh the page.") })), [show]);
     useEffect(() => { load(); }, [load]);
 
@@ -74,8 +83,10 @@ export default function TabManagerPage() {
     const saveOrder = () => {
         saving.current = saving.current.then(async () => {
             const ids = latest.current.map((tab) => tab.id);
+            if (ids.join() === savedOrder.current) return;
             try {
                 await API.put("/tabs/order", { ids });
+                savedOrder.current = ids.join();
                 setNotice({ ok: true, text: "Order saved. The website shows it within about 5 minutes." });
             } catch (err) {
                 setNotice({ ok: false, text: errorText(err, "Couldn't save the order. Please try again.") });
@@ -91,6 +102,7 @@ export default function TabManagerPage() {
     };
     const saved = (tab) => {
         const isNew = !dialog.tab;
+        if (isNew) savedOrder.current = "";
         show(isNew ? [...latest.current, tab] : latest.current.map((item) => (item.id === tab.id ? tab : item)));
         setCreated(isNew ? tab : null);
         setNotice(isNew ? null : { ok: true, text: `${tab.name} saved. The website shows it within about 5 minutes.` });
@@ -117,7 +129,7 @@ export default function TabManagerPage() {
                         <p className="text-xs font-semibold uppercase tracking-wider text-[#1E4FB4]">Website</p>
                         <h1 className="mt-1 font-serif text-3xl text-[#0F172A]">Tab manager</h1>
                         <p className="mt-1 max-w-xl text-sm text-[#5B6475]">
-                            The tab at the top comes first on the home page and in the menu. Move tabs with the arrows, or drag them.
+                            The tab at the top comes first on the home page and in the menu. Grab a tab and drag it up or down (on a phone, hold the six dots), or use the arrows.
                         </p>
                     </div>
                     <button type="button" onClick={() => setDialog({})} disabled={!tabs} className="inline-flex items-center gap-2 rounded-xl bg-[#0F3D91] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1E4FB4] disabled:opacity-50">

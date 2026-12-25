@@ -55,6 +55,8 @@ function Brand({ home = "/admin/home", size = "md" }) {
     );
 }
 
+const isNew = (link) => Boolean(link.newUntil) && Date.now() < Date.parse(link.newUntil);
+
 function NavItem({ link, active, onClick, count = 0 }) {
     const Icon = link.icon;
     return (
@@ -76,6 +78,7 @@ function NavItem({ link, active, onClick, count = 0 }) {
                 <Icon size={18} strokeWidth={2} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1 truncate">{link.label}</span>
+            {isNew(link) && <span className="shrink-0 rounded-full bg-[#15803D]/10 px-2 py-0.5 text-[11px] font-semibold text-[#15803D]">New</span>}
             {count > 0 && (
                 <span
                     className={`ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white ${link.urgent ? "bg-[#B42318]" : "bg-[#0F3D91]"}`}
