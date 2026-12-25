@@ -50,10 +50,19 @@ RESERVED = {
 Icon = Literal["tent", "campfire", "water", "boat", "bike", "car", "camera", "beach", "snow", "star", "map",
                "parachute", "horse", "family", "school", "food"]
 
+Shape = Literal["vertical", "horizontal"]  # of the posters in the tab's home page row
+
+# Home page row names typed on events that mean one of the website's own tabs.
+# The same as `rows` in Frontend/myapp/src/tabs/tabs.js.
+ROWS = {
+    "trip": "trip", "trips": "trip", "tour": "trip", "tours": "trip", "trek": "trek", "treks": "trek",
+    "adventure": "adventure", "adventure activity": "adventure", "adventure activities": "adventure",
+    "peak": "peak", "peak expedition": "peak", "peak expeditions": "peak",
+    "special event": "special_event", "special events": "special_event", "best of the year": "best_of_the_year",
+}
+
 
 class TabUpdate(BaseModel):
-    """What can be changed later. The poster direction can't: it is chosen when the tab is made."""
-
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     name: str = Field(..., min_length=2, max_length=30)
@@ -64,6 +73,7 @@ class TabUpdate(BaseModel):
     show_on_home: bool = True
     show_in_menu: bool = True
     visible: bool = False
+    poster_shape: Shape | None = None  # left out: stays as it is
 
     @field_validator("name")
     @classmethod
@@ -72,7 +82,7 @@ class TabUpdate(BaseModel):
 
 
 class TabIn(TabUpdate):
-    poster_shape: Literal["vertical", "horizontal"]
+    poster_shape: Shape
 
 
 class BuiltinUpdate(BaseModel):
@@ -82,6 +92,7 @@ class BuiltinUpdate(BaseModel):
     show_on_home: bool = True
     show_in_menu: bool = True
     visible: bool = True
+    poster_shape: Shape | None = None
 
 
 class OrderIn(BaseModel):
@@ -122,13 +133,32 @@ def _counts(db: Session, model, column, *only) -> dict[str, int]:
     return out
 
 
+def _missing_posters(db: Session) -> dict[str, dict[str, list[str]]]:
+    """Per tab, the live events in its home page row without a vertical or a horizontal poster."""
+    added = {t.name.lower(): t.key for t in all_tabs(db) if not t.builtin}
+    out: dict[str, dict[str, list[str]]] = {}
+    for title, label, kind, tall, wide in db.query(
+        Event.title, Event.label, Event.event_type, Event.poster_vertical_3_url, Event.poster_horizontal_1_url,
+    ).filter(Event.status == "published").order_by(Event.title).all():
+        label = (label or "").strip().lower()
+        kind = (kind or "").strip().lower()
+        key = (ROWS.get(label) or added.get(label)) if label else ("peak" if kind == "peek" else kind.replace(" ", "_"))
+        row = out.setdefault(key or "", {"vertical": [], "horizontal": []})
+        if not tall:
+            row["vertical"].append(title)
+        if not wide:
+            row["horizontal"].append(title)
+    return out
+
+
 def _for_admin(db: Session, tabs: list[WebsiteTab]) -> list[dict]:
     events = _counts(db, Event, Event.event_type)
     live = _counts(db, Event, Event.event_type, Event.status == "published")
     banners = _counts(db, Hero, Hero.hero_type)
     filters = _counts(db, EventFilter, EventFilter.event_type)
+    missing = _missing_posters(db)
     return [{
-        **_public(t), "id": t.id, "visible": bool(t.visible), "position": t.position, "menu_only": t.key in MENU_ONLY,
+        **_public(t), "missing_posters": missing.get(t.key, {"vertical": [], "horizontal": []}), "id": t.id, "visible": bool(t.visible), "position": t.position, "menu_only": t.key in MENU_ONLY,
         "events": events.get(t.key, 0), "live_events": live.get(t.key, 0),
         "banners": banners.get(t.key, 0), "filters": filters.get(t.key, 0),
     } for t in tabs]
@@ -223,7 +253,7 @@ def update_tab(tab_id: int, payload: TabUpdate | BuiltinUpdate, db: Session = De
         raise HTTPException(status_code=422, detail=(
             f'The name and texts of "{tab.name}" are part of the website and can\'t be changed here.' if tab.builtin
             else "Give the tab a name."))
-    values = payload.model_dump()
+    values = payload.model_dump(exclude_none=True)
     if tab.key in MENU_ONLY:
         values["show_on_home"] = False
     if values.get("name", before) != before:

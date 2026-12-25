@@ -575,7 +575,7 @@ export default function CreateEventPage() {
                             folder="poster"
                             value={form.poster_horizontal_1_url}
                             onChange={setUrl("poster_horizontal_1_url")}
-                            hint="Wide photo at the top of the event page, and on cards of tabs with horizontal posters. Use a landscape photo."
+                            hint="Wide photo at the top of the event page, and on the home page in tabs with horizontal posters. Use a landscape photo."
                         />
                         <MediaField
                             label="Promo video"
