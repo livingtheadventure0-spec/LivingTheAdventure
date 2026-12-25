@@ -246,6 +246,9 @@ Resources:
   SyncStates:
     Type: AWS::Scheduler::Schedule
     Properties: { Name: lta-sync-states, Description: "Marks trips as upcoming, running or completed", State: !Ref TimedJobs, ScheduleExpression: "cron(5 0 * * ? *)", ScheduleExpressionTimezone: Asia/Kolkata, FlexibleTimeWindow: { Mode: "OFF" }, Target: { Arn: !GetAtt Api.Arn, RoleArn: !GetAtt TimerRole.Arn, Input: '{"job":"sync-states"}', RetryPolicy: { MaximumRetryAttempts: 2 } } }
+  SettlePayments:
+    Type: AWS::Scheduler::Schedule
+    Properties: { Name: lta-settle-payments, Description: "Confirms bookings that were paid but still show as unpaid", State: !Ref TimedJobs, ScheduleExpression: "rate(5 minutes)", FlexibleTimeWindow: { Mode: "OFF" }, Target: { Arn: !GetAtt Api.Arn, RoleArn: !GetAtt TimerRole.Arn, Input: '{"job":"settle-payments"}', RetryPolicy: { MaximumRetryAttempts: 0 } } }
   FinishBooking:
     Type: AWS::Scheduler::Schedule
     Properties: { Name: lta-finish-booking, Description: "Finish your booking emails", State: !Ref TimedJobs, ScheduleExpression: "rate(15 minutes)", FlexibleTimeWindow: { Mode: "OFF" }, Target: { Arn: !GetAtt Api.Arn, RoleArn: !GetAtt TimerRole.Arn, Input: '{"job":"finish-booking"}', RetryPolicy: { MaximumRetryAttempts: 0 } } }

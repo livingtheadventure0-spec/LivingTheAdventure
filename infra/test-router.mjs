@@ -54,7 +54,8 @@ const eq = (got, want) => { n++; if (got !== want) { bad++; console.log("DIFFERE
 eq(aws("/treks", "", "livingtheadventure.in", { a: { value: "1" } }).redirect, "https://www.livingtheadventure.in/treks?a=1");
 eq(aws("/contact", "", undefined, { utm: { value: "x" } }).redirect, "/contact-us?utm=x");
 // Old addresses Google still had as "not found" (added after Vercel).
-for (const [from, to] of [["/trips/punebhimashanka", "/trips"], ["/trips/bhandardara-stargazing", "/trips"], ["/Kang.html", "/peak-expedition"], ["/Hanuman_tibba.html", "/peak-expedition"]])
+for (const [from, to] of [["/trips/punebhimashanka", "/trips"], ["/trips/bhandardara-stargazing", "/trips"], ["/Kang.html", "/peak-expedition"], ["/Hanuman_tibba.html", "/peak-expedition"],
+  ["/gallery.html", "/about"], ["/adventureevents - 3.html", "/adventure-activity"], ["/adventureevents%20-%203.html", "/adventure-activity"], ["/trekkingtips.html", "/help"], ["/thingtocarrym.html", "/help"], ["/Bandarpunch.html", "/peak-expedition"]])
   for (const a of agents) eq(aws(from, a).redirect, to);
 console.log(`${n} checks, ${bad} different`);
 process.exit(bad ? 1 : 0);

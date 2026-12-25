@@ -32,6 +32,7 @@ const pageFiles = {
   WaitlistPage: () => import("./Waitlist/WaitlistPage"),
   PartPaymentsPage: () => import("./PartPayments/PartPaymentsPage"),
   CancelRequestsPage: () => import("./CancelRequests/CancelRequestsPage"),
+  CancelTripPage: () => import("./CancelTrip/CancelTripPage"),
   VendorsPage: () => import("./Vendors/VendorsPage"),
   DevelopmentPage: () => import("./Development/DevelopmentPage"),
   ServiceEditorPage: () => import("./Development/ServiceEditorPage"),
@@ -61,6 +62,7 @@ const ReviewsPage = lazy(pageFiles.ReviewsPage);
 const WaitlistPage = lazy(pageFiles.WaitlistPage);
 const PartPaymentsPage = lazy(pageFiles.PartPaymentsPage);
 const CancelRequestsPage = lazy(pageFiles.CancelRequestsPage);
+const CancelTripPage = lazy(pageFiles.CancelTripPage);
 const VendorsPage = lazy(pageFiles.VendorsPage);
 const DevelopmentPage = lazy(pageFiles.DevelopmentPage);
 const ServiceEditorPage = lazy(pageFiles.ServiceEditorPage);
@@ -187,6 +189,12 @@ function App() {
         <Route path="/admin/part-payments" element={
           <ProtectedRoute>
             <PartPaymentsPage />
+          </ProtectedRoute>
+        }
+        />
+        <Route path="/admin/cancel-trip" element={
+          <ProtectedRoute>
+            <CancelTripPage />
           </ProtectedRoute>
         }
         />

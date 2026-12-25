@@ -13,6 +13,7 @@ from schedule.service.service import (
     create_event_schedule,
     update_event_schedule,
     delete_event_schedule,
+    why_not_delete,
     get_event_schedules_by_event_id,
 )
 
@@ -233,6 +234,10 @@ def remove_event_schedule(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Schedule not found",
         )
+
+    blocked = why_not_delete(db, db_schedule.schedule_id)
+    if blocked:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=blocked)
 
     event_id = db_schedule.event_id
     try:

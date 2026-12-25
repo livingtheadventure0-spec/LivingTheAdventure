@@ -178,6 +178,8 @@ def event_body(event, schedules: Iterable, more: Iterable = (), image: str = "")
 def main_page_body(page: dict, events: Iterable, schedules_by_event: dict) -> str:
     """Heading, short text and the trips of a main page (home, treks, tours…)."""
     html = [f"<main><h1>{e(page['heading'])}</h1>", *(f"<p>{e(text)}</p>" for text in page["text"])]
+    for group, questions in page.get("questions", ()):
+        html.append(section(group, "".join(f"<h3>{e(question)}</h3><p>{e(answer)}</p>" for question, answer in questions)))
     events = list(events)
     if page.get("dates_only"):
         rows = [(row["start"], event, row) for event in events for row in open_dates(schedules_by_event.get(event.event_id))]

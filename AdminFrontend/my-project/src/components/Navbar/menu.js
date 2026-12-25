@@ -1,6 +1,6 @@
 // The admin menu: sections and their pages. Used by the sidebar and by the
 // Admins page (to show which pages each access area opens).
-import { CalendarCheck, CalendarClock, CalendarX, Inbox, CalendarDays, ChartColumn, Mail, Compass, House, Images, LayoutDashboard, ScrollText, BellRing, ShieldCheck, SlidersHorizontal, Star, Store, TicketPercent, TreePine, Users, Wallet } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX, CloudRain, Inbox, CalendarDays, ChartColumn, Mail, Compass, House, Images, LayoutDashboard, ScrollText, BellRing, ShieldCheck, SlidersHorizontal, Star, Store, TicketPercent, TreePine, Users, Wallet } from "lucide-react";
 
 // Grouped by how often the team uses them: daily work first, set-up pages last.
 // `badge` = key in GET /admin-search/counts (things waiting for the team).
@@ -12,6 +12,7 @@ export const NAV_GROUPS = [
             { label: "Trip calendar", keywords: "events schedules dates trips seats price pickup roster coordinator reminders", to: "/admin/trips", icon: CalendarDays },
             { label: "Enquiries", keywords: "contact messages leads questions", to: "/admin/enquiries", icon: Inbox, badge: "enquiries" },
             { label: "Cancel requests", keywords: "refund cancellation cancel", to: "/admin/cancel-requests", icon: CalendarX, badge: "cancel_requests", urgent: true },
+            { label: "Cancel a trip", keywords: "event cancelled weather refund everyone move new date reschedule", to: "/admin/cancel-trip", icon: CloudRain },
             { label: "Unpaid follow-up", keywords: "pending payment failed abandoned", to: "/admin/bookings/unpaid", icon: CalendarClock },
             { label: "Part payments", keywords: "advance balance due deposit pay later emi switch overdue", to: "/admin/part-payments", icon: Wallet, badge: "part_payments", urgent: true },
             { label: "Mailbox", keywords: "email info@ inbox mail reply compose gmail", to: "/admin/mailbox", icon: Mail, badge: "mailbox" },

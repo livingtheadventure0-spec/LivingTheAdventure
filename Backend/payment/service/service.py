@@ -1,3 +1,6 @@
+import logging
+import re
+
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
@@ -30,6 +33,8 @@ from payment.utils.utils import (
     calculate_discount,
     calculate_final_amount,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def get_current_user(
@@ -380,7 +385,14 @@ def verify_payment(
     # 2. Find payment
     # ---------------------------------------------------------
 
-    payment = db.query(Payment).filter(Payment.booking_id == booking.booking_id).first()
+    # Locked, so the settle job (payment/service/settle.py) can't confirm it at the same moment.
+    payment = (
+        db.query(Payment)
+        .filter(Payment.booking_id == booking.booking_id)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
 
     if not payment:
         raise HTTPException(
@@ -415,6 +427,11 @@ def verify_payment(
     # 5. Verify Razorpay signature
     # ---------------------------------------------------------
 
+    # The ID goes into the address we ask Razorpay below.
+    if not re.fullmatch(r"pay_[A-Za-z0-9]+", payload.razorpay_payment_id or ""):
+        raise HTTPException(status_code=400, detail="Payment signature verification failed.")
+
+    signature = payload.razorpay_signature
     try:
         # Use the order ID stored on the server, not a client-supplied
         # order ID, as the trusted value for signature verification.
@@ -422,18 +439,16 @@ def verify_payment(
             {
                 "razorpay_order_id": payment.razorpay_order_id,
                 "razorpay_payment_id": payload.razorpay_payment_id,
-                "razorpay_signature": payload.razorpay_signature,
+                "razorpay_signature": signature,
             }
         )
 
-    except Exception as exc:
-        payment.payment_status = "FAILED"
-        db.commit()
-
-        raise HTTPException(
-            status_code=400,
-            detail="Payment signature verification failed.",
-        ) from exc
+    except Exception as exc:  # noqa: BLE001
+        # Someone who really paid must not lose their booking over this. Step 6 asks
+        # Razorpay itself, which is the final word: it must know this payment, for this
+        # booking's own order, for the full amount, with the money received.
+        logger.warning("Booking %s: signature check failed (%s), asking Razorpay", booking.booking_id, type(exc).__name__)
+        signature = None
 
     # ---------------------------------------------------------
     # 6. Confirm Razorpay's payment status and amount
@@ -451,9 +466,7 @@ def verify_payment(
             detail="Unable to confirm payment status with Razorpay. Please retry.",
         ) from exc
 
-    # A part-paid booking pays only the advance here; the rest comes later.
-    first_amount = booking.advance_amount if booking.payment_plan == "PART" and booking.advance_amount else booking.final_amount
-    expected_amount_paise = int(round(float(first_amount) * 100))
+    expected_amount_paise = first_amount_paise(booking)
 
     if (
         razorpay_payment.get("order_id") != payment.razorpay_order_id
@@ -474,10 +487,28 @@ def verify_payment(
     # 7. Payment successful
     # ---------------------------------------------------------
 
-    payment.razorpay_payment_id = payload.razorpay_payment_id
-    payment.razorpay_signature = payload.razorpay_signature
+    confirm_paid_booking(db, booking, payment, user, payload.razorpay_payment_id, signature)
+
+    return {
+        "success": True,
+        "booking_id": booking.booking_id,
+        "payment_status": payment.payment_status,
+        "booking_status": booking.booking_status,
+    }
+
+
+def first_amount_paise(booking) -> int:
+    """What the first payment must be. A part-paid booking pays only the advance; the rest comes later."""
+    amount = booking.advance_amount if booking.payment_plan == "PART" and booking.advance_amount else booking.final_amount
+    return int(round(float(amount) * 100))
+
+
+def confirm_paid_booking(db: Session, booking, payment, user, razorpay_payment_id: str, signature: str | None) -> None:
+    """Razorpay has the money: confirm the booking, take its seats, and tell the customer."""
+    payment.razorpay_payment_id = razorpay_payment_id
+    payment.razorpay_signature = signature
     payment.payment_status = "SUCCESS"
-    payment.amount_paid = expected_amount_paise / 100
+    payment.amount_paid = first_amount_paise(booking) / 100
     payment.paid_at = func.now()
 
     # ---------------------------------------------------------
@@ -507,6 +538,12 @@ def verify_payment(
     # 8. Confirmation email (never blocks or breaks the booking)
     # ---------------------------------------------------------
 
+    date = db.query(EventSchedule).filter(EventSchedule.schedule_id == booking.schedule_id).first()
+    if not date or (date.status or "").lower() == "cancelled":
+        # Paid just as the team cancelled the date: don't tell the customer the trip is on.
+        _tell_team_date_is_off(db, booking, payment, user)
+        return
+
     details = None
     try:
         details = _confirmation_details(booking, user, db)
@@ -525,12 +562,19 @@ def verify_payment(
 
         send_booked(db, user.user_id, details)
 
-    return {
-        "success": True,
-        "booking_id": booking.booking_id,
-        "payment_status": payment.payment_status,
-        "booking_status": booking.booking_status,
-    }
+
+def _tell_team_date_is_off(db: Session, booking, payment, user) -> None:
+    logger.warning("Booking %s was paid, but its date is cancelled or deleted", booking.booking_id)
+    try:
+        from cancel_requests.emails import send
+        from payment.service.booking_email import CONTACT_EMAIL
+        from trip_cancel.emails import paid_for_cancelled_email
+
+        event = db.query(Event).filter(Event.event_id == booking.event_id).first()
+        name = " ".join(p for p in (user.first_name, user.last_name) if p)
+        send(CONTACT_EMAIL, *paid_for_cancelled_email(event.title if event else "a trip", name, user.phone, payment.amount_paid, booking.booking_id))
+    except Exception:  # noqa: BLE001
+        logger.exception("Couldn't tell the team about booking %s", booking.booking_id)
 
 
 def _confirmation_details(booking, user, db: Session) -> dict:

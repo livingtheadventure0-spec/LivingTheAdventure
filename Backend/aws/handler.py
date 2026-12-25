@@ -51,6 +51,13 @@ def _run_job(name: str, context) -> dict:
     if name == "upgrade":
         from app.upgrade import run_upgrades
         return run_upgrades()
+    if name == "settle-payments":
+        from database.database import SessionLocal
+        from payment.service.settle import settle
+        with SessionLocal() as db:
+            result = settle(db)
+        logger.info("Job %s: %s", name, result)
+        return result
     path = JOBS[name]
     response = _web({
         "version": "2.0",
