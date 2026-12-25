@@ -33,6 +33,7 @@ from seat_alerts.model import SeatAlert  # noqa: F401 - register seat_alerts tab
 from seat_alerts.api import router as seat_alerts_router
 from cancel_requests.model import CancelRequest  # noqa: F401 - register cancel_requests table
 from cancel_requests.api import router as cancel_requests_router
+from trip_cancel.model import TripOutcome  # noqa: F401 - register trip_outcomes table
 from trip_cancel.api import router as trip_cancel_router
 from trips.reminders import router as trip_reminders_router
 from event_filters.model import EventFilter  # noqa: F401 - register website filters table

@@ -38,17 +38,22 @@ def update_event_schedule(db: Session, db_schedule: EventSchedule, payload: Even
     db.refresh(db_schedule)
     return db_schedule
 
+def confirmed_on(db: Session, *schedule_ids) -> int:
+    from payment.model.Booking import Booking
+
+    return db.query(Booking).filter(Booking.schedule_id.in_(schedule_ids), Booking.booking_status == "CONFIRMED").count()
+
 def why_not_delete(db: Session, *schedule_ids) -> str | None:
     """Deleting a booked date leaves those customers with no date and no pickup."""
     from datetime import datetime, timedelta
     from payment.model.Booking import Booking
 
     on_it = db.query(Booking).filter(Booking.schedule_id.in_(schedule_ids))
-    booked = on_it.filter(Booking.booking_status == "CONFIRMED").count()
+    booked = confirmed_on(db, *schedule_ids)
     if booked:
         return (
             f"{booked} {'booking uses' if booked == 1 else 'bookings use'} this date, so it can't be deleted. "
-            "Cancelling the trip? Use Cancel a trip. Trip is over? Edit the date and choose Finished."
+            "Cancelling the trip? Use Cancel a trip. Trip is over? Leave it: it is marked as happened by itself."
         )
     if on_it.filter(Booking.booking_status == "PENDING", Booking.created_at > datetime.utcnow() - timedelta(minutes=30)).count():
         return "Someone started paying for this date in the last 30 minutes, so it can't be deleted yet. Edit it and choose Hidden, then try again later."

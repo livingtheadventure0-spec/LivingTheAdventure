@@ -12,6 +12,7 @@ from schedule.service.service import (
     get_event_schedule_by_uuid,
     create_event_schedule,
     update_event_schedule,
+    confirmed_on,
     delete_event_schedule,
     why_not_delete,
     get_event_schedules_by_event_id,
@@ -179,6 +180,15 @@ def update_existing_event_schedule(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Schedule not found",
         )
+
+    # Cancelling a booked date needs a reason, and its customers must be told.
+    if (payload.status or "").lower() == "cancelled" and (db_schedule.status or "").lower() != "cancelled":
+        booked = confirmed_on(db, db_schedule.schedule_id)
+        if booked:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"{booked} {'booking uses' if booked == 1 else 'bookings use'} this date. Use the Cancel trip link to cancel it: you give a reason there and settle each customer.",
+            )
 
     try:
         updated = update_event_schedule(
