@@ -78,6 +78,7 @@ export function toCardEvent(raw, scheduleSummary) {
         id: raw.id,
         uuid: raw.event_id ?? raw.id,
         title: displayTitle(raw.title),
+        titleArt: raw.title_art || null,
         // Cards are tall: use the vertical poster, falling back to the cover.
         image: photo(raw.poster_vertical_3_url ? "poster_vertical_3_url" : fallbackField),
         fallbackImage: photo(fallbackField),

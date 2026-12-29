@@ -14,6 +14,7 @@ const toPoster = (item, tab) => {
         id: item.id,
         event_uuid: item.event_id,
         name: item.title,
+        titleArt: item.title_art || null,
         imageUrl: photo(wide ? "poster_horizontal_1_url" : "cover_image_url"),
         // Tall cards show the vertical poster; the cover is the fallback.
         posterUrl: photo("poster_vertical_3_url"),

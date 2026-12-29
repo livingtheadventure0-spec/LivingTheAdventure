@@ -479,6 +479,10 @@ function EventDetail() {
                     event.title
                 }
 
+                title_art={
+                    event.title_art
+                }
+
                 event_description={
                     event.short_description
                 }

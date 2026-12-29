@@ -2,12 +2,15 @@ import { useRef } from "react";
 import Spinner from "../../Spinner/Spinner";
 import useHoverDetails from "./useHoverDetails";
 import { GoPlus, GoCheck } from "react-icons/go";
+import TitleArt from "../TitleArt.jsx";
+import { useTitleArt } from "../useTitleArt.js";
 
 const WIDTHS = { small: "w-44 sm:w-72", medium: "w-52 sm:w-96", large: "w-[80vw] max-w-80 sm:w-[32rem] sm:max-w-none" };
 
 const HorizontalEventCard = ({ item, card, size = "medium", isFavourite, onToggleFavourite }) => {
     const cardRef = useRef(null);
     const title = card?.title || item.name;
+    const [art, artFailed] = useTitleArt(item.titleArt);
 
     const {
         isHovered,
@@ -70,7 +73,12 @@ const HorizontalEventCard = ({ item, card, size = "medium", isFavourite, onToggl
                     />
 
                     {/* Name on the photo (desktop; phones show it below) */}
-                    {!isHovered && (
+                    {art && (
+                        <div className={isHovered ? "lg:hidden" : ""}>
+                            <TitleArt art={art} shape="horizontal" onError={artFailed} className="p-3 lg:p-4" />
+                        </div>
+                    )}
+                    {!art && !isHovered && (
                         <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden bg-gradient-to-t from-black/85 to-transparent px-4 pb-3 pt-12 lg:block">
                             <h3 className="truncate text-base font-semibold text-white">{title}</h3>
                         </div>
@@ -86,9 +94,13 @@ const HorizontalEventCard = ({ item, card, size = "medium", isFavourite, onToggl
                     {/* Hover Content (desktop only) */}
                     {isHovered && !isLoading && (
                         <div className="absolute inset-0 hidden lg:flex flex-col justify-end p-3 z-20">
-                            <h3 className="text-sm font-semibold text-white truncate mb-0.5">
-                                {title}
-                            </h3>
+                            {art ? (
+                                <img src={art.url} alt={title} onError={artFailed} className="mb-1.5 max-h-14 max-w-[60%] self-start object-contain object-left" />
+                            ) : (
+                                <h3 className="text-sm font-semibold text-white truncate mb-0.5">
+                                    {title}
+                                </h3>
+                            )}
 
                             <p className="text-xs text-gray-300 line-clamp-2 mb-2">
                                 {details?.short_description || item.description}
@@ -120,7 +132,7 @@ const HorizontalEventCard = ({ item, card, size = "medium", isFavourite, onToggl
 
             {/* Mobile / Tablet content (always visible) */}
             <div className="mt-2 px-1 lg:hidden">
-                <h3 className="text-sm font-semibold text-white truncate">
+                <h3 className={art ? "sr-only" : "text-sm font-semibold text-white truncate"}>
                     {title}
                 </h3>
                 <p className="text-xs text-gray-400 line-clamp-2">

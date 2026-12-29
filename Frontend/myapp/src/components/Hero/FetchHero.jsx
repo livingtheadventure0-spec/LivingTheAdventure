@@ -67,6 +67,7 @@ function toBanner(item) {
         id: item.id,
         eventId: item.event_id ?? item.event_uid ?? item.uid,
         title: item.title,
+        titleArt: item.title_art || null,
         video: item.video_url,
         // Small copies for phones / fast first paint (null until they exist).
         videoMobile: item.video_mobile_url || null,

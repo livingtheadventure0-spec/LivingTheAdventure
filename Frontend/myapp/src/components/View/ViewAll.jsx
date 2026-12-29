@@ -221,6 +221,7 @@ function ViewAll({ event_type, state, tab }) {
                 id: event.id,
                 uuid: event.event_uuid ?? event.id,
                 title: displayTitle(event.title),
+                titleArt: raw.title_art || null,
                 // Cards are tall: use the vertical poster, falling back to the cover.
                 image: raw.poster_vertical_3_url || event.imageUrl || raw.poster_horizontal_1_url,
                 fallbackImage: event.imageUrl || raw.poster_horizontal_1_url || "",

@@ -20,6 +20,7 @@ async function bannersFor(heroType) {
             id: `trip-${trip.id}`,
             eventId: trip.event_id,
             title: trip.title,
+            titleArt: trip.title_art || null,
             video: trip.promo_video_url || null,
             thumbnail: trip.poster_horizontal_1_url || trip.cover_image_url,
             description: trip.short_description,

@@ -1,4 +1,4 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 from sqlalchemy import func
 from uuid import uuid4
 from typing import List, Optional
@@ -9,6 +9,7 @@ from hero.schema.schema import HeroCreate, HeroOut, HeroUpdate
 import logging
 import time
 
+from event.title_art import title_art_out
 from upload.phone_photo import phone_photo_path
 from upload.s3 import bucket, client, key_from_url, private_media_url
 
@@ -153,6 +154,8 @@ def serialize_hero_media(hero: Hero) -> dict:
     small_poster = variant_url(hero.thumbnail_image_url, SMALL_POSTER_SUFFIX)
     data["video_mobile_url"] = private_media_url(mobile_video) if _exists_in_s3(mobile_video) else None
     data["thumbnail_small_url"] = private_media_url(small_poster) if _exists_in_s3(small_poster) else None
+
+    data["title_art"] = title_art_out(object_session(hero), hero.event_id)
 
     # The banner sized for phones; made on request and kept by the CDN.
     data["photo_phone_url"] = phone_photo_path(f"heroes/{hero.id}", hero.thumbnail_image_url)

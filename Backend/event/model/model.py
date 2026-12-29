@@ -1,5 +1,6 @@
-from sqlalchemy import Column, Integer, String, Text, Boolean, DateTime, ARRAY, UUID
+from sqlalchemy import JSON, Column, Integer, String, Text, Boolean, DateTime, ARRAY, UUID
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy.orm import deferred
 from sqlalchemy.sql import func
 from database.database import Base
 import uuid
@@ -37,6 +38,8 @@ class Event(Base):
     poster_horizontal_1_url = Column(String, nullable=True)
     poster_horizontal_2_url = Column(String, nullable=True)
     poster_vertical_3_url = Column(String, nullable=True)
+    # The name as a picture; read through event/title_art.py, never with the event itself.
+    title_art_data = deferred(Column("title_art", JSON(none_as_null=True), nullable=True))
     gallery_image_urls = Column(ARRAY(String), nullable=True)
     promo_video_url = Column(String, nullable=True)
 

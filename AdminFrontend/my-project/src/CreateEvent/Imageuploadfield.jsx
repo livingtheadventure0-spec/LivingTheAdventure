@@ -94,6 +94,8 @@ export default function ImageUploadField({
     accept,
     kind = "image",
     helperText,
+    prepare = photoToWebp, // gets a picked photo ready: (file, folder) => { file, converted, note }
+    dark = false, // for white pictures with a see-through background
 }) {
     const fileInputRef = useRef(null);
     const isPhotoFolder = WEBP_FOLDERS.has(folder);
@@ -140,7 +142,7 @@ export default function ImageUploadField({
             const prepared =
                 kind === "video"
                     ? await prepareVideo(file)
-                    : await photoToWebp(file, folder);
+                    : await prepare(file, folder);
             setStage("Uploading…");
 
             const asset = await uploadFileToS3({
@@ -183,7 +185,7 @@ export default function ImageUploadField({
 
             <div className="rounded-lg border border-[#0F172A]/15 bg-white p-3 sm:p-4">
                 {value ? (
-                    <div className="mb-3 overflow-hidden rounded-lg bg-[#0F3D91]/5">
+                    <div className={`mb-3 overflow-hidden rounded-lg ${dark ? "bg-[#334155] p-4" : "bg-[#0F3D91]/5"}`}>
                         {kind === "video" ? (
                             <video
                                 src={value}

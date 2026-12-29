@@ -3,6 +3,8 @@ from uuid import UUID
 from datetime import datetime
 from pydantic import BaseModel, AnyUrl
 
+from event.title_art import TitleArt
+
 
 class HeroBase(BaseModel):
     title: Optional[str] = None
@@ -42,6 +44,7 @@ class HeroOut(HeroBase):
     thumbnail_small_url: Optional[str] = None
     # Link to, or address on this server of, the banner cropped and sized for phones.
     photo_phone_url: Optional[str] = None
+    title_art: Optional[TitleArt] = None  # the event's name as a picture, chosen on the event
     hero_id: Optional[UUID] = None
     event_id: UUID
     created_at: Optional[datetime] = None

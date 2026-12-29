@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import AnyUrl, BaseModel, ConfigDict, field_validator
 
+from event.title_art import TitleArt
+
 
 ACTIVITY_TYPES = ("water", "land", "air")
 
@@ -66,6 +68,7 @@ class EventBase(BaseModel):
     poster_horizontal_1_url: Optional[AnyUrl] = None
     poster_horizontal_2_url: Optional[AnyUrl] = None
     poster_vertical_3_url: Optional[AnyUrl] = None
+    title_art: Optional[TitleArt] = None  # the name as a picture
     gallery_image_urls: Optional[List[AnyUrl]] = None
     promo_video_url: Optional[AnyUrl] = None
 
@@ -122,6 +125,7 @@ class EventUpdate(BaseModel):
     poster_horizontal_1_url: Optional[AnyUrl] = None
     poster_horizontal_2_url: Optional[AnyUrl] = None
     poster_vertical_3_url: Optional[AnyUrl] = None
+    title_art: Optional[TitleArt] = None  # the name as a picture
     gallery_image_urls: Optional[List[AnyUrl]] = None
     promo_video_url: Optional[AnyUrl] = None
     max_participants_allowed: Optional[int] = None

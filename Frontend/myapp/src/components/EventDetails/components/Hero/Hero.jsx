@@ -1,16 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import Photo from "../../../Common/Photo.jsx";
 import { preferWebp } from "../../../Common/webp.js";
+import { placeOf, useTitleArt } from "../../../Common/useTitleArt.js";
+
+// A name picture moves the words of the banner to its chosen place (phones keep them in the middle).
+const ROW = { top: "sm:items-start", middle: "", bottom: "sm:items-end" };
+const COLUMN = { left: "sm:items-start sm:text-left", center: "", right: "sm:items-end sm:text-right" };
+const ART_SIZE = { small: "max-w-[min(70%,18rem)]", medium: "max-w-[min(85%,30rem)]", large: "max-w-[min(100%,44rem)]" };
 
 function Hero({
     promo_video,
     event_type,
     event_title,
+    title_art,
     event_description,
     event_poster,
     event_poster_phone,
 }) {
     const videoRef = useRef(null);
+    const [art, artFailed] = useTitleArt(title_art);
+    const [row, column] = art ? placeOf(art, "horizontal") : ["middle", "center"];
 
     const [minTimePassed, setMinTimePassed] = useState(false);
     const [videoReady, setVideoReady] = useState(false);
@@ -48,7 +57,7 @@ function Hero({
     }, [minTimePassed, videoReady]);
 
     return (
-        <section className="relative isolate flex min-h-[min(780px,88svh)] w-full items-center justify-center overflow-hidden bg-black px-4 py-20 sm:px-6 sm:py-24 md:min-h-[80vh] md:px-8">
+        <section className={`relative isolate flex min-h-[min(780px,88svh)] w-full items-center justify-center overflow-hidden bg-black px-4 py-20 sm:px-6 sm:py-24 md:min-h-[80vh] md:px-8 ${ROW[row]}`}>
             {/* Load the poster first; it is the immediate visual fallback. */}
             {poster && (
                 <Photo
@@ -81,16 +90,22 @@ function Hero({
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/65 via-black/45 to-black/80" />
 
             {/* Responsive content stays inside the hero at every screen width. */}
-            <div className="relative z-10 mx-auto flex w-full max-w-5xl min-w-0 flex-col items-center text-center">
+            <div className={`relative z-10 mx-auto flex w-full min-w-0 flex-col items-center text-center ${art ? "max-w-7xl" : "max-w-5xl"} ${COLUMN[column]}`}>
                 {event_type && (
                     <p className="mb-3 text-xs font-medium uppercase tracking-[0.22em] text-gray-200 sm:mb-4 sm:text-sm md:text-base">
                         {event_type}
                     </p>
                 )}
 
+                {art ? (
+                    <h1 className={`flex w-full flex-col items-center ${COLUMN[column]}`}>
+                        <img src={art.url} alt={event_title} onError={artFailed} className={`max-h-[34svh] object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.6)] ${ART_SIZE[art.horizontal?.size] || ART_SIZE.medium}`} />
+                    </h1>
+                ) : (
                 <h1 className="w-full max-w-full break-words [overflow-wrap:anywhere] font-bebas text-4xl uppercase leading-[1.05] tracking-[0.08em] text-white drop-shadow-lg sm:text-5xl sm:tracking-[0.12em] md:text-6xl lg:text-7xl">
                     {event_title}
                 </h1>
+                )}
 
                 {event_description && (
                     <p className="mt-4 w-full max-w-3xl break-words [overflow-wrap:anywhere] text-sm leading-6 tracking-wide text-gray-100/95 drop-shadow-md sm:mt-5 sm:text-base sm:leading-7 md:text-lg md:leading-8 line-clamp-5 sm:line-clamp-6">

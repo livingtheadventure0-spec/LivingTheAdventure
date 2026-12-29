@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { GoPlus, GoCheck } from "react-icons/go";
 import { useNavigate } from "react-router-dom";
+import { useTitleArt } from "../useTitleArt.js";
 
 // After this long with no mouse, touch, key or scroll, the text fades so the video can be watched.
 const IDLE_AFTER_MS = 4000;
@@ -45,6 +46,7 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
     const navigate = useNavigate();
     const initialHero = useMemo(() => heroContent[0] || null, [heroContent]);
     const [activeHero, setActiveHero] = useState(initialHero);
+    const [art, artFailed] = useTitleArt(activeHero?.titleArt);
     const [audioOn, setAudioOn] = useState(false);
     const [fade, setFade] = useState(false);
     const [videoRequested, setVideoRequested] = useState(false);
@@ -195,7 +197,15 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
               mb-3 lg:mb-4
               uppercase
             ">
-                            {activeHero.title}
+                            {art ? (
+                                <img
+                                    key={art.url}
+                                    src={art.url}
+                                    alt={activeHero.title}
+                                    onError={artFailed}
+                                    className="max-h-[18vh] max-w-[min(75vw,17rem)] object-contain object-left drop-shadow-[0_4px_14px_rgba(0,0,0,0.6)] sm:max-h-[26vh] sm:max-w-sm lg:max-w-lg"
+                                />
+                            ) : activeHero.title}
                         </h2>
 
                         {/* META */}

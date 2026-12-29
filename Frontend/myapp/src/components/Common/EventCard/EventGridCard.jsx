@@ -4,9 +4,12 @@ import { FaMapMarkerAlt, FaRegClock, FaMountain, FaRegCalendarAlt } from "react-
 import { GoPlus, GoCheck } from "react-icons/go";
 import { STATUS, formatDate, formatPrice } from "./eventCardData.js";
 import Photo from "../Photo.jsx";
+import TitleArt from "../TitleArt.jsx";
+import { useTitleArt } from "../useTitleArt.js";
 
 function EventGridCard({ event, isFavourite, onToggleFavourite }) {
     const status = STATUS[event.status];
+    const [art, artFailed] = useTitleArt(event.titleArt);
     const meta = [event.duration, event.difficulty].filter(Boolean);
 
     return (
@@ -40,6 +43,11 @@ onError={(e) => {
                     <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/50 to-transparent" />
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/70 to-transparent" />
 
+                    {/* Clear of the heart button (top right) and the status (bottom). */}
+                    {art && (
+                        <TitleArt art={art} shape="vertical" onError={artFailed} className={`p-3 pb-12 ${art.vertical?.place === "top-right" ? "pt-14" : ""}`} />
+                    )}
+
                     <span className="absolute bottom-3 left-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
                         <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} aria-hidden="true" />
                         {status.label}
@@ -47,7 +55,7 @@ onError={(e) => {
                 </div>
 
                 <div className="mt-3 px-0.5">
-                    <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug text-white transition-colors group-hover:text-gray-200">
+                    <h3 className={art ? "sr-only" : "line-clamp-2 text-[15px] font-semibold leading-snug text-white transition-colors group-hover:text-gray-200"}>
                         {event.title}
                     </h3>
                     {event.location && (
