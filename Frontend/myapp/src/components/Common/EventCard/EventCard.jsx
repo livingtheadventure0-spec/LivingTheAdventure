@@ -88,7 +88,7 @@ function EventCard({ item, card, shape = "vertical", size = "medium", favourites
                                 onError={(e) => {
                                     // Poster missing or broken: show the cover image instead.
                                     const img = e.currentTarget;
-                                    if (item.imageUrl && img.src !== item.imageUrl) { img.src = item.imageUrl; return; }
+                                    if (item.imageUrl && photo !== item.imageUrl && !img.dataset.cover) { img.dataset.cover = "1"; img.src = item.imageUrl; return; }
                                     img.style.visibility = "hidden";
                                 }}
                             />

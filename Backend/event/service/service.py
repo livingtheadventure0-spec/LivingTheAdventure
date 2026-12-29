@@ -11,6 +11,7 @@ from schedule.model.model import EventSchedule
 from event.schema.schema import EventCreate, EventOut, EventUpdate
 from event.title_art import save_title_art, title_art_out
 from upload.s3 import private_media_url
+from upload.card_photo import CARD_FIELDS, card_photo_path
 from upload.phone_photo import phone_photo_path
 from upload.webp import small_video_url, webp_url
 
@@ -188,6 +189,10 @@ def serialize_event_media(event: Event) -> dict:
 
     # The main photo sized for phones; made on request and kept by the CDN.
     data["photo_phone_url"] = phone_photo_path(f"events/{event.id}", event.poster_horizontal_1_url)
+    # Small copies for the posters on the website; also made on request.
+    small = {field: card_photo_path(event.id, which, data.get(field)) for which, field in CARD_FIELDS.items()}
+    small["title_art"] = card_photo_path(event.id, "name", (data["title_art"] or {}).get("url"))
+    data["card_urls"] = {field: link for field, link in small.items() if link}
 
     for field in _EVENT_MEDIA_FIELDS:
         data[field] = private_media_url(data.get(field))

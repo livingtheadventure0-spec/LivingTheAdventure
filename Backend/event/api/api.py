@@ -2,7 +2,7 @@ import os
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Literal
 from uuid import UUID
 from html import escape
 from urllib.parse import urlparse
@@ -21,6 +21,8 @@ from schedule.model.model import EventSchedule
 from schedule.service.service import get_event_schedules_by_event_id, why_not_delete
 from seo.body import event_body, event_breadcrumbs, fill_root
 from website_tabs.api import added_tabs
+from event.title_art import title_art_out
+from upload.card_photo import CARD_FIELDS, card_photo_response
 from upload.phone_photo import phone_photo_response
 from upload.s3 import bucket, client, key_from_url
 
@@ -269,6 +271,15 @@ def event_phone_photo(event_id: int, db: Session = Depends(get_db)):
     """The trip page's main photo, cropped and sized for phones (100 KB instead of 600)."""
     event = _published_event_or_404(db, event_id)
     return phone_photo_response(event.poster_horizontal_1_url)
+
+
+@router.get("/{event_id}/card/{which}.webp", include_in_schema=False)
+def event_card_photo(event_id: int, which: Literal["tall", "wide", "cover", "name"], db: Session = Depends(get_db)):
+    """A small copy of a poster, the cover or the name picture (about 100 KB instead of 600)."""
+    event = _published_event_or_404(db, event_id)
+    if which == "name":
+        return card_photo_response((title_art_out(db, event.event_id) or {}).get("url"), name=True)
+    return card_photo_response(getattr(event, CARD_FIELDS[which]))
 
 
 @router.get("/share/{event_id}", response_class=HTMLResponse, include_in_schema=False)

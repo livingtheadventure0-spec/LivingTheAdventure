@@ -2,7 +2,7 @@
 import axios from "axios";
 import { apiUrl } from "../../../api/config.js";
 import { peek, shared } from "../../../api/shared.js";
-import { preferWebp } from "../webp.js";
+import { preferSmall, preferWebp } from "../webp.js";
 import { bookingClosed } from "../../../utils/bookingWindow.js";
 
 // Booking status shown on each card, in the order the page lists them.
@@ -69,15 +69,17 @@ export function formatDuration(days, nights) {
     return `${d} ${d === 1 ? "Day" : "Days"}`;
 }
 
+const smallCopy = (raw, field) => (raw.card_urls?.[field] ? apiUrl(raw.card_urls[field]) : null);
+
 /** Turn an event from the API into the poster EventCard shows. `shape`: the direction chosen for its tab. */
 export function toPoster(raw, shape = "vertical") {
-    const photo = (field) => preferWebp(raw[field], raw.webp_urls?.[field]);
+    const photo = (field) => preferSmall(preferWebp(raw[field], raw.webp_urls?.[field]), smallCopy(raw, field));
     const wide = (shape === "horizontal" || !raw.cover_image_url) && raw.poster_horizontal_1_url;
     return {
         id: raw.id,
         event_uuid: raw.event_id ?? raw.id,
         name: raw.title,
-        titleArt: raw.title_art || null,
+        titleArt: raw.title_art ? { ...raw.title_art, small: smallCopy(raw, "title_art") } : null,
         imageUrl: photo(wide ? "poster_horizontal_1_url" : "cover_image_url"),
         // Tall cards show the vertical poster; the photo above is the fallback.
         posterUrl: photo("poster_vertical_3_url"),
