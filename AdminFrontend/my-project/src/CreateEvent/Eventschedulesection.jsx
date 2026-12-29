@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import API from "../api";
 import TagListInput from "./Taglistinput";
-import DayNoteInput from "./DayNoteInput";
+import NoteInput from "./NoteInput";
 
 /**
  * Schedule = one departure date of an event.
@@ -691,7 +691,7 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null, initial = n
                             <div className="space-y-3">
                                 <input value={day.title || ""} onChange={(event) => setItinerary(days.map((item, dayIndex) => dayIndex === index ? { ...item, title: event.target.value } : item))} placeholder="Day title (e.g. Trek begins)" className={inputClass} />
                                 <textarea value={day.description || ""} onChange={(event) => setItinerary(days.map((item, dayIndex) => dayIndex === index ? { ...item, description: event.target.value } : item))} placeholder="Timings, activities, meals and travel for this day..." className={textareaClass} />
-                                <DayNoteInput day={index + 1} value={day.note} onChange={(note) => setItinerary(days.map((item, dayIndex) => dayIndex === index ? { ...item, note } : item))} />
+                                <NoteInput label={`Note for day ${index + 1}`} placeholder="Carry a torch, the trek starts in the dark." value={day.note} onChange={(note) => setItinerary(days.map((item, dayIndex) => dayIndex === index ? { ...item, note } : item))} />
                             </div>
                         </div>
                     ))}

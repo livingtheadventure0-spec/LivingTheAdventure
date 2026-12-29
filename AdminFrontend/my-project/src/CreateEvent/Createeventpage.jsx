@@ -6,7 +6,7 @@ import Navbar from "../components/Navbar/NavBar";
 import ImageUploadField from "./Imageuploadfield";
 import GalleryUploadField from "./Galleryuploadfield";
 import TagListInput from "./Taglistinput";
-import DayNoteInput from "./DayNoteInput";
+import NoteInput from "./NoteInput";
 import TitleArtPicker from "./TitleArtPicker";
 import { EMPTY_TITLE_ART, titleArtToSave } from "./titleArt";
 import WebsiteFiltersPicker from "./WebsiteFiltersPicker";
@@ -68,6 +68,7 @@ const EMPTY_FORM = {
     safety_guidelines_text: "",
     cancellation_policy_text: "",
     things_to_carry_text: "",
+    general_note: "",
     seo_tags: [],
     seo_title: "",
     seo_description: "",
@@ -653,7 +654,7 @@ export default function CreateEventPage() {
                                         <div className="space-y-3">
                                             <input value={day.title} onChange={(event) => updateDay(index, "title", event.target.value)} placeholder="Day title, e.g. Base village to summit" className={inputClass} />
                                             <textarea value={day.description} onChange={(event) => updateDay(index, "description", event.target.value)} placeholder="Times, activities, meals and travel for this day…" className={textareaClass} />
-                                            <DayNoteInput day={index + 1} value={day.note} onChange={(note) => updateDay(index, "note", note)} />
+                                            <NoteInput label={`Note for day ${index + 1}`} placeholder="Carry a torch, the trek starts in the dark." value={day.note} onChange={(note) => updateDay(index, "note", note)} />
                                         </div>
                                     </div>
                                 ))}
@@ -664,6 +665,13 @@ export default function CreateEventPage() {
                                 >
                                     + Add another day
                                 </button>
+                                <NoteInput
+                                    label="General note for the whole event"
+                                    placeholder="Carry your ID card. Timings can change with weather and traffic."
+                                    rows={3}
+                                    value={form.general_note}
+                                    onChange={(general_note) => setForm((current) => ({ ...current, general_note }))}
+                                />
                             </div>
                         </Field>
                         <Field full hint="Short selling points. Type one and press Enter.">
