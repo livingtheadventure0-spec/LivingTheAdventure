@@ -1,4 +1,4 @@
-import { placeOf } from "./useTitleArt.js";
+import { adjustStyles, placeOf } from "./useTitleArt.js";
 
 // The event's name as a picture (a see-through PNG), placed on a poster the way
 // the team chose in the admin. The same places and sizes as in
@@ -14,16 +14,19 @@ const SHADE = { top: "bg-gradient-to-b from-black/60 to-transparent to-50%", mid
 /** The picture over a poster. `className`: room to keep free for other things on the poster. */
 export default function TitleArt({ art, shape, onError, className = "p-3" }) {
     const [row, column] = placeOf(art, shape);
+    const styles = adjustStyles(art[shape], row, column);
     return (
-        <div className={`pointer-events-none absolute inset-0 ${SHADE[row]}`}>
-            <div className={`flex h-full w-full ${ROW[row]} ${COLUMN[column]} ${className}`}>
+        <div className="pointer-events-none absolute inset-0">
+            <div className={`absolute inset-0 ${SHADE[row]}`} style={styles.shade} />
+            <div style={styles.move} className={`relative flex h-full w-full ${ROW[row]} ${COLUMN[column]} ${className}`}>
                 <img
                     src={art.url}
                     alt=""
                     loading="lazy"
                     decoding="async"
                     onError={onError}
-                    className={`object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] ${SIZE[shape][art[shape]?.size] || SIZE[shape].medium}`}
+                    style={styles.picture}
+                    className={`object-contain ${SIZE[shape][art[shape]?.size] || SIZE[shape].medium}`}
                 />
             </div>
         </div>

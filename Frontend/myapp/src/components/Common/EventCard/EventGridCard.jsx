@@ -5,7 +5,7 @@ import { GoPlus, GoCheck } from "react-icons/go";
 import { STATUS, formatDate, formatPrice } from "./eventCardData.js";
 import Photo from "../Photo.jsx";
 import TitleArt from "../TitleArt.jsx";
-import { useTitleArt } from "../useTitleArt.js";
+import { reachesTopRight, useTitleArt } from "../useTitleArt.js";
 
 function EventGridCard({ event, isFavourite, onToggleFavourite }) {
     const status = STATUS[event.status];
@@ -45,7 +45,7 @@ onError={(e) => {
 
                     {/* Clear of the heart button (top right) and the status (bottom). */}
                     {art && (
-                        <TitleArt art={art} shape="vertical" onError={artFailed} className={`p-3 pb-12 ${art.vertical?.place === "top-right" ? "pt-14" : ""}`} />
+                        <TitleArt art={art} shape="vertical" onError={artFailed} className={`p-3 pb-12 ${reachesTopRight(art) ? "pt-14" : ""}`} />
                     )}
 
                     <span className="absolute bottom-3 left-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">

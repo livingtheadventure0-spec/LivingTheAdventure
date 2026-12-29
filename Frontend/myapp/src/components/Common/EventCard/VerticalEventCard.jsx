@@ -4,7 +4,7 @@ import { FaArrowRight, FaMapMarkerAlt, FaMountain, FaRegCalendarAlt, FaRegClock 
 import { STATUS, displayTitle, formatDate, formatPrice } from "./eventCardData.js";
 import Photo from "../Photo.jsx";
 import TitleArt from "../TitleArt.jsx";
-import { placeOf, useTitleArt } from "../useTitleArt.js";
+import { placeOf, reachesTopRight, useTitleArt } from "../useTitleArt.js";
 
 /**
  * Home page poster card. On desktop, hovering lifts the card, slowly zooms the
@@ -74,7 +74,7 @@ function VerticalEventCard({ item, card, size = "medium", isFavourite, onToggleF
                                     art={art}
                                     shape="vertical"
                                     onError={artFailed}
-                                    className={`p-3 ${posterMeta && artAtBottom ? "pb-8 lg:pb-3" : ""} ${isFavourite && art.vertical?.place === "top-right" ? "lg:pt-12" : ""}`}
+                                    className={`p-3 ${posterMeta && artAtBottom ? "pb-8 lg:pb-3" : ""} ${isFavourite && reachesTopRight(art) ? "lg:pt-12" : ""}`}
                                 />
                             </div>
                         )}

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from admin.service.access import require_area
 from database.database import get_db
 from upload.model import MediaAsset
-from upload.s3 import bucket, client, public_url, read_url
+from upload.s3 import bucket, client, media_cdn_url, private_media_url, public_url, read_url
 from upload.webp import CACHE_CONTROL as WEBP_CACHE_CONTROL, _plain_key, known_webp_keys, remember_webp, to_webp, wants_webp, webp_key
 
 logger = logging.getLogger(__name__)
@@ -63,6 +63,7 @@ PRESIGNED_URL_TTL_SECONDS = 900
 
 def serialize_asset(asset: MediaAsset) -> dict:
     """Convert a database media record into the API response shape."""
+    url = public_url(asset.s3_key)
     return {
         "id": asset.id,
         "name": asset.name,
@@ -71,7 +72,8 @@ def serialize_asset(asset: MediaAsset) -> dict:
         "content_type": asset.content_type,
         "size_bytes": asset.size_bytes,
         "filename": asset.s3_key,
-        "url": public_url(asset.s3_key),
+        # The bucket is private: the CloudFront address is the one the admin can preview.
+        "url": private_media_url(url) if media_cdn_url() else url,
         "preview_url": read_url(asset.s3_key),
     }
 

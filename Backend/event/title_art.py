@@ -7,7 +7,7 @@ website goes back to it when the picture is switched off or cannot load.
 import logging
 from typing import Literal, Optional
 
-from pydantic import AnyUrl, BaseModel
+from pydantic import AnyUrl, BaseModel, Field
 from sqlalchemy.orm import Session
 
 from event.model.model import Event
@@ -28,6 +28,12 @@ class Spot(BaseModel):
     """Where the picture sits on a poster, and how big it is."""
     place: Place = "bottom-center"
     size: Literal["small", "medium", "large"] = "medium"
+    # Fine changes on top of the place and size.
+    scale: int = Field(100, ge=50, le=200)  # % of the chosen size
+    x: int = Field(0, ge=-50, le=50)  # % of the poster's width; minus = left
+    y: int = Field(0, ge=-50, le=50)  # % of the poster's height; minus = up
+    shadow: int = Field(50, ge=0, le=100)  # around the letters
+    shade: int = Field(100, ge=0, le=100)  # darkness of the photo behind the name
 
 
 class TitleArt(BaseModel):
