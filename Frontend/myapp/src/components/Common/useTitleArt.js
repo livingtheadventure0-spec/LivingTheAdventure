@@ -27,11 +27,12 @@ export function adjustStyles(spot, row, column) {
     };
 }
 
-/** Would a name at the top of a vertical poster run under the button in its top right corner (from `edge` of the width)? */
-export function reachesTopRight(art, edge = 0.8) {
-    const [row, column] = placeOf(art, "vertical");
-    const { size, scale, x } = { ...ADJUST, size: "medium", ...art.vertical };
-    const width = ({ small: 0.55, medium: 0.78, large: 1 }[size] * scale) / 100;
+/** Would a name at the top of a poster run under the button in its top right corner (from `edge` of the width)? */
+export function reachesTopRight(art, shape, edge = 0.8) {
+    const [row, column] = placeOf(art, shape);
+    const { size, scale, x } = { ...ADJUST, size: "medium", ...art[shape] };
+    const widths = shape === "horizontal" ? { small: 0.32, medium: 0.48, large: 0.68 } : { small: 0.55, medium: 0.78, large: 1 };
+    const width = (widths[size] * scale) / 100;
     const end = { left: width, center: 0.5 + width / 2, right: 1 }[column] + x / 100;
     return row === "top" && end > edge;
 }
@@ -45,7 +46,7 @@ function placeIn(poster, element) {
 
 /**
  * Works out how the name picture gets from its place on the poster to `target`, its place
- * above the details, and leaves the answer on the poster for the GLIDE classes below.
+ * above the details, and leaves the answer on the poster for GLIDE_ON_HOVER below.
  */
 export function aimName(poster, picture, target, spot) {
     if (!poster || !picture?.offsetWidth || !target?.offsetWidth) return;
@@ -62,7 +63,5 @@ export function aimName(poster, picture, target, spot) {
     poster.style.setProperty("--name-size", size / (scale / 100));
 }
 
-/** Classes for the name picture: how it moves, and where to (when the card is hovered / when `true`). */
-export const GLIDE = "transition-[translate,scale] duration-500 ease-in-out motion-reduce:transition-none";
-export const GLIDE_ON_HOVER = `${GLIDE} lg:group-hover/card:[scale:var(--name-size)] lg:group-hover/card:[translate:var(--name-x)_var(--name-y)]`;
-export const GLIDED = `${GLIDE} lg:[scale:var(--name-size)] lg:[translate:var(--name-x)_var(--name-y)]`;
+/** Classes that move the name picture there while the card (`group/card`) is hovered. */
+export const GLIDE_ON_HOVER = "transition-[translate,scale] duration-500 ease-in-out motion-reduce:transition-none lg:group-hover/card:[scale:var(--name-size)] lg:group-hover/card:[translate:var(--name-x)_var(--name-y)]";
