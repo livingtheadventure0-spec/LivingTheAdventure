@@ -21,7 +21,7 @@ export default function TagListInput({ label, values, onChange, placeholder }) {
 
     return (
         <div>
-            <label className="block text-xs font-medium tracking-wide text-[#5B6475] uppercase mb-2">
+            <label className="block text-sm font-medium text-[#0F172A] mb-2">
                 {label}
             </label>
 
@@ -36,12 +36,12 @@ export default function TagListInput({ label, values, onChange, placeholder }) {
                         }
                     }}
                     placeholder={placeholder}
-                    className="flex-1 bg-white border border-[#0F172A]/12 rounded-xl px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#5B6475]/50 outline-none focus:border-[#1E4FB4] transition-colors"
+                    className="flex-1 bg-white border border-[#E3E8F0] rounded-xl px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#5B6475] outline-none focus:border-[#1E4FB4] transition-colors"
                 />
                 <button
                     type="button"
                     onClick={add}
-                    className="px-4 text-sm font-medium text-[#0F172A] border border-[#0F172A]/15 rounded-xl hover:border-[#1E4FB4] hover:text-[#1E4FB4] transition-colors"
+                    className="px-4 text-sm font-medium text-[#0F172A] border border-[#E3E8F0] rounded-xl hover:border-[#1E4FB4] hover:text-[#1E4FB4] transition-colors"
                 >
                     Add
                 </button>
@@ -58,7 +58,7 @@ export default function TagListInput({ label, values, onChange, placeholder }) {
                             <button
                                 type="button"
                                 onClick={() => removeAt(i)}
-                                className="text-[#5B6475] hover:text-[#C2362F]"
+                                className="text-[#5B6475] hover:text-[#B42318]"
                                 aria-label={`Remove ${v}`}
                             >
                                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">

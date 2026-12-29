@@ -55,8 +55,8 @@ export default function WebsiteFiltersPicker({ eventType, filterTags, activityTy
                 <div key={g.id}>
                     <p className="mb-2 text-xs font-medium text-[#5B6475]">
                         {g.name}
-                        {!g.visible && <span className="ml-1.5 text-[#94A3B8]">(hidden on website)</span>}
-                        {g.match_pickup_city && <span className="ml-1.5 text-[#94A3B8]">· pickup cities match automatically</span>}
+                        {!g.visible && <span className="ml-1.5 text-[#5B6475]">(hidden on website)</span>}
+                        {g.match_pickup_city && <span className="ml-1.5 text-[#5B6475]">· pickup cities match automatically</span>}
                     </p>
                     <div className="flex flex-wrap gap-2" role="group" aria-label={g.name}>
                         {g.options.map((o) => {

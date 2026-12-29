@@ -156,7 +156,7 @@ export default function ImageUploadField({
 
             const sizes = prepared.converted
                 ? `Saved as ${prepared.file.type === "image/webp" ? "WebP" : "JPG"}: ${formatFileSize(file.size)} → ${formatFileSize(prepared.file.size)}, same picture size.`
-                : `Uploaded ${formatFileSize(prepared.file.size)} to S3.`;
+                : `Uploaded ${formatFileSize(prepared.file.size)}.`;
             setSuccessMessage(
                 asset.reused
                     ? "This file already exists. The existing asset was reused."
@@ -179,11 +179,11 @@ export default function ImageUploadField({
 
     return (
         <div className="min-w-0">
-            <label className="mb-2 block text-xs font-semibold uppercase tracking-[.12em] text-[#5B6475]">
+            <label className="mb-2 block text-sm font-medium text-[#0F172A]">
                 {label}
             </label>
 
-            <div className="rounded-lg border border-[#0F172A]/15 bg-white p-3 sm:p-4">
+            <div className="rounded-lg border border-[#E3E8F0] bg-white p-3 sm:p-4">
                 {value ? (
                     <div className={`mb-3 overflow-hidden rounded-lg ${dark ? "bg-[#334155] p-4" : "bg-[#0F3D91]/5"}`}>
                         {kind === "video" ? (
@@ -201,34 +201,17 @@ export default function ImageUploadField({
                         )}
                     </div>
                 ) : (
-                    <div className="mb-3 flex min-h-24 flex-col items-center justify-center rounded-lg border border-dashed border-[#0F172A]/20 bg-[#F3F6FB]/50 px-3 py-5 text-center">
+                    <div className="mb-3 flex min-h-24 flex-col items-center justify-center rounded-lg border border-dashed border-[#E3E8F0] bg-[#F3F6FB]/50 px-3 py-5 text-center">
                         <span className="text-sm font-medium text-[#0F172A]">
-                            No {kind} selected
+                            No {kind === "video" ? "video" : "photo"} yet
                         </span>
                         <span className="mt-1 text-xs text-[#5B6475]">
-                            Select a file to upload directly to S3
+                            It uploads as soon as you choose it
                         </span>
                     </div>
                 )}
 
-                <div className="grid gap-2 sm:grid-cols-2">
-                    <input
-                        value={name}
-                        onChange={(event) => setName(event.target.value)}
-                        className="min-w-0 rounded-lg border border-[#0F172A]/15 px-3 py-2 text-sm outline-none focus:border-[#1E4FB4]"
-                        placeholder="Media name (optional)"
-                        aria-label="Media name"
-                    />
-                    <input
-                        value={tags}
-                        onChange={(event) => setTags(event.target.value)}
-                        className="min-w-0 rounded-lg border border-[#0F172A]/15 px-3 py-2 text-sm outline-none focus:border-[#1E4FB4]"
-                        placeholder="Tags, comma-separated"
-                        aria-label="Media tags"
-                    />
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <label
                         className={`inline-flex cursor-pointer items-center rounded-lg bg-[#0F3D91] px-3 py-2 text-sm font-medium text-white transition hover:bg-[#1E4FB4] ${isUploading ? "pointer-events-none opacity-50" : ""}`}
                     >
@@ -236,7 +219,7 @@ export default function ImageUploadField({
                             ? stage || "Uploading…"
                             : value
                               ? "Replace file"
-                              : `Upload ${kind}`}
+                              : `Upload ${kind === "video" ? "video" : "photo"}`}
 
                         <input
                             ref={fileInputRef}
@@ -253,7 +236,7 @@ export default function ImageUploadField({
                             type="button"
                             disabled={isUploading}
                             onClick={handleRemove}
-                            className="rounded-lg border border-[#0F172A]/20 px-3 py-2 text-sm text-[#0F172A] transition hover:border-[#C2362F] hover:text-[#C2362F] disabled:opacity-50"
+                            className="rounded-lg border border-[#E3E8F0] px-3 py-2 text-sm text-[#0F172A] transition hover:border-[#B42318] hover:text-[#B42318] disabled:opacity-50"
                         >
                             Remove
                         </button>
@@ -264,6 +247,26 @@ export default function ImageUploadField({
                     </span>
                 </div>
 
+                <details className="mt-3">
+                    <summary className="cursor-pointer text-sm text-[#5B6475]">Name and tags (optional)</summary>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        <input
+                            value={name}
+                            onChange={(event) => setName(event.target.value)}
+                            className="min-w-0 rounded-lg border border-[#E3E8F0] px-3 py-2 text-sm outline-none focus:border-[#1E4FB4]"
+                            placeholder="Media name (optional)"
+                            aria-label="Media name"
+                        />
+                        <input
+                            value={tags}
+                            onChange={(event) => setTags(event.target.value)}
+                            className="min-w-0 rounded-lg border border-[#E3E8F0] px-3 py-2 text-sm outline-none focus:border-[#1E4FB4]"
+                            placeholder="Tags, comma-separated"
+                            aria-label="Media tags"
+                        />
+                    </div>
+                </details>
+
                 {helperText && (
                     <p className="mt-2 text-xs text-[#5B6475]">
                         {helperText}
@@ -273,7 +276,7 @@ export default function ImageUploadField({
                 {errorMessage && (
                     <p
                         role="alert"
-                        className="mt-2 rounded-lg bg-[#C2362F]/10 p-2 text-sm text-[#C2362F]"
+                        className="mt-2 rounded-lg bg-[#FDECEA] p-2 text-sm text-[#B42318]"
                     >
                         {errorMessage}
                     </p>
@@ -282,7 +285,7 @@ export default function ImageUploadField({
                 {successMessage && (
                     <p
                         role="status"
-                        className="mt-2 rounded-lg bg-[#15803D]/10 p-2 text-sm text-[#15803D]"
+                        className="mt-2 rounded-lg bg-[#E9F6EF] p-2 text-sm text-[#15803D]"
                     >
                         {successMessage}
                     </p>

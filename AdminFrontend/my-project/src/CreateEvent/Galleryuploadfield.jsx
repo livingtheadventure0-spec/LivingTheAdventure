@@ -158,16 +158,16 @@ export default function GalleryUploadField({
 
     return (
         <div>
-            <label className="mb-2 block text-xs font-semibold uppercase tracking-[.12em] text-[#5B6475]">
+            <label className="mb-2 block text-sm font-medium text-[#0F172A]">
                 {label}
             </label>
 
-            <div className="rounded-lg border border-[#0F172A]/15 bg-white p-3 sm:p-4">
+            <div className="rounded-lg border border-[#E3E8F0] bg-white p-3 sm:p-4">
                 <div className="flex flex-wrap gap-3">
                     {values.map((url, index) => (
                         <div
                             key={`${url}-${index}`}
-                            className="group relative h-24 w-24 overflow-hidden rounded-lg border border-[#0F172A]/10"
+                            className="group relative h-24 w-24 overflow-hidden rounded-lg border border-[#E3E8F0]"
                         >
                             <img
                                 src={url}
@@ -178,7 +178,7 @@ export default function GalleryUploadField({
                                 type="button"
                                 onClick={() => removeImage(index)}
                                 aria-label={`Remove gallery image ${index + 1}`}
-                                className="absolute right-1 top-1 rounded-lg bg-[#0F3D91]/85 px-2 py-1 text-xs text-white transition hover:bg-[#C2362F]"
+                                className="absolute right-1 top-1 rounded-lg bg-[#0F3D91]/85 px-2 py-1 text-xs text-white transition hover:bg-[#B42318]"
                             >
                                 Remove
                             </button>
@@ -186,7 +186,7 @@ export default function GalleryUploadField({
                     ))}
 
                     <label
-                        className={`flex h-24 w-32 flex-col items-center justify-center rounded-lg border border-dashed border-[#0F172A]/25 bg-[#F3F6FB]/50 text-center transition hover:border-[#1E4FB4] ${isUploading ? "pointer-events-none opacity-60" : "cursor-pointer"}`}
+                        className={`flex h-24 w-32 flex-col items-center justify-center rounded-lg border border-dashed border-[#E3E8F0] bg-[#F3F6FB]/50 text-center transition hover:border-[#1E4FB4] ${isUploading ? "pointer-events-none opacity-60" : "cursor-pointer"}`}
                     >
                         <span className="text-sm font-semibold text-[#0F172A]">
                             {isUploading ? `Uploading ${progress}` : "+ Add images"}
@@ -214,7 +214,7 @@ export default function GalleryUploadField({
                 {errorMessage && (
                     <p
                         role="alert"
-                        className="mt-2 rounded-lg bg-[#C2362F]/10 p-2 text-sm text-[#C2362F]"
+                        className="mt-2 rounded-lg bg-[#FDECEA] p-2 text-sm text-[#B42318]"
                     >
                         {errorMessage}
                     </p>
@@ -223,14 +223,14 @@ export default function GalleryUploadField({
                 {successMessage && (
                     <p
                         role="status"
-                        className="mt-2 rounded-lg bg-[#15803D]/10 p-2 text-sm text-[#15803D]"
+                        className="mt-2 rounded-lg bg-[#E9F6EF] p-2 text-sm text-[#15803D]"
                     >
                         {successMessage}
                     </p>
                 )}
 
                 <p className="mt-2 text-xs text-[#5B6475]">
-                    Images upload directly to S3 · Maximum 100 MB per file
+                    Photos upload as soon as you choose them. Up to 100 MB each.
                 </p>
             </div>
         </div>

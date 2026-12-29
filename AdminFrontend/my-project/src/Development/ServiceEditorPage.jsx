@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Eye, FileText, Save } from "lucide-react";
 import API from "../api";
-import Navbar from "../components/Navbar/NavBar";
 import { C, btn, errorText, inputStyle, labelStyle } from "../components/adminUi";
+import { Loading, Page, Problem } from "../components/page";
 import GalleryUploadField from "../CreateEvent/Galleryuploadfield";
 import ImageUploadField from "../CreateEvent/Imageuploadfield";
 import { Block, Repeater, Switch, TextField, TwoLanguages, editorCss } from "./editorParts";
@@ -42,7 +42,7 @@ function Editor({ id }) {
   const [saved, setSaved] = useState(id ? null : EMPTY);
   const [marathi, setMarathi] = useState(false);
   const [busy, setBusy] = useState("");
-  const [message, setMessage] = useState(null); // { ok, text }
+  const [message, setMessage] = useState(useLocation().state?.message || null); // { ok, text }; a new service brings its "Saved" along
 
   useEffect(() => {
     if (!id) return undefined;
@@ -76,8 +76,9 @@ function Editor({ id }) {
       const { data } = id ? await API.put(`/services/${id}`, toPayload(service)) : await API.post("/services", toPayload(service));
       setService(data);
       setSaved(data);
-      setMessage({ ok: true, text: data.status === "published" ? "Saved. Wait about 5 minutes, then refresh the website page to see it." : "Saved as a draft. Visitors can't see it yet." });
-      if (!id) navigate(`/admin/development/${data.id}`, { replace: true });
+      const done = { ok: true, text: data.status === "published" ? "Saved. Wait about 5 minutes, then refresh the website page to see it." : "Saved as a draft. Visitors can't see it yet." };
+      setMessage(done);
+      if (!id) navigate(`/admin/development/${data.id}`, { replace: true, state: { message: done } });
     } catch (err) {
       setMessage({ ok: false, text: errorText(err, "Couldn't save. Please try again.") });
     } finally {
@@ -115,15 +116,11 @@ function Editor({ id }) {
 
   const two = { marathi };
   return (
-    <div style={{ background: "var(--bk-cream)", minHeight: "100vh", fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", color: C.ink }}>
-      <Navbar />
-      <style>{editorCss}</style>
-      <main style={{ padding: "clamp(16px, 3vw, 42px)", maxWidth: 900, margin: "0 auto" }}>
-        <Link to="/admin/development" onClick={(e) => { if (dirty && !window.confirm("Leave without saving your changes?")) e.preventDefault(); }} style={{ display: "inline-flex", alignItems: "center", gap: 6, color: C.muted, fontSize: 13, textDecoration: "none", marginBottom: 10 }}><ArrowLeft size={14} /> Development</Link>
-        <h1 style={{ fontSize: "clamp(24px,3.5vw,34px)", margin: "0 0 18px", fontWeight: 600 }}>{id ? saved?.name || "Service" : "Add service"}</h1>
-
-        {!service && !message && <p style={{ color: C.muted }}>Loading…</p>}
-        {!service && message && <p role="alert" style={{ color: C.red }}>{message.text}</p>}
+    <Page narrow title={id ? saved?.name || "Service" : "Add service"} text="Fill the parts you need. Visitors see the page only after you turn on Published."
+      back={<Link to="/admin/development" onClick={(e) => { if (dirty && !window.confirm("Leave without saving your changes?")) e.preventDefault(); }} className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-[#1E4FB4] hover:underline"><ArrowLeft size={16} aria-hidden="true" /> Development</Link>}>
+        <style>{editorCss}</style>
+        {!service && !message && <Loading />}
+        {!service && message && <Problem>{message.text}</Problem>}
         {service && (
           <form onSubmit={save}>
             <Block title="Name and introduction">
@@ -220,7 +217,6 @@ function Editor({ id }) {
             </div>
           </form>
         )}
-      </main>
-    </div>
+    </Page>
   );
 }
