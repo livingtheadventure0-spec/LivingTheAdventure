@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 import API from "../api";
 import { forgetEvents } from "../utils/sharedData";
-import Navbar from "../components/Navbar/NavBar";
+import { errorText } from "../components/adminUi";
+import { Loading, Page, Problem } from "../components/page";
 import ImageUploadField from "./Imageuploadfield";
 import GalleryUploadField from "./Galleryuploadfield";
 import TagListInput from "./Taglistinput";
@@ -124,9 +126,17 @@ const STATUS_CHOICES = [
     { value: "archived", label: "Archived", hint: "Hidden. Kept for records." },
 ];
 
+const STEPS = ["Basics", "Where it shows", "Details", "Photos", "Day plan", "Included", "Rules", "Google"];
+const jump = (step) => (event) => {
+    event.preventDefault();
+    const box = document.getElementById(`step-${step}`);
+    if (box?.tagName === "DETAILS") box.open = true;
+    box?.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
 function Section({ step, title, description, children, optional }) {
     return (
-        <section className="mb-5 rounded-3xl border border-[#E3E8F0] bg-white p-6 shadow-sm md:p-7">
+        <section id={`step-${step}`} className="mb-5 scroll-mt-20 rounded-2xl border border-[#E3E8F0] bg-white p-4 sm:p-6">
             <div className="mb-5 flex items-start gap-3">
                 {step && (
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EAF0FB] text-sm font-semibold text-[#0F3D91]">
@@ -134,7 +144,7 @@ function Section({ step, title, description, children, optional }) {
                     </span>
                 )}
                 <div>
-                    <h3 className="flex flex-wrap items-center gap-2 text-lg font-serif text-[#0F172A]">
+                    <h3 className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight text-[#0F172A]">
                         {title}
                         {optional && (
                             <span className="rounded-full bg-[#F3F6FB] px-2 py-0.5 text-[11px] font-medium text-[#5B6475]">Optional</span>
@@ -154,7 +164,7 @@ function Field({ label, hint, required, full, children }) {
             {label && (
                 <label className="mb-2 block text-sm font-medium text-[#0F172A]">
                     {label}
-                    {required && <span className="ml-0.5 text-[#C2362F]">*</span>}
+                    {required && <span className="ml-0.5 text-[#B42318]">*</span>}
                 </label>
             )}
             {children}
@@ -202,7 +212,7 @@ function MediaField({ hint, ...props }) {
 }
 
 const inputClass =
-    "w-full rounded-xl border border-[#E3E8F0] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#5B6475]/60 outline-none transition focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10";
+    "w-full rounded-xl border border-[#E3E8F0] bg-white px-3.5 py-2.5 text-base text-[#0F172A] sm:text-sm placeholder:text-[#5B6475] outline-none transition focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10";
 const textareaClass = inputClass + " resize-y min-h-[96px]";
 
 export default function CreateEventPage() {
@@ -291,12 +301,12 @@ export default function CreateEventPage() {
         setError("");
         if (!form.event_type) {
             setError("Choose an event type in step 1, so the website knows which page to list it on.");
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            document.getElementById("step-1")?.scrollIntoView({ behavior: "smooth", block: "start" });
             return;
         }
         if (form.title_art.show === "image" && !form.title_art.url) {
             setError("You chose to show the name as a PNG picture. Upload the PNG in step 4, or choose Text.");
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            document.getElementById("step-4")?.scrollIntoView({ behavior: "smooth", block: "start" });
             return;
         }
         setSubmitting(true);
@@ -338,10 +348,7 @@ export default function CreateEventPage() {
                 { replace: true }
             );
         } catch (err) {
-            setError(
-                err.response?.data?.message ||
-                "Couldn't create the event. Check the required fields and try again."
-            );
+            setError(errorText(err, "Couldn't save the event. Check the boxes marked * and try again."));
             setSubmitting(false);
         }
     };
@@ -377,32 +384,19 @@ export default function CreateEventPage() {
         itinerary: current.itinerary.map((item, i) => (i === index ? { ...item, [key]: value } : item)),
     }));
 
+    const backTo = isEditing ? `/admin/events/${eventId}` : "/admin/home";
+    const back = <Link to={backTo} className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-[#1E4FB4] hover:underline"><ArrowLeft size={16} aria-hidden="true" /> {isEditing ? "Back to the event" : "All events"}</Link>;
+
     return (
-        <div className="min-h-screen bg-[#F3F6FB]">
-            <Navbar />
-
-            <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:py-10">
-                <div className="mb-6">
-                    <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.3em] text-[#1E4FB4]">
-                        Basecamp
-                    </p>
-                    <h1 className="text-3xl font-serif text-[#0F172A]">{isEditing ? "Edit event" : "New event"}</h1>
-                    <p className="mt-2 max-w-2xl text-sm leading-6 text-[#5B6475]">
-                        Fill the steps from top to bottom. Fields marked <span className="text-[#C2362F]">*</span> are
-                        required. Each box says where it shows on the website. Dates and prices are added after
-                        saving, on the event page under <strong className="font-semibold text-[#0F172A]">Schedule</strong>.
-                    </p>
-                </div>
-
-                {error && (
-                    <div className="mb-6 rounded-2xl border border-[#F5C2BD] bg-[#FDE7E5] px-4 py-3">
-                        <p className="text-sm text-[#B42318]">{error}</p>
-                    </div>
+        <Page title={isEditing ? "Edit event" : "New event"} narrow back={back}
+            text={isEditing ? form.title || "Loading…" : "Fill the steps from top to bottom. You add dates and prices after saving, on the event's own page."}>
+                {loadingEvent || (isEditing && !eventRecordId) ? <Problem>{error}</Problem> : (
+                    <nav aria-label="Steps" className="mb-5 flex flex-wrap gap-2">
+                        {STEPS.map((name, i) => <a key={name} href={`#step-${i + 1}`} onClick={jump(i + 1)} className="inline-flex h-9 items-center rounded-xl border border-[#E3E8F0] bg-white px-3 text-sm font-medium text-[#334155] hover:bg-[#F8FAFD]">{i + 1}. {name}</a>)}
+                    </nav>
                 )}
 
-                {loadingEvent ? (
-                    <div className="rounded-3xl border border-[#E3E8F0] bg-white p-6 text-sm text-[#5B6475]">Loading event details…</div>
-                ) : (
+                {loadingEvent ? <Loading /> : isEditing && !eventRecordId ? null : (
                 <form onSubmit={handleSubmit}>
                     {/* 1. Basics */}
                     <Section step="1" title="Basics" description="What the event is. This decides which website page lists it.">
@@ -656,7 +650,7 @@ export default function CreateEventPage() {
                                                 type="button"
                                                 disabled={form.itinerary.length === 1}
                                                 onClick={() => setForm((current) => ({ ...current, itinerary: current.itinerary.filter((_, i) => i !== index).map((item, i) => ({ ...item, day: i + 1 })) }))}
-                                                className="text-xs font-medium text-[#C2362F] disabled:opacity-40"
+                                                className="text-xs font-medium text-[#B42318] disabled:opacity-40"
                                             >
                                                 Remove day
                                             </button>
@@ -733,11 +727,11 @@ export default function CreateEventPage() {
                     </Section>
 
                     {/* 8. Search (optional) */}
-                    <details className="group mb-5 rounded-3xl border border-[#E3E8F0] bg-white shadow-sm">
-                        <summary className="flex cursor-pointer list-none items-center gap-3 p-6 md:p-7 [&::-webkit-details-marker]:hidden">
+                    <details id="step-8" className="group mb-5 scroll-mt-20 rounded-2xl border border-[#E3E8F0] bg-white">
+                        <summary className="flex cursor-pointer list-none items-center gap-3 p-4 sm:p-6 [&::-webkit-details-marker]:hidden">
                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EAF0FB] text-sm font-semibold text-[#0F3D91]">8</span>
                             <span className="flex-1">
-                                <span className="flex flex-wrap items-center gap-2 text-lg font-serif text-[#0F172A]">
+                                <span className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight text-[#0F172A]">
                                     Google &amp; search
                                     <span className="rounded-full bg-[#F3F6FB] px-2 py-0.5 text-[11px] font-medium text-[#5B6475]">Optional</span>
                                 </span>
@@ -746,7 +740,7 @@ export default function CreateEventPage() {
                             <span className="text-sm font-medium text-[#0F3D91] group-open:hidden">Show</span>
                             <span className="hidden text-sm font-medium text-[#0F3D91] group-open:inline">Hide</span>
                         </summary>
-                        <div className="grid grid-cols-1 gap-5 px-6 pb-6 md:grid-cols-2 md:px-7 md:pb-7">
+                        <div className="grid grid-cols-1 gap-5 px-4 pb-4 sm:px-6 sm:pb-6 md:grid-cols-2">
                             <Field label="Google title" full hint={`Shown as the blue link in Google. Write it like a headline, up to 60 characters (now ${(form.seo_title || "").length}). Example: Gorakhgad Trek from Mumbai & Pune. A comma list of keywords is ignored and the event name is used instead.`}>
                                 <input value={form.seo_title} onChange={set("seo_title")} maxLength={90} placeholder="Gorakhgad Trek from Mumbai & Pune" className={inputClass} />
                             </Field>
@@ -766,22 +760,23 @@ export default function CreateEventPage() {
 
                     {/* Save bar */}
                     <div className="sticky bottom-0 z-20 -mx-4 mb-10 mt-6 border-t border-[#E3E8F0] bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border">
+                        {error && <p role="alert" className="mb-2 text-sm text-[#B42318]">{error}</p>}
                         <div className="flex items-center justify-between gap-3">
-                            <p className="hidden text-xs text-[#5B6475] sm:block">
+                            <p className="hidden text-sm text-[#5B6475] sm:block">
                                 {form.status === "published" ? "Will be live on the website after saving." : "Will stay hidden from the website after saving."}
                             </p>
                             <div className="ml-auto flex items-center gap-2">
                                 <button
                                     type="button"
-                                    onClick={() => navigate("/admin/home")}
-                                    className="rounded-full px-5 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#F3F6FB]"
+                                    onClick={() => navigate(backTo)}
+                                    className="rounded-xl px-5 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#F3F6FB]"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={submitting}
-                                    className="flex items-center gap-2 rounded-full bg-[#0F3D91] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1E4FB4] disabled:cursor-not-allowed disabled:bg-[#0F3D91]/40"
+                                    className="flex items-center gap-2 rounded-xl bg-[#0F3D91] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1E4FB4] disabled:cursor-not-allowed disabled:bg-[#0F3D91]/40"
                                 >
                                     {submitting && (
                                         <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -793,7 +788,6 @@ export default function CreateEventPage() {
                     </div>
                 </form>
                 )}
-            </main>
-        </div>
+        </Page>
     );
 }

@@ -12,7 +12,7 @@ export default function NoteInput({ label, placeholder, rows = 2, value, onChang
                 value={value || ""}
                 onChange={(event) => onChange(event.target.value)}
                 placeholder={placeholder}
-                className="block w-full resize-y rounded-lg border border-[#E3E8F0] bg-white px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#5B6475]/60 outline-none transition focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10"
+                className="block w-full resize-y rounded-lg border border-[#E3E8F0] bg-white px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#5B6475] outline-none transition focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10"
             />
         </label>
     );

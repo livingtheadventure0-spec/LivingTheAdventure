@@ -15,7 +15,7 @@ const MODES = [
 ];
 
 const inputClass =
-    "w-full rounded-xl border border-[#0F172A]/12 bg-white px-3 py-2.5 text-sm text-[#0F172A] outline-none transition-colors focus:border-[#1E4FB4] placeholder:text-[#5B6475]/50";
+    "w-full rounded-xl border border-[#E3E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] outline-none transition-colors focus:border-[#1E4FB4] placeholder:text-[#5B6475]";
 
 const rupees = (n) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
 const errorText = (err, fallback) => {
@@ -52,11 +52,11 @@ export default function EventPartPayment({ eventId }) {
 
     if (loadError) {
         return (
-            <div className="mb-5 rounded-xl border border-[#0F172A]/8 bg-white p-6 text-sm text-[#5B6475]">{loadError}</div>
+            <div className="mb-5 rounded-xl border border-[#E3E8F0] bg-white p-6 text-sm text-[#5B6475]">{loadError}</div>
         );
     }
     if (!data) {
-        return <div className="mb-5 h-40 animate-pulse rounded-xl bg-[#0F3D91]/5" />;
+        return <div className="mb-5 h-40 animate-pulse rounded-xl bg-[#EEF2F6]" />;
     }
 
     const site = data.site;
@@ -90,13 +90,13 @@ export default function EventPartPayment({ eventId }) {
     };
 
     return (
-        <section className="mb-5 rounded-xl border border-[#0F172A]/8 bg-white p-6 md:p-7" aria-labelledby="event-pp-title">
+        <section className="mb-5 rounded-2xl border border-[#E3E8F0] bg-white p-4 sm:p-5" aria-labelledby="event-pp-title">
             <div className="mb-5 flex items-start gap-3">
                 <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${data.effective.enabled ? "bg-[#1E4FB4]/10 text-[#1E4FB4]" : "bg-[#5B6475]/10 text-[#5B6475]"}`}>
                     <Wallet size={19} />
                 </span>
                 <div className="min-w-0">
-                    <h3 id="event-pp-title" className="text-lg font-serif text-[#0F172A]">Part payment</h3>
+                    <h2 id="event-pp-title" className="text-lg font-semibold tracking-tight text-[#0F172A]">Part payment</h2>
                     <p className="mt-0.5 text-sm text-[#5B6475]">
                         Now: {data.effective.enabled
                             ? `on, ${rupees(data.effective.advance_per_person)} per person at booking, rest ${data.effective.due_days_before} days before the trip`
@@ -116,7 +116,7 @@ export default function EventPartPayment({ eventId }) {
                             role="radio"
                             aria-checked={on}
                             onClick={() => { setMode(m.key); setNote(null); }}
-                            className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${on ? "border-[#1E4FB4] bg-[#EAF0FB]" : "border-[#0F172A]/12 bg-white hover:border-[#1E4FB4]/40"}`}
+                            className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${on ? "border-[#1E4FB4] bg-[#EAF0FB]" : "border-[#E3E8F0] bg-white hover:border-[#1E4FB4]/40"}`}
                         >
                             <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${on ? "border-[#0F3D91]" : "border-[#CBD5E1]"}`}>
                                 {on && <span className="h-2 w-2 rounded-full bg-[#0F3D91]" />}
@@ -180,7 +180,7 @@ export default function EventPartPayment({ eventId }) {
                 </button>
                 <Link to="/admin/part-payments" className="text-sm text-[#1E4FB4] hover:underline">Website switch and money due</Link>
                 {note?.text && (
-                    <p role="status" className={`text-sm font-medium ${note.ok ? "text-[#15803D]" : "text-[#C2362F]"}`}>{note.text}</p>
+                    <p role="status" className={`text-sm font-medium ${note.ok ? "text-[#15803D]" : "text-[#B42318]"}`}>{note.text}</p>
                 )}
             </div>
         </section>

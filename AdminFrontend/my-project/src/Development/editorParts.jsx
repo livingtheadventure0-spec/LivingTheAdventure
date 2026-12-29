@@ -46,7 +46,7 @@ export function Switch({ checked, onChange, label, hint }) {
 /** A titled block of the editor. */
 export function Block({ title, hint, children }) {
   return (
-    <section style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: "clamp(16px, 2.5vw, 24px)", marginBottom: 16 }}>
+    <section style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: "clamp(16px, 2.5vw, 24px)", marginBottom: 16 }}>
       <h2 style={{ margin: 0, fontSize: 17, color: C.navy }}>{title}</h2>
       {hint && <p style={{ margin: "4px 0 0", fontSize: 13, color: C.muted, lineHeight: 1.5 }}>{hint}</p>}
       <div style={{ display: "grid", gap: 14, marginTop: 16 }}>{children}</div>

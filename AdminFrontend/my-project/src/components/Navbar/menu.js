@@ -10,6 +10,7 @@ export const NAV_GROUPS = [
     {
         title: "Daily work",
         links: [
+            { label: "Dashboard", keywords: "overview stats revenue today home", to: "/admin/dashboard", icon: LayoutDashboard },
             { label: "Bookings", keywords: "orders payments tickets confirmed paid", to: "/admin/bookings", icon: CalendarCheck },
             { label: "Trip calendar", keywords: "events schedules dates trips seats price pickup roster coordinator reminders", to: "/admin/trips", icon: CalendarDays },
             { label: "Enquiries", keywords: "contact messages leads questions", to: "/admin/enquiries", icon: Inbox, badge: "enquiries" },
@@ -41,7 +42,6 @@ export const NAV_GROUPS = [
     {
         title: "Reports",
         links: [
-            { label: "Dashboard", keywords: "overview stats revenue", to: "/admin/dashboard", icon: LayoutDashboard },
             { label: "Analytics", keywords: "visitors traffic charts reports", to: "/admin/analytics", icon: ChartColumn },
             { label: "Logs", keywords: "history activity audit changes", to: "/admin/logs", icon: ScrollText },
         ],

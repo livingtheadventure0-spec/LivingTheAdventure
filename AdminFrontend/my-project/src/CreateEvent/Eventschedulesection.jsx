@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import API from "../api";
+import { ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
+import { Dialog } from "../components/AdminDialog";
+import { btn, errorText } from "../components/adminUi";
+import { Button, Problem, Tag } from "../components/page";
 import TagListInput from "./Taglistinput";
 import NoteInput from "./NoteInput";
 
@@ -11,7 +14,6 @@ import NoteInput from "./NoteInput";
  * The data sent to the backend is unchanged; only the form's layout and wording are simpler.
  */
 
-const EASE = [0.16, 1, 0.3, 1];
 
 const STATUS_CHOICES = [
     { value: "active", title: "Open for booking", text: "Shown on the website. Customers can book this date." },
@@ -22,7 +24,7 @@ const STATUS_CHOICES = [
 const STATUS_LABELS = Object.fromEntries(STATUS_CHOICES.map((s) => [s.value, s.title]));
 
 const inputClass =
-    "w-full rounded-xl border border-[#E3E8F0] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#5B6475]/60 outline-none transition focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10";
+    "w-full rounded-xl border border-[#E3E8F0] bg-white px-3.5 py-2.5 text-base text-[#0F172A] sm:text-sm placeholder:text-[#5B6475] outline-none transition focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10";
 const textareaClass = inputClass + " resize-y min-h-[88px]";
 
 function getAuthHeaders() {
@@ -76,15 +78,6 @@ function emptyScheduleForm() {
     };
 }
 
-function fmtDateTime(iso) {
-    if (!iso) return "—";
-    try {
-        return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-    } catch {
-        return iso;
-    }
-}
-
 /** Calendar days from start to end, counting both days ("Sat → Sun" = 2). */
 function daysBetween(start, end) {
     const a = new Date(start);
@@ -101,7 +94,7 @@ function Field({ label, hint, required, full, children }) {
             {label && (
                 <label className="mb-2 block text-sm font-medium text-[#0F172A]">
                     {label}
-                    {required && <span className="ml-0.5 text-[#C2362F]">*</span>}
+                    {required && <span className="ml-0.5 text-[#B42318]">*</span>}
                 </label>
             )}
             {children}
@@ -129,23 +122,6 @@ function Step({ step, title, description, optional, children }) {
             </div>
             {children}
         </section>
-    );
-}
-
-function StatusBadge({ status }) {
-    const s = (status || "").toLowerCase();
-    const style =
-        s === "active"
-            ? "bg-[#15803D]/10 text-[#15803D] border border-[#15803D]/25"
-            : s === "completed"
-                ? "bg-[#5B6475]/10 text-[#5B6475] border border-[#5B6475]/20"
-                : s === "cancelled"
-                    ? "bg-[#C2362F]/[0.08] text-[#C2362F] border border-[#C2362F]/20"
-                    : "bg-[#0F3D91]/[0.06] text-[#0F172A]/70 border border-[#0F172A]/15";
-    return (
-        <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium ${style}`}>
-            {STATUS_LABELS[s] || status}
-        </span>
     );
 }
 
@@ -192,7 +168,7 @@ function DiscountRow({ discount, onChange, onRemove }) {
             </div>
             <div className="mt-2 flex items-center justify-between gap-3">
                 <p className="text-xs text-[#15803D]">{summary}</p>
-                <button type="button" onClick={onRemove} className="shrink-0 text-xs font-medium text-[#C2362F] hover:underline">
+                <button type="button" onClick={onRemove} className="shrink-0 text-xs font-medium text-[#B42318] hover:underline">
                     Remove discount
                 </button>
             </div>
@@ -219,7 +195,7 @@ function PickupCard({ pickup, index, onChange, onRemove }) {
         <div className="rounded-2xl border border-[#E3E8F0] p-4 md:p-5">
             <div className="mb-4 flex items-center justify-between">
                 <p className="text-sm font-semibold text-[#0F172A]">Pickup {index + 1}</p>
-                <button type="button" onClick={onRemove} className="text-xs font-medium text-[#C2362F] hover:underline">
+                <button type="button" onClick={onRemove} className="text-xs font-medium text-[#B42318] hover:underline">
                     Remove pickup
                 </button>
             </div>
@@ -454,8 +430,8 @@ function QuickDateForm({ eventId, schedules, onCancel, onEdit, onBlank, onSaved 
                 )}
             </div>
 
-            {past && <p role="alert" className="mt-3 text-sm text-[#C2362F]">This date has passed. Choose a coming date.</p>}
-            {taken && !past && <p role="alert" className="mt-3 text-sm text-[#C2362F]">This event already has {showDay(day)}. Choose another date, or edit that one below.</p>}
+            {past && <p role="alert" className="mt-3 text-sm text-[#B42318]">This date has passed. Choose a coming date.</p>}
+            {taken && !past && <p role="alert" className="mt-3 text-sm text-[#B42318]">This event already has {showDay(day)}. Choose another date, or edit that one below.</p>}
 
             {copy && !taken && (
                 <div className="mt-4 rounded-xl border border-[#E3E8F0] bg-white p-4">
@@ -473,7 +449,7 @@ function QuickDateForm({ eventId, schedules, onCancel, onEdit, onBlank, onSaved 
                         ))}
                     </dl>
                     <p className="mt-4 text-xs text-[#5B6475]">Pickups</p>
-                    {copy.pickups.length === 0 && <p className="mt-1 text-sm text-[#8A5A11]">No pickup points to copy. Use “Edit details” to add one, or customers can't book.</p>}
+                    {copy.pickups.length === 0 && <p className="mt-1 text-sm text-[#B45309]">No pickup points to copy. Use “Edit details” to add one, or customers can't book.</p>}
                     <ul className="mt-1 divide-y divide-[#E3E8F0]">
                         {copy.pickups.map((p) => (
                             <li key={p.pickup_uuid} className="flex items-start justify-between gap-3 py-2 text-sm">
@@ -490,16 +466,16 @@ function QuickDateForm({ eventId, schedules, onCancel, onEdit, onBlank, onSaved 
                 </div>
             )}
 
-            {error && <p role="alert" className="mt-3 text-sm text-[#C2362F]">{error}</p>}
+            {error && <p role="alert" className="mt-3 text-sm text-[#B42318]">{error}</p>}
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
                 <button type="submit" disabled={!ready || saving} className="rounded-xl bg-[#0F3D91] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#1E4FB4] disabled:opacity-50">
                     {saving ? "Saving…" : "Save date"}
                 </button>
-                <button type="button" disabled={!ready || saving} onClick={() => onEdit(copy)} className="rounded-xl border border-[#0F172A]/25 bg-white px-4 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#0F3D91]/[0.04] disabled:opacity-50">
+                <button type="button" disabled={!ready || saving} onClick={() => onEdit(copy)} className="rounded-xl border border-[#E3E8F0] bg-white px-4 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#0F3D91]/[0.04] disabled:opacity-50">
                     Edit details
                 </button>
-                <button type="button" onClick={onCancel} className="px-3 py-2.5 text-sm font-medium text-[#5B6475] hover:text-[#C2362F]">Cancel</button>
+                <button type="button" onClick={onCancel} className="px-3 py-2.5 text-sm font-medium text-[#5B6475] hover:text-[#B42318]">Cancel</button>
                 <button type="button" onClick={onBlank} className="ml-auto py-2.5 text-xs font-medium text-[#1E4FB4] hover:underline">Start with an empty form</button>
             </div>
             <p className="mt-2 text-xs text-[#5B6475]">“Save date” opens it for booking on the website straight away.</p>
@@ -596,15 +572,15 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null, initial = n
     const endsInPast = Number.isFinite(new Date(form.basic_details.end_datetime).getTime()) && new Date(form.basic_details.end_datetime).getTime() < openedAt;
 
     return (
-        <form ref={top} onSubmit={handleSubmit} className="scroll-mt-20 mt-2 space-y-4 border-t border-[#0F172A]/8 pt-6">
+        <form ref={top} onSubmit={handleSubmit} className="scroll-mt-20 mt-2 space-y-4 border-t border-[#E3E8F0] pt-6">
             <div>
                 <h4 className="text-base font-semibold text-[#0F172A]">{schedule ? "Edit this date" : "Add a new date"}</h4>
                 <p className="mt-0.5 text-sm text-[#5B6475]">One schedule = one departure. Add another schedule for each new date.</p>
             </div>
 
             {error && (
-                <div className="rounded-xl border border-[#C2362F]/20 bg-[#C2362F]/[0.06] px-4 py-3">
-                    <p className="text-sm text-[#C2362F]">
+                <div className="rounded-xl border border-[#B42318]/20 bg-[#FDECEA] px-4 py-3">
+                    <p className="text-sm text-[#B42318]">
                         {typeof error === "string" ? error : JSON.stringify(error)}
                     </p>
                 </div>
@@ -662,7 +638,7 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null, initial = n
 
             <Step step={4} title="Pickup points & prices" description="Customers choose one pickup when booking and pay its price.">
                 {form.pickups.length === 0 && (
-                    <div className="mb-4 rounded-xl border border-[#F3E7CE] bg-[#FFF8EB] px-4 py-3 text-sm text-[#8A5A11]">
+                    <div className="mb-4 rounded-xl border border-[#E3E8F0] bg-[#FEF4E6] px-4 py-3 text-sm text-[#B45309]">
                         Add at least one pickup point. Without one, customers can't pick a price, and no price shows on the event card.
                     </div>
                 )}
@@ -686,7 +662,7 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null, initial = n
                         <div key={index} className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFD] p-3 md:p-4">
                             <div className="mb-3 flex items-center justify-between">
                                 <span className="text-sm font-semibold text-[#0F3D91]">Day {index + 1}</span>
-                                <button type="button" disabled={days.length === 1} onClick={() => setItinerary(days.filter((_, dayIndex) => dayIndex !== index).map((item, dayIndex) => ({ ...item, day: dayIndex + 1 })))} className="text-xs font-medium text-[#C2362F] disabled:cursor-not-allowed disabled:opacity-40">Remove day</button>
+                                <button type="button" disabled={days.length === 1} onClick={() => setItinerary(days.filter((_, dayIndex) => dayIndex !== index).map((item, dayIndex) => ({ ...item, day: dayIndex + 1 })))} className="text-xs font-medium text-[#B42318] disabled:cursor-not-allowed disabled:opacity-40">Remove day</button>
                             </div>
                             <div className="space-y-3">
                                 <input value={day.title || ""} onChange={(event) => setItinerary(days.map((item, dayIndex) => dayIndex === index ? { ...item, title: event.target.value } : item))} placeholder="Day title (e.g. Trek begins)" className={inputClass} />
@@ -737,7 +713,7 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null, initial = n
                         : "Will stay hidden from the website."}
                 </p>
                 <div className="flex items-center justify-end gap-3">
-                    <button type="button" onClick={onCancel} className="px-5 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:text-[#C2362F]">
+                    <button type="button" onClick={onCancel} className="px-5 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:text-[#B42318]">
                         Cancel
                     </button>
                     <button
@@ -755,177 +731,102 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null, initial = n
 }
 
 
-/* ---------- Read-only schedule summary card ---------- */
+/* ---------- One saved date ---------- */
+
+const isOver = (schedule) => {
+    const basic = schedule.schedule_data?.basic_details || {};
+    const end = String(basic.end_datetime || basic.start_datetime || "");
+    // A date without a time lasts until the end of that day.
+    return Boolean(end) && new Date(end.length <= 10 ? `${end}T23:59:59` : end) < new Date();
+};
 
 function ScheduleCard({ schedule, onEdit, onDelete }) {
-    const [expanded, setExpanded] = useState(false);
-    const d = schedule.schedule_data || {};
-    const basic = d.basic_details || {};
-    const capacity = d.capacity_pricing || {};
-    const extra = d.extra_options || {};
-    const pickups = d.pickups || [];
+    const { basic_details: basic = {}, capacity_pricing: capacity = {}, extra_options: extra = {}, pickups = [] } = schedule.schedule_data || {};
+    const prices = [...pickups.map((p) => Number(p.price_per_person)), Number(capacity.base_price_per_person)].filter((n) => n > 0);
+    const start = startOf(schedule);
+    const over = isOver(schedule);
+    const seats = Number(capacity.seats_available) || 0;
+    const [tone, status] = schedule.status !== "active"
+        ? [schedule.status === "cancelled" ? "red" : "grey", STATUS_LABELS[schedule.status] || schedule.status]
+        : over ? ["grey", "Finished"] : seats === 0 ? ["red", "Full"] : ["green", "Open for booking"];
 
     return (
-        <div className="border border-[#0F172A]/10 rounded-xl mb-4 overflow-hidden">
-            <div className="flex flex-wrap items-center justify-end gap-2 border-b border-[#0F172A]/8 px-4 py-2">
-                <button type="button" onClick={onEdit} className="text-xs font-medium text-[#0F172A] hover:text-[#1E4FB4]">Edit</button>
-                {schedule.schedule_id && <a href={"/admin/cancel-trip?date=" + schedule.schedule_id} className="text-xs font-medium text-[#0F172A] hover:text-[#1E4FB4]">Cancel trip</a>}
-                <button type="button" onClick={onDelete} className="text-xs font-medium text-[#C2362F] hover:underline">Delete</button>
+        <li className="p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-2 font-medium text-[#0F172A]">{start ? showDay(start) : "No date"} <Tag tone={tone}>{status}</Tag></p>
+                    <p className="mt-1 text-sm text-[#5B6475]">
+                        {[start && `Starts ${showTime(start)}`, basic.end_datetime && `ends ${showTime(basic.end_datetime)}`].filter(Boolean).join(", ")}
+                    </p>
+                    <p className="mt-1 text-sm text-[#334155]">
+                        {[prices.length ? `From ${rupees(Math.min(...prices))} per person` : "No price yet", `${seats} ${seats === 1 ? "seat" : "seats"} left`, `${pickups.length} ${pickups.length === 1 ? "pickup" : "pickups"}`].join(" · ")}
+                    </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    <Button icon={Pencil} onClick={onEdit}>Edit</Button>
+                    {schedule.schedule_id && !over && schedule.status !== "cancelled" && <Button href={`/admin/cancel-trip?date=${schedule.schedule_id}`}>Cancel trip</Button>}
+                    <Button icon={Trash2} onClick={onDelete} title="Delete this date" aria-label={`Delete ${start ? showDay(start) : "this date"}`} />
+                </div>
             </div>
-            <button
-                type="button"
-                onClick={() => setExpanded((v) => !v)}
-                className="w-full flex flex-wrap items-center justify-between gap-3 p-4 text-left hover:bg-[#0F3D91]/[0.02] transition-colors"
-            >
-                <div className="flex flex-wrap items-center gap-3">
-                    <StatusBadge status={schedule.status} />
-                    <span className="text-sm text-[#0F172A]">
-                        {fmtDateTime(basic.start_datetime)} → {fmtDateTime(basic.end_datetime)}
-                    </span>
-                    <span className="text-xs text-[#5B6475]">
-                        {basic.duration_days ? `${basic.duration_days} days` : null}
-                    </span>
-                </div>
-                <div className="flex items-center gap-4">
-                    <span className="text-sm font-medium text-[#0F172A]">
-                        {capacity.currency} {capacity.base_price_per_person}
-                        <span className="text-[#5B6475] font-normal"> / person</span>
-                    </span>
-                    <span className="text-xs text-[#5B6475]">
-                        {capacity.seats_available} seats left
-                    </span>
-                    <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        className={`text-[#5B6475] transition-transform ${expanded ? "rotate-180" : ""}`}
-                    >
-                        <path d="m6 9 6 6 6-6" />
-                    </svg>
-                </div>
-            </button>
+            {!over && schedule.status === "active" && pickups.length === 0 && <p className="mt-3 text-sm text-[#B45309]">No pickup point yet, so customers can&apos;t book this date. Use Edit to add one.</p>}
 
-            <AnimatePresence>
-                {expanded && (
-                    <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.3, ease: EASE }}
-                        className="overflow-hidden border-t border-[#0F172A]/8"
-                    >
-                        <div className="p-4 space-y-5">
-                            {pickups.length > 0 && (
-                                <div>
-                                    <p className="text-xs font-medium tracking-wide text-[#5B6475] uppercase mb-2">
-                                        Pickup points
-                                    </p>
-                                    <div className="space-y-3">
-                                        {pickups.map((p, i) => (
-                                            <div key={p.pickup_uuid || i} className="bg-[#0F3D91]/[0.02] rounded-xl p-3">
-                                                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                                                    <p className="text-sm font-medium text-[#0F172A]">
-                                                        {p.pickup_point} · {p.city_name}
-                                                    </p>
-                                                    <p className="text-sm text-[#0F172A]">
-                                                        {capacity.currency} {p.price_per_person}
-                                                    </p>
-                                                </div>
-                                                <p className="text-xs text-[#5B6475]">
-                                                    {fmtDateTime(p.pickup_datetime)}
-                                                </p>
-                                                {p.address && (
-                                                    <p className="text-xs text-[#5B6475] mt-1">
-                                                        {[
-                                                            p.address.street_address,
-                                                            p.address.area,
-                                                            p.address.city,
-                                                            p.address.state,
-                                                            p.address.pincode,
-                                                        ]
-                                                            .filter(Boolean)
-                                                            .join(", ")}
-                                                    </p>
-                                                )}
-                                                {p.discounts?.length > 0 && (
-                                                    <div className="flex flex-wrap gap-1.5 mt-2">
-                                                        {p.discounts.map((disc, di) => (
-                                                            <span
-                                                                key={di}
-                                                                className="inline-block px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#1E4FB4]/10 text-[#1E4FB4] border border-[#1E4FB4]/25"
-                                                            >
-                                                                {disc.label}:{" "}
-                                                                {disc.type === "percentage"
-                                                                    ? `${disc.value}%`
-                                                                    : `${capacity.currency} ${disc.value}`}{" "}
-                                                                (min {disc.min_group_size} people)
-                                                            </span>
-                                                        ))}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
+            {(pickups.length > 0 || extra.custom_notes || extra.inclusions?.length > 0 || extra.exclusions?.length > 0) && (
+                <details className="group mt-3">
+                    <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm font-medium text-[#1E4FB4] [&::-webkit-details-marker]:hidden">
+                        Pickups and notes <ChevronDown size={16} aria-hidden="true" className="transition-transform group-open:rotate-180" />
+                    </summary>
+                    <ul className="mt-2 divide-y divide-[#EBEFF5]">
+                        {pickups.map((p, i) => (
+                            <li key={p.pickup_uuid || i} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                                <span className="min-w-0">
+                                    <span className="block font-medium text-[#0F172A]">{[p.pickup_point, p.city_name].filter(Boolean).join(", ") || "Pickup without a name"}</span>
+                                    <span className="block text-[#5B6475]">{p.pickup_datetime ? showTime(p.pickup_datetime) : "No pickup time"}</span>
+                                    {p.address && <span className="block text-[#5B6475]">{[p.address.street_address, p.address.area, p.address.city, p.address.state, p.address.pincode].filter(Boolean).join(", ")}</span>}
+                                    {(p.discounts || []).map((d, k) => describeDiscount(d) && <span key={k} className="block text-[#15803D]">{d.label ? `${d.label}: ` : ""}{describeDiscount(d)}</span>)}
+                                </span>
+                                <span className="shrink-0 font-medium text-[#0F172A]">{rupees(p.price_per_person)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                    {[["Included for this date", extra.inclusions?.join(", ")], ["Not included for this date", extra.exclusions?.join(", ")], ["Team notes", extra.custom_notes]].map(([label, text]) => text && (
+                        <p key={label} className="mt-2 whitespace-pre-wrap text-sm text-[#334155]"><span className="text-[#5B6475]">{label}: </span>{text}</p>
+                    ))}
+                </details>
+            )}
+        </li>
+    );
+}
 
-                            {(extra.inclusions?.length > 0 || extra.exclusions?.length > 0) && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    {extra.inclusions?.length > 0 && (
-                                        <div>
-                                            <p className="text-xs font-medium tracking-wide text-[#5B6475] uppercase mb-2">
-                                                Inclusions
-                                            </p>
-                                            <div className="flex flex-wrap gap-1.5">
-                                                {extra.inclusions.map((v, i) => (
-                                                    <span
-                                                        key={i}
-                                                        className="inline-block px-2.5 py-1 rounded-full text-xs bg-[#15803D]/10 text-[#15803D] border border-[#15803D]/20"
-                                                    >
-                                                        {v}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-                                    {extra.exclusions?.length > 0 && (
-                                        <div>
-                                            <p className="text-xs font-medium tracking-wide text-[#5B6475] uppercase mb-2">
-                                                Exclusions
-                                            </p>
-                                            <div className="flex flex-wrap gap-1.5">
-                                                {extra.exclusions.map((v, i) => (
-                                                    <span
-                                                        key={i}
-                                                        className="inline-block px-2.5 py-1 rounded-full text-xs bg-[#C2362F]/[0.08] text-[#C2362F] border border-[#C2362F]/20"
-                                                    >
-                                                        {v}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
+/** "Delete this date?". A booked date can't be deleted: then it offers the right page instead. */
+function DeleteDate({ schedule, onClose, onDeleted }) {
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const [booked, setBooked] = useState(false);
+    const start = startOf(schedule);
 
-                            {extra.custom_notes && (
-                                <div>
-                                    <p className="text-xs font-medium tracking-wide text-[#5B6475] uppercase mb-1.5">
-                                        Notes
-                                    </p>
-                                    <p className="text-sm text-[#0F172A]/80 whitespace-pre-wrap">
-                                        {extra.custom_notes}
-                                    </p>
-                                </div>
-                            )}
-                        </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-        </div>
+    const remove = async () => {
+        setBusy(true);
+        setError("");
+        try {
+            await API.delete("/event-schedules/" + schedule.id, { headers: getAuthHeaders() });
+            onDeleted();
+        } catch (err) {
+            setBooked(err.response?.status === 409);
+            setError(err.readableMessage || errorText(err, "Couldn't delete this date."));
+            setBusy(false);
+        }
+    };
+    return (
+        <Dialog title="Delete this date?" onClose={onClose}>
+            <p className="mb-3 text-sm leading-relaxed">{start ? showDay(start) : "This date"} will be removed for good. The event itself stays.</p>
+            <Problem>{error}</Problem>
+            <div className="bk-dialog-footer" style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                <button type="button" style={btn()} onClick={onClose}>Keep it</button>
+                {booked
+                    ? <button type="button" style={btn("primary")} onClick={() => window.location.assign("/admin/cancel-trip?date=" + schedule.schedule_id)}>Open Cancel a trip</button>
+                    : <button type="button" style={btn("dangerSolid")} disabled={busy} onClick={remove}>{busy ? "Deleting…" : "Delete date"}</button>}
+            </div>
+        </Dialog>
     );
 }
 
@@ -947,6 +848,11 @@ export default function EventScheduleSection({ eventId }) {
         setShowForm(true);
     };
     const canCopy = schedules.some(startOf);
+    const [deleting, setDeleting] = useState(null); // the date in the "Delete this date?" window
+    // Coming dates first, nearest on top; finished ones are folded away.
+    const byStart = [...schedules].sort((x, y) => startOf(x).localeCompare(startOf(y)));
+    const coming = byStart.filter((s) => !isOver(s));
+    const finished = byStart.filter(isOver).reverse();
 
     const loadSchedules = async () => {
         setLoading(true);
@@ -977,22 +883,21 @@ export default function EventScheduleSection({ eventId }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [eventId]);
 
+    const list = (items) => (
+        <ul className="divide-y divide-[#EBEFF5] overflow-hidden rounded-xl border border-[#E3E8F0]">
+            {items.map((s) => <ScheduleCard key={s.schedule_id || s.id} schedule={s} onEdit={() => openForm(s)} onDelete={() => setDeleting(s)} />)}
+        </ul>
+    );
+
     return (
-        <div className="bg-white rounded-xl border border-[#0F172A]/8 p-6 md:p-7 mb-5">
-            <div className="flex items-center justify-between mb-5">
+        <section className="mb-5 rounded-2xl border border-[#E3E8F0] bg-white p-4 sm:p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h3 className="text-lg font-serif text-[#0F172A]">Dates & prices</h3>
-                    <p className="text-sm text-[#5B6475] mt-0.5">
-                        Each schedule is one departure date, with its seats, pickup points and prices.
-                    </p>
+                    <h2 className="text-lg font-semibold tracking-tight text-[#0F172A]">Dates and prices</h2>
+                    <p className="mt-0.5 text-sm text-[#5B6475]">Each date has its own seats, pickup points and prices.</p>
                 </div>
                 {!showForm && !quickAdd && !loading && (
-                    <button
-                        onClick={() => (canCopy ? setQuickAdd(true) : openForm())}
-                        className="bg-[#0F3D91] hover:bg-[#1E4FB4] text-white text-sm font-medium px-4 py-2 rounded-xl transition-colors"
-                    >
-                        {schedules.length === 0 ? "+ Add a date" : "+ Add another date"}
-                    </button>
+                    <Button kind="primary" icon={Plus} onClick={() => (canCopy ? setQuickAdd(true) : openForm())}>{schedules.length === 0 ? "Add a date" : "Add another date"}</Button>
                 )}
             </div>
 
@@ -1007,51 +912,30 @@ export default function EventScheduleSection({ eventId }) {
                 />
             )}
 
-            {loading && (
-                <div className="space-y-3">
-                    <div className="h-16 bg-[#0F3D91]/5 rounded-xl animate-pulse" />
-                    <div className="h-16 bg-[#0F3D91]/5 rounded-xl animate-pulse" />
-                </div>
-            )}
+            {loading && <div role="status" aria-label="Loading" className="h-24 animate-pulse rounded-xl bg-[#EEF2F6]" />}
+            {!loading && <Problem>{error}</Problem>}
 
-            {!loading && error && (
-                <p className="text-sm text-[#C2362F]">{error}</p>
-            )}
-
-            {!loading && !error && schedules.length === 0 && !showForm && (
-                <p className="text-sm text-[#5B6475]">
-                    No dates yet. Add one so customers can book this event.
+            {!loading && !error && coming.length === 0 && !showForm && !quickAdd && (
+                <p className="rounded-xl bg-[#FEF4E6] px-4 py-3 text-sm text-[#B45309]">
+                    {finished.length ? "All dates have passed, so customers can't book. Add the next date." : "No dates yet. Add one so customers can book this event."}
                 </p>
             )}
-
-            {!loading &&
-                !error &&
-                schedules.map((s) => (
-                    <ScheduleCard
-                        key={s.schedule_id || s.id}
-                        schedule={s}
-                        onEdit={() => openForm(s)}
-                        onDelete={async () => {
-                            const startDate = s.schedule_data?.basic_details?.start_datetime;
-                            const label = startDate ? fmtDateTime(startDate) : "this schedule";
-                            if (!window.confirm("Delete " + label + "? The event itself stays.")) return;
-                            setError("");
-                            try {
-                                await API.delete("/event-schedules/" + s.id, { headers: getAuthHeaders() });
-                                setSchedules(current => current.filter(item => item.id !== s.id));
-                                if (editingSchedule?.id === s.id) { setEditingSchedule(null); setShowForm(false); }
-                            } catch (err) {
-                                const detail = err.response?.data?.detail;
-                                if (err.response?.status === 409 && typeof detail === "string") {
-                                    // People booked this date: keep it, and offer the right way to cancel.
-                                    if (window.confirm(detail + "\n\nOpen Cancel a trip now?")) window.location.assign("/admin/cancel-trip?date=" + s.schedule_id);
-                                    return;
-                                }
-                                setError(err.readableMessage || detail || err.response?.data?.message || "Could not delete this schedule.");
-                            }
-                        }}
-                    />
-                ))}
+            {!loading && !error && coming.length > 0 && list(coming)}
+            {!loading && !error && finished.length > 0 && (
+                <details className="group mt-4">
+                    <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-sm font-medium text-[#1E4FB4] [&::-webkit-details-marker]:hidden">
+                        Finished dates ({finished.length}) <ChevronDown size={16} aria-hidden="true" className="transition-transform group-open:rotate-180" />
+                    </summary>
+                    <div className="mt-2">{list(finished)}</div>
+                </details>
+            )}
+            {deleting && (
+                <DeleteDate schedule={deleting} onClose={() => setDeleting(null)} onDeleted={() => {
+                    setSchedules((current) => current.filter((item) => item.id !== deleting.id));
+                    if (editingSchedule?.id === deleting.id) { setEditingSchedule(null); setShowForm(false); }
+                    setDeleting(null);
+                }} />
+            )}
 
             {showForm && (
                 <ScheduleForm
@@ -1067,6 +951,6 @@ export default function EventScheduleSection({ eventId }) {
                     }}
                 />
             )}
-        </div>
+        </section>
     );
 }

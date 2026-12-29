@@ -64,7 +64,7 @@ function NavItem({ link, active, onClick, count = 0 }) {
             to={link.to}
             onClick={onClick}
             aria-current={active ? "page" : undefined}
-            className={`group flex items-center gap-3 rounded-2xl px-2.5 py-2 text-[15px] font-medium transition-colors ${active
+            className={`group flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-[15px] font-medium transition-colors ${active
                 ? "bg-[#EAF0FB] text-[#0F3D91]"
                 : "text-[#334155] hover:bg-[#F3F6FB] hover:text-[#0F172A]"
                 }`}
@@ -78,7 +78,7 @@ function NavItem({ link, active, onClick, count = 0 }) {
                 <Icon size={18} strokeWidth={2} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1 truncate">{link.label}</span>
-            {isNew(link) && <span className="shrink-0 rounded-full bg-[#15803D]/10 px-2 py-0.5 text-[11px] font-semibold text-[#15803D]">New</span>}
+            {isNew(link) && <span className="shrink-0 rounded-full bg-[#E9F6EF] px-1.5 py-0.5 text-[11px] font-medium text-[#15803D]">New</span>}
             {count > 0 && (
                 <span
                     className={`ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white ${link.urgent ? "bg-[#B42318]" : "bg-[#0F3D91]"}`}
@@ -93,10 +93,10 @@ function NavItem({ link, active, onClick, count = 0 }) {
 
 function NavLinks({ isActive, onNavigate, groups, counts = {} }) {
     return (
-        <nav className="flex flex-col gap-6" aria-label="Admin">
+        <nav className="flex flex-col gap-5" aria-label="Admin">
             {groups.map((group) => (
                 <div key={group.title}>
-                    <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                    <p className="mb-1.5 px-2.5 text-sm font-medium text-[#5B6475]">
                         {group.title}
                     </p>
                     <div className="flex flex-col gap-1">
@@ -193,7 +193,7 @@ export default function Navbar() {
                 </span>
                 Log out
             </button>
-            <p className="mt-3 px-3 text-xs text-[#94A3B8]">© {new Date().getFullYear()} Living The Adventure</p>
+            <p className="mt-3 px-2.5 text-xs text-[#5B6475]">© {new Date().getFullYear()} Living The Adventure</p>
         </div>
     );
 
