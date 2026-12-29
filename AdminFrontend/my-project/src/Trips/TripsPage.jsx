@@ -173,7 +173,8 @@ function TripDetailsForm({ trip, justSaved, onSaved }) {
     const [form, setForm] = useState(() => ({ ...trip.sheet, pickup_notes: { ...(trip.sheet.pickup_notes || {}) } }));
     const [saving, setSaving] = useState(false);
     // The form starts afresh with the saved details, so "Saved" comes from the panel.
-    const [message, setMessage] = useState(justSaved ? { ok: true, text: "Saved. The roster and messages now use these details." } : null);
+    const [failed, setFailed] = useState("");
+    const message = failed ? { ok: false, text: failed } : justSaved && !saving ? { ok: true, text: "Saved. The roster and messages now use these details." } : null;
     const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
     const [savedCoordinators, setSavedCoordinators] = useState([]);
     useEffect(() => {
@@ -204,7 +205,7 @@ function TripDetailsForm({ trip, justSaved, onSaved }) {
     const save = async (e) => {
         e.preventDefault();
         setSaving(true);
-        setMessage(null);
+        setFailed("");
         try {
             const payload = {
                 coordinator_name: form.coordinator_name || null,
@@ -226,7 +227,7 @@ function TripDetailsForm({ trip, justSaved, onSaved }) {
             const { data } = await API.put(`/trips/${trip.schedule_id}/sheet`, payload);
             onSaved(data);
         } catch (err) {
-            setMessage({ ok: false, text: err.response?.data?.detail?.[0]?.msg || err.response?.data?.detail || "Couldn't save. Please try again." });
+            setFailed(err.response?.data?.detail?.[0]?.msg || err.response?.data?.detail || "Couldn't save. Please try again.");
         } finally {
             setSaving(false);
         }
