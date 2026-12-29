@@ -66,7 +66,7 @@
             .then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
             .then(function (data) {
               first.value = data;
-              var item = banner ? data[0] : data, small = phone && item && item.photo_phone_url;
+              var item = banner ? data[0] : data, small = item && (phone ? item.photo_phone_url : item.banner_url);
               var photo = item && (small ? (/^https?:/.test(small) ? small : api + "/" + small) : banner
                 ? item.thumbnail_small_url || item.thumbnail_image_url
                 : (item.webp_urls || {}).poster_horizontal_1_url || item.poster_horizontal_1_url);

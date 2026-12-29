@@ -1,4 +1,5 @@
 import { apiUrl } from "../../api/config.js";
+import { preferWebp } from "../Common/webp.js";
 import { ApiError } from "../../api/errors.js";
 import { peek, shared } from "../../api/shared.js";
 import { firstAnswer } from "../../first/firstPhoto.js";
@@ -71,8 +72,8 @@ function toBanner(item) {
         video: item.video_url,
         // Small copies for phones / fast first paint (null until they exist).
         videoMobile: item.video_mobile_url || null,
-        thumbnail: item.thumbnail_image_url,
-        thumbnailSmall: item.thumbnail_small_url || null,
+        thumbnail: preferWebp(item.thumbnail_image_url, item.banner_url ? apiUrl(item.banner_url) : null),
+        thumbnailSmall: (!item.banner_url && item.thumbnail_small_url) || null,
         // Cropped and sized for phones.
         photoPhone: item.photo_phone_url ? apiUrl(item.photo_phone_url) : null,
         logo: item.thumbnail_image_url,

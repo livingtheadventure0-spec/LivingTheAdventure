@@ -13,7 +13,7 @@ from event.general_note import general_note_out, save_general_note
 from event.title_art import save_title_art, title_art_out
 from upload.s3 import private_media_url
 from upload.card_photo import CARD_FIELDS, card_photo_path
-from upload.phone_photo import phone_photo_path
+from upload.banner_photo import banner_photo_path
 from upload.webp import small_video_url, webp_url
 
 
@@ -194,8 +194,9 @@ def serialize_event_media(event: Event) -> dict:
     data["general_note"] = general_note_out(object_session(event), event.event_id)
     data["title_art"] = title_art_out(object_session(event), event.event_id)
 
-    # The main photo sized for phones; made on request and kept by the CDN.
-    data["photo_phone_url"] = phone_photo_path(f"events/{event.id}", event.poster_horizontal_1_url or event.cover_image_url)
+    # The photo behind the title, not the poster's when there is another; made on request and kept by the CDN.
+    data["banner_url"] = banner_photo_path(event, "wide")
+    data["photo_phone_url"] = banner_photo_path(event, "tall")
     # Small copies for the posters on the website; also made on request.
     small = {field: card_photo_path(event.id, which, data.get(field)) for which, field in CARD_FIELDS.items()}
     small["title_art"] = card_photo_path(event.id, "name", (data["title_art"] or {}).get("url"))

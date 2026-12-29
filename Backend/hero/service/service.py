@@ -10,6 +10,8 @@ import logging
 import time
 
 from event.title_art import title_art_out
+from event.model.model import Event
+from upload.banner_photo import banner_photo_path, is_trip_photo
 from upload.phone_photo import phone_photo_path
 from upload.s3 import bucket, client, key_from_url, private_media_url
 
@@ -169,6 +171,11 @@ def serialize_hero_media(hero: Hero) -> dict:
 
     # The banner sized for phones; made on request and kept by the CDN.
     data["photo_phone_url"] = phone_photo_path(f"heroes/{hero.id}", hero.thumbnail_image_url)
+    # A banner with one of the trip's own photos shows the one the trip's posters do not; a photo uploaded for the banner stays.
+    trip = object_session(hero).query(Event).filter(Event.event_id == hero.event_id).first() if hero.event_id else None
+    if trip and trip.status == "published" and is_trip_photo(trip, hero.thumbnail_image_url):
+        data["banner_url"] = banner_photo_path(trip, "wide")
+        data["photo_phone_url"] = banner_photo_path(trip, "tall")
 
     for field in ("video_url", "thumbnail_image_url"):
         data[field] = private_media_url(data.get(field))

@@ -488,9 +488,8 @@ function EventDetail() {
                 }
 
                 event_poster={
-                    // A trip with no horizontal poster shows its cover photo.
-                    preferWebp(event.poster_horizontal_1_url, event.webp_urls?.poster_horizontal_1_url)
-                    || preferWebp(event.cover_image_url, event.webp_urls?.cover_image_url)
+                    // Another photo than on the poster when the trip has one, chosen by the server; its usual photo if that fails.
+                    preferWebp(event.poster_horizontal_1_url || event.cover_image_url, event.banner_url ? apiUrl(event.banner_url) : null)
                 }
                 event_poster_phone={
                     event.photo_phone_url ? apiUrl(event.photo_phone_url) : null
