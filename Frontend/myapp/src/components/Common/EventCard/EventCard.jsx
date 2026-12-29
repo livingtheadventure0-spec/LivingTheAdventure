@@ -99,8 +99,8 @@ function EventCard({ item, card, shape = "vertical", size = "medium", favourites
                             </div>
                         )}
 
-                        {/* Phones and tablets: clean poster title (desktop uses the hover layer). */}
-                        <div className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end px-3 pb-3 pt-16 lg:hidden ${artAtBottom ? "" : "bg-gradient-to-t from-black via-black/70 via-40% to-transparent"}`}>
+                        {/* Phones and tablets: clean poster title (desktop uses the hover layer). z-[1]: above the shade of a name picture at the bottom. */}
+                        <div className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end px-3 pb-3 pt-16 lg:hidden ${artAtBottom ? "z-[1]" : "bg-gradient-to-t from-black via-black/70 via-40% to-transparent"}`}>
                             <h3 className={art ? "sr-only" : "font-bebas line-clamp-3 text-[20px] leading-[1.02] tracking-[0.03em] text-white sm:text-[22px]"}>{title}</h3>
                             {posterMeta && <p className="mt-1 truncate text-[10px] font-medium text-white/70">{posterMeta}</p>}
                         </div>

@@ -195,7 +195,7 @@ def serialize_event_media(event: Event) -> dict:
     data["title_art"] = title_art_out(object_session(event), event.event_id)
 
     # The main photo sized for phones; made on request and kept by the CDN.
-    data["photo_phone_url"] = phone_photo_path(f"events/{event.id}", event.poster_horizontal_1_url)
+    data["photo_phone_url"] = phone_photo_path(f"events/{event.id}", event.poster_horizontal_1_url or event.cover_image_url)
     # Small copies for the posters on the website; also made on request.
     small = {field: card_photo_path(event.id, which, data.get(field)) for which, field in CARD_FIELDS.items()}
     small["title_art"] = card_photo_path(event.id, "name", (data["title_art"] or {}).get("url"))

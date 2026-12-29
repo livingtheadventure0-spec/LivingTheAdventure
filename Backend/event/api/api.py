@@ -271,7 +271,7 @@ def event_share_image(event_id: int, db: Session = Depends(get_db)):
 def event_phone_photo(event_id: int, db: Session = Depends(get_db)):
     """The trip page's main photo, cropped and sized for phones (100 KB instead of 600)."""
     event = _published_event_or_404(db, event_id)
-    return phone_photo_response(event.poster_horizontal_1_url)
+    return phone_photo_response(event.poster_horizontal_1_url or event.cover_image_url)
 
 
 @router.get("/{event_id}/card/{which}.webp", include_in_schema=False)
