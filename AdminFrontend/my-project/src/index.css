@@ -56,6 +56,9 @@ button:not(:disabled):active,
 @keyframes bk-fade { from { opacity: 0; } }
 @keyframes bk-pop { from { opacity: 0; scale: 0.97; } }
 @keyframes bk-rise { from { opacity: 0; translate: 0 24px; } }
+/* Dashboard columns grow from the bottom. */
+@keyframes bk-grow { from { scale: 1 0; } }
+@media (prefers-reduced-motion: no-preference) { .bk-grow { transform-origin: bottom; animation: bk-grow 0.45s cubic-bezier(0.16, 1, 0.3, 1); } }
 @keyframes bk-fade-in { from { opacity: 0; translate: 0 4px; } }
 
 /* Pop-up windows: the backdrop fades, the card settles in (slides up on phones). */
