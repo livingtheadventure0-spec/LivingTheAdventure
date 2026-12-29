@@ -41,3 +41,10 @@ export function useAddedTabs() {
     }, []);
     return tabs;
 }
+
+const TYPE_NAMES = { trip: "Tours", trek: "Treks", adventure: "Adventure", peak: "Peaks", special_event: "Special events", best_of_the_year: "Best of the year" };
+/** Event type -> the name visitors see ("trek" -> "Treks"), with the team's own tabs. */
+export function useTypeNames() {
+    const added = useAddedTabs();
+    return { ...TYPE_NAMES, ...Object.fromEntries(added.map((tab) => [tab.key, tab.name])) };
+}
