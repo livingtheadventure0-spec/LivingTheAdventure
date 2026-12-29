@@ -5,7 +5,7 @@ import Spinner from "../../Spinner/Spinner";
 import { useAuth } from "../../../context/AuthContext";
 import { fetchFavourites, toggleFavourite } from "../../../api/favourites";
 import { getApiErrorMessage } from "../../../api/errors.js";
-import { loadTabs, peekTabs } from "../../../tabs/tabs.js";
+import { loadTabs, peekGroups, peekTabs } from "../../../tabs/tabs.js";
 
 const isReady = (heroType) => Boolean(peekEvents(heroType) && peekTabs());
 
@@ -15,6 +15,7 @@ const Event = ({ heroType, tab }) => {
     const [loading, setLoading] = useState(() => !isReady(heroType));
     // The Tab manager's order (home page rows) and poster direction (null: the server didn't say).
     const [tabs, setTabs] = useState(() => peekTabs() || null);
+    const [groups, setGroups] = useState(peekGroups);
     const [error, setError] = useState(null);
     const [favourites, setFavourites] = useState(new Set());
 
@@ -47,6 +48,7 @@ const Event = ({ heroType, tab }) => {
                 if (!mounted) return;
 
                 setTabs(tabList);
+                setGroups(peekGroups());
                 setEvents(eventsData);
                 setFavourites(new Set(favIds));
             } catch (err) {
@@ -122,6 +124,7 @@ const Event = ({ heroType, tab }) => {
                 heroType={heroType}
                 tab={tab}
                 tabs={tabs}
+                groups={groups}
                 data={events}
                 favourites={favourites}
                 onToggleFavourite={handleToggleFavourite}

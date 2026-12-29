@@ -16,9 +16,9 @@ function routeFor(title, tab, type) {
     return state ? `/${kind === "peak" ? "peek" : kind}/${state}` : "/events";
 }
 
-/** One row of events. `tab`: the tab it belongs to; `type`: set on a tab's own page, where rows are by state. */
-const CategoryRoller = ({ title, tab, type, items = [], cardById, favourites, onToggleFavourite }) => {
-    const route = routeFor(title, tab, type);
+/** One row of events. `tab`: the tab it belongs to; `type`: set on a tab's own page; `to`: where View All goes there, if not to a list by state. */
+const CategoryRoller = ({ title, tab, type, to, items = [], cardById, favourites, onToggleFavourite }) => {
+    const route = to || routeFor(title, tab, type);
     const scrollRef = useRef(null);
 
     if (!items.length) return null;
@@ -37,7 +37,7 @@ const CategoryRoller = ({ title, tab, type, items = [], cardById, favourites, on
                     {title}
                 </h2>
 
-                <Link to={route} className="text-xs sm:text-sm font-semibold text-gray-400 hover:text-white transition">
+                <Link to={route} aria-label={`View all: ${title}`} className="text-xs sm:text-sm font-semibold text-gray-400 hover:text-white transition">
                     View All &gt;
                 </Link>
             </div>

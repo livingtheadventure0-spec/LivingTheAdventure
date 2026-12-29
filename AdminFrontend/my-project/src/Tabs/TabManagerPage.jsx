@@ -7,21 +7,18 @@ import { useAccess } from "../access";
 import Navbar from "../components/Navbar/NavBar";
 import { errorText } from "../components/adminUi";
 import TabDialog from "./TabDialog";
-import { SHAPES, SITE, iconOf, loadTabs } from "./tabOptions";
+import GroupsSection from "./GroupsSection";
+import { Chip } from "./tabParts";
+import { SHAPES, SITE, counted, iconOf, loadTabs, toolClass } from "./tabOptions";
 
 /**
  * Tab manager: every tab of the website (Tours, Treks… and added ones such as Camping).
  * The order here is the order of the website's menu and of the rows on its home page.
+ * Below them: groups the team makes itself (Near Pune, Sahyadri…), see GroupsSection.jsx.
  * Backend: /tabs (GET /all, POST, PUT /{id}, PUT /order, DELETE /{id}).
  */
 
-const toolClass = "flex h-9 w-9 items-center justify-center rounded-lg text-[#5B6475] hover:bg-[#F3F6FB] hover:text-[#0F3D91] disabled:opacity-30 disabled:hover:bg-transparent";
 const orderOf = (list) => list.map((tab) => tab.id).join();
-const counted = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
-function Chip({ children }) {
-    return <span className="rounded-full bg-[#F3F6FB] px-2.5 py-1 text-xs text-[#334155]">{children}</span>;
-}
 
 function TabRow({ tab, index, count, onMove, onEdit, onDelete, onDropped }) {
     const controls = useDragControls();
@@ -169,6 +166,8 @@ export default function TabManagerPage() {
                 <p className="mt-5 text-xs leading-5 text-[#5B6475]">
                     On phones the bottom bar shows Home and the first three menu tabs; the others are under More.
                 </p>
+
+                <GroupsSection />
             </main>
             {dialog && <TabDialog key={dialog.tab?.id || "new"} tab={dialog.tab} onClose={() => setDialog(null)} onSaved={saved} />}
         </div>

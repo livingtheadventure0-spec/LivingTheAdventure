@@ -7,13 +7,18 @@ import { useAuth } from "../../context/AuthContext";
 import { fetchFavourites, toggleFavourite } from "../../api/favourites";
 import { getApiErrorMessage } from "../../api/errors.js";
 import fetchEvents from "../Common/Event/FetchEvent";
-import { formatDuration } from "../Common/EventCard/eventCardData.js";
+import { fetchScheduleSummary, formatDuration } from "../Common/EventCard/eventCardData.js";
+import { groupEvents } from "../../tabs/groups.js";
 
 /** A page with no banners of its own shows photos of its trips instead. */
-async function bannersFor(heroType) {
-    const heroes = await fetchHero(heroType);
+async function bannersFor(heroType, group) {
+    const heroes = group ? [] : await fetchHero(heroType);
     if (heroes.length) return heroes;
-    const trips = await fetchEvents(heroType).catch(() => []);
+    let trips = await fetchEvents(heroType).catch(() => []);
+    if (group) {
+        const dates = await fetchScheduleSummary().catch(() => new Map());
+        trips = groupEvents(group, trips, (trip) => dates.get(trip.event_id)?.next);
+    }
     return trips
         .filter((trip) => trip.poster_horizontal_1_url || trip.cover_image_url)
         .slice(0, 5)
@@ -30,11 +35,11 @@ async function bannersFor(heroType) {
         }));
 }
 
-/** `bannerOnly`: just the banner, for a page with its own list; `fallback` is shown when there is no banner. */
-function Hero({ heroType, tab, bannerOnly = false, fallback = null }) {
+/** `group`: the page of a group of trips, which has no banners of its own. `bannerOnly`: just the banner, for a page with its own list; `fallback` is shown when there is no banner. */
+function Hero({ heroType, tab, group, bannerOnly = false, fallback = null }) {
     // A page opened before shows its banners at once (no loading screen).
-    const [events, setEvents] = useState(() => peekHero(heroType) || []);
-    const [isLoading, setIsLoading] = useState(() => !peekHero(heroType)?.length);
+    const [events, setEvents] = useState(() => (!group && peekHero(heroType)) || []);
+    const [isLoading, setIsLoading] = useState(() => Boolean(group) || !peekHero(heroType)?.length);
     const [error, setError] = useState(null);
     const [favourites, setFavourites] = useState(new Set());
 
@@ -44,7 +49,7 @@ function Hero({ heroType, tab, bannerOnly = false, fallback = null }) {
         let isMounted = true;
 
         const loadData = async () => {
-            const ready = peekHero(heroType);
+            const ready = group ? null : peekHero(heroType);
             if (ready?.length) {
                 setEvents(ready);
                 setIsLoading(false);
@@ -54,7 +59,7 @@ function Hero({ heroType, tab, bannerOnly = false, fallback = null }) {
             setError(null);
 
             try {
-                const heroes = await bannersFor(heroType);
+                const heroes = await bannersFor(heroType, group);
 
                 if (!isMounted) return;
 
@@ -89,7 +94,7 @@ function Hero({ heroType, tab, bannerOnly = false, fallback = null }) {
         return () => {
             isMounted = false;
         };
-    }, [heroType, user]);
+    }, [heroType, group, user]);
 
     const handleToggleFavourite = async (eventId) => {
         if (!user) {

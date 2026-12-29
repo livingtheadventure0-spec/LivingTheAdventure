@@ -10,6 +10,7 @@ const fetchEvents = (event_type) => shared(`events:${event_type}`, () => loadEve
 export const peekEvents = (event_type) => peek(`events:${event_type}`);
 
 const loadEvents = async (event_type) => {
+    if (event_type === "peek") return fetchEvents("peak"); // the page's banners say "peek", its trips "peak"
     if (isRowOnly(event_type)) return (await fetchEvents("home")).filter((event) => inRow(event, event_type));
     try {
         const url =

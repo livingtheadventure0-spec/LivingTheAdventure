@@ -11,19 +11,24 @@ const LISTS = { all: "", upcoming: "Upcoming", launched: "Launched Now!", comple
 /**
  * A tab added in the admin's Tab manager, e.g. Camping:
  * /explore/camping (banner and rows, like Tours) and /explore/camping/all (every event, with filters).
+ * Also a group of trips made there, e.g. Near Pune: /explore/near-pune (its trips, with filters).
  */
 export default function TabPage() {
     const { slug, list } = useParams();
-    const { tabs, status } = useTabs();
+    const { tabs, groups, status } = useTabs();
     const tab = tabs.find((item) => !item.builtin && item.key === slug.toLowerCase());
+    const group = tab ? null : groups.find((item) => item.key === slug.toLowerCase());
+    const page = tab || group;
 
-    // Kept the same as Backend/seo/api.py (tab_for_search), which Google reads.
+    // Kept the same as Backend/seo/api.py (tab_for_search and _group_page), which Google reads.
     useEffect(() => {
-        if (!tab) return;
-        document.title = `${tab.heading || tab.name} | Living The Adventure`;
-        document.querySelector('meta[name="description"]')?.setAttribute("content", tab.description
-            || `${tab.name} with Living The Adventure, Pune. See upcoming dates and prices and book online.`);
-    }, [tab]);
+        if (!page) return;
+        document.title = `${page.heading || page.name} | Living The Adventure`;
+        document.querySelector('meta[name="description"]')?.setAttribute("content", page.description
+            || `${page.name} with Living The Adventure, Pune. See upcoming dates and prices and book online.`);
+    }, [page]);
+
+    if (group) return list === undefined || list === "all" ? <ViewAll key={group.key} event_type="home" group={group} /> : <NotFound />;
 
     if (!tab) {
         if (status === "loading") return <FirstPhoto />;

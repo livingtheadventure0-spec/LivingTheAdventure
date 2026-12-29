@@ -1,6 +1,7 @@
 """The website's tabs, managed in the admin's Tab manager: Tours, Treks… and new ones such as Camping.
 
-Website:  GET /tabs              the visible ones; their order is the order of the menu and of the home page rows
+Website:  GET /tabs              the visible ones; their order is the order of the menu and of the home page rows.
+                               Also the trip groups (Near Pune…), see trip_groups/api.py
 Admin:    GET /tabs/all, POST, PUT /{id}, PUT /order, DELETE /{id}     area "events"
 """
 from __future__ import annotations
@@ -22,6 +23,8 @@ from event.model.model import Event
 from event_filters.model import EventFilter
 from hero.model.model import Hero
 from logs.service.service import create_user_action_log
+from trip_groups.model import TripGroup
+from trip_groups.service import public_group, visible_groups
 from website_tabs.model import WebsiteTab
 
 logger = logging.getLogger(__name__)
@@ -189,6 +192,8 @@ def _check_name(db: Session, name: str, own_id: int | None = None) -> str:
     for other in db.query(WebsiteTab).all():
         if other.id != own_id and (other.key == key or other.name.lower() == name.lower()):
             raise HTTPException(status_code=409, detail=f'There is already a tab called "{other.name}".')
+    if db.query(TripGroup.id).filter((TripGroup.key == key) | (func.lower(TripGroup.name) == name.lower())).first():
+        raise HTTPException(status_code=409, detail=f'There is already a group called "{name}". Choose another name.')
     return key
 
 
@@ -203,7 +208,7 @@ def _log(db: Session, admin_id: str, action: str, tab_id, description: str) -> N
 
 @router.get("", dependencies=[Depends(public_cache)])
 def public_tabs(db: Session = Depends(get_db)):
-    return {"tabs": [_public(t) for t in all_tabs(db) if t.visible]}
+    return {"tabs": [_public(t) for t in all_tabs(db) if t.visible], "groups": [public_group(g) for g in visible_groups(db)]}
 
 
 @router.get("/all")
