@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { FaArrowRight, FaWhatsapp } from "react-icons/fa";
 import NavBar from "../Nav/NavBar";
+import MenuName from "../Nav/MenuName.jsx";
 import Logo from "../Common/Logo/logo";
 import Footer from "../Footer/Footer";
 import EnquiryForm from "./EnquiryForm.jsx";
@@ -115,6 +116,7 @@ export default function DevelopmentPage() {
         <div className="min-h-screen bg-black text-white">
             <a href="/" aria-label="Home" className="absolute left-3 top-3 z-40 flex h-12 w-12 items-center justify-center sm:hidden"><Logo /></a>
             <div className="sticky top-0 z-50"><NavBar /></div>
+            <MenuName type="development" />
 
             <main>
                 <header className="relative isolate flex min-h-[86svh] items-end overflow-hidden sm:min-h-[88svh] sm:items-center">

@@ -140,7 +140,7 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
 
     return (
         <div className="bg-black text-white">
-            <section className="relative h-[70vh] sm:h-[80vh] lg:h-screen w-full sm:pl-10 md:pl-0 overflow-hidden">
+            <section className="relative h-[max(70vh,34rem)] sm:h-[80vh] lg:h-screen w-full sm:pl-10 md:pl-0 overflow-hidden">
 
                 {/* Small photo first: it shows almost instantly on every screen. */}
                 <img
@@ -180,7 +180,7 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
 
                 {/* Content */}
                 <div
-                    className={`relative z-20 h-full flex items-center px-4 sm:px-6 lg:px-10 origin-left transition-all ease-out ${idle
+                    className={`relative z-20 h-full flex items-center pt-14 sm:pt-0 px-4 sm:px-6 lg:px-10 origin-left transition-all ease-out ${idle
                         ? "translate-y-[27vh] scale-[0.88] opacity-40 duration-[1200ms]"
                         : "translate-y-0 scale-100 opacity-100 duration-300"
                         }`}

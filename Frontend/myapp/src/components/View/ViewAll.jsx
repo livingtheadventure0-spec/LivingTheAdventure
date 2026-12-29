@@ -10,6 +10,7 @@ import { STATUS, displayTitle, fetchScheduleSummary, formatDuration, statusKey, 
 import fetchEventsByType from "./FetchEvent";
 import Footer from "../Footer/Footer";
 import NavBar from "../Nav/NavBar";
+import MenuName from "../Nav/MenuName.jsx";
 import Hero from "../Hero/Hero";
 import AuthButton from "../../Authentication/authButton";
 import { getApiErrorMessage } from "../../api/errors.js";
@@ -368,6 +369,7 @@ function ViewAll({ event_type, state, tab }) {
             {/* The same top as the menu pages: menu, sign-in buttons and banner. */}
             <div className="sticky top-0 z-50"><NavBar /></div>
             {!user && <AuthButton />}
+            <MenuName type={event_type} tab={tab} afterBack />
             <Hero heroType={event_type === "peak" ? "peek" : event_type} tab={tab} bannerOnly fallback={<div className="h-16" />} />
 
             <main className="relative min-h-screen px-4 pb-16 pt-8 sm:pl-24 sm:pr-6">

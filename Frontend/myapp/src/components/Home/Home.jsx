@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import NavBar from '../Nav/NavBar';
+import MenuName from '../Nav/MenuName.jsx';
 import Hero from '../Hero/Hero';
 import Footer from '../Footer/Footer';
 import PageIntro from '../../seo/PageIntro.jsx';
@@ -58,6 +59,7 @@ function Home({ heroType, tab }) {
             {user ? null : <div className='z-40'>
                 <AuthButton />
             </div>}
+            {heroType !== 'home' && <MenuName type={heroType} tab={tab} />}
             {/* Hero */}
             <div className="relative z-20">
                 <Hero heroType={heroType} tab={tab} />

@@ -129,7 +129,7 @@ function Hero({ heroType, tab, bannerOnly = false, fallback = null }) {
 
     if (bannerOnly) {
         // As tall as the banner, so the list below does not jump.
-        if (isLoading) return <div className="flex h-[70vh] items-center justify-center bg-black sm:h-[80vh] lg:h-screen"><Spinner /></div>;
+        if (isLoading) return <div className="flex h-[max(70vh,34rem)] items-center justify-center bg-black sm:h-[80vh] lg:h-screen"><Spinner /></div>;
         if (!events.length) return fallback;
         return <Slider heroContent={events} favourites={favourites} onToggleFavourite={handleToggleFavourite} />;
     }
