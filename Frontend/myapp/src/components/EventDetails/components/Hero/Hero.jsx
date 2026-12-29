@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import Photo from "../../../Common/Photo.jsx";
 import { preferWebp } from "../../../Common/webp.js";
-import { placeOf, useTitleArt } from "../../../Common/useTitleArt.js";
+import { adjustStyles, placeOf, useTitleArt } from "../../../Common/useTitleArt.js";
 
 // A name picture moves the words of the banner to its chosen place (phones keep them in the middle).
 const ROW = { top: "sm:items-start", middle: "", bottom: "sm:items-end" };
 const COLUMN = { left: "sm:items-start sm:text-left", center: "", right: "sm:items-end sm:text-right" };
-const ART_SIZE = { small: "max-w-[min(70%,18rem)]", medium: "max-w-[min(85%,30rem)]", large: "max-w-[min(100%,44rem)]" };
+const ART_REM = { small: 18, medium: 30, large: 44 };
 
 function Hero({
     promo_video,
@@ -20,6 +20,7 @@ function Hero({
     const videoRef = useRef(null);
     const [art, artFailed] = useTitleArt(title_art);
     const [row, column] = art ? placeOf(art, "horizontal") : ["middle", "center"];
+    const artScale = (art?.horizontal?.scale ?? 100) / 100;
 
     const [minTimePassed, setMinTimePassed] = useState(false);
     const [videoReady, setVideoReady] = useState(false);
@@ -99,7 +100,7 @@ function Hero({
 
                 {art ? (
                     <h1 className={`flex w-full flex-col items-center ${COLUMN[column]}`}>
-                        <img src={art.url} alt={event_title} onError={artFailed} className={`max-h-[34svh] object-contain drop-shadow-[0_4px_14px_rgba(0,0,0,0.6)] ${ART_SIZE[art.horizontal?.size] || ART_SIZE.medium}`} />
+                        <img src={art.url} alt={event_title} onError={artFailed} className="object-contain" style={{ maxWidth: `min(100%, ${(ART_REM[art.horizontal?.size] || ART_REM.medium) * artScale}rem)`, maxHeight: `${34 * artScale}svh`, filter: adjustStyles(art.horizontal, row, column).picture.filter }} />
                     </h1>
                 ) : (
                 <h1 className="w-full max-w-full break-words [overflow-wrap:anywhere] font-bebas text-4xl uppercase leading-[1.05] tracking-[0.08em] text-white drop-shadow-lg sm:text-5xl sm:tracking-[0.12em] md:text-6xl lg:text-7xl">

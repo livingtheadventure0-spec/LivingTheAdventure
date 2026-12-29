@@ -1,5 +1,6 @@
-import { Image as ImageIcon, Type } from "lucide-react";
+import { Image as ImageIcon, Minus, Plus, RotateCcw, Type } from "lucide-react";
 import ImageUploadField from "./Imageuploadfield";
+import { ADJUST, adjustStyles } from "./titleArt";
 import { titlePng } from "./titlePng";
 
 // The same places and sizes as in Frontend/myapp/src/components/Common/TitleArt.jsx
@@ -22,20 +23,55 @@ const SHOW = [
 const chosen = "border-[#0F3D91] bg-[#0F3D91] text-white";
 const notChosen = "border-[#E3E8F0] bg-white text-[#334155] hover:border-[#1E4FB4]";
 
+const side = (minus, plus) => (n) => (n ? `${Math.abs(n)} ${n < 0 ? minus : plus}` : "0");
+const CONTROLS = [
+    { key: "scale", label: "Size", min: 50, max: 200, step: 5, show: (n) => `${n}%` },
+    { key: "x", label: "Left / right", min: -50, max: 50, step: 1, show: side("left", "right") },
+    { key: "y", label: "Up / down", min: -50, max: 50, step: 1, show: side("up", "down") },
+    { key: "shadow", label: "Shadow", min: 0, max: 100, step: 5, show: (n) => (n ? `${n}%` : "Off") },
+    { key: "shade", label: "Dark behind name", min: 0, max: 100, step: 5, show: (n) => (n ? `${n}%` : "Off") },
+];
+
+/** A slider with − and + for small steps. */
+function Adjust({ control, poster, value, onChange }) {
+    const { key, label, min, max, step, show } = control;
+    const id = `${poster}-${key}`;
+    const to = (n) => onChange(Math.min(max, Math.max(min, n)));
+    const button = "grid h-8 w-8 shrink-0 place-items-center rounded-md border border-[#E3E8F0] bg-white text-[#334155] transition-colors hover:border-[#1E4FB4] disabled:opacity-40";
+    return (
+        <div>
+            <div className="mb-1 flex items-center justify-between text-xs">
+                <label htmlFor={id} className="font-medium text-[#0F172A]">{label}</label>
+                <span className="tabular-nums text-[#5B6475]">{show(value)}</span>
+            </div>
+            <div className="flex items-center gap-2">
+                <button type="button" aria-label={`${label}: less`} disabled={value <= min} onClick={() => to(value - step)} className={button}><Minus size={14} aria-hidden="true" /></button>
+                <input id={id} type="range" min={min} max={max} step={step} value={value} aria-valuetext={show(value)} onChange={(event) => to(Number(event.target.value))} className="h-8 w-full min-w-0 cursor-pointer accent-[#0F3D91]" />
+                <button type="button" aria-label={`${label}: more`} disabled={value >= max} onClick={() => to(value + step)} className={button}><Plus size={14} aria-hidden="true" /></button>
+            </div>
+        </div>
+    );
+}
+
 /** One poster: a preview, and where and how big the name is on it. */
 function PosterSpot({ shape, title, hint, photo, url, spot, onChange }) {
     const [row, column] = spot.place.split("-");
+    const adjust = { ...ADJUST, ...spot };
+    const styles = adjustStyles(spot, row, column);
+    const adjusted = Object.keys(ADJUST).some((key) => adjust[key] !== ADJUST[key]);
     return (
         <div className="min-w-0 rounded-2xl border border-[#E3E8F0] p-4">
             <p className="text-sm font-semibold text-[#0F172A]">{title}</p>
             <p className="mt-0.5 text-xs leading-5 text-[#5B6475]">{hint}</p>
 
-            <div className="mt-3 flex h-60 items-center justify-center">
+            {/* On phones it stays in view while the sliders below are moved. */}
+            <div className="mt-3 flex h-60 items-center justify-center bg-white max-md:sticky max-md:top-16 max-md:z-10 max-md:py-2">
                 <div className={`relative overflow-hidden rounded-xl bg-[#334155] ${shape === "vertical" ? "aspect-[2/3] h-full" : "aspect-[5/3] w-full max-w-sm"}`}>
                     {photo && <img src={photo} alt="" className="h-full w-full object-cover" />}
-                    <div className={`absolute inset-0 ${SHADE[row]}`}>
-                        <div className={`flex h-full w-full p-3 ${ROW[row]} ${COLUMN[column]}`}>
-                            {url && <img src={url} alt="Preview of the name" className={`object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] ${SIZE[shape][spot.size]}`} />}
+                    <div className="absolute inset-0">
+                        <div className={`absolute inset-0 ${SHADE[row]}`} style={styles.shade} />
+                        <div style={styles.move} className={`relative flex h-full w-full p-3 ${ROW[row]} ${COLUMN[column]}`}>
+                            {url && <img src={url} alt="Preview of the name" style={styles.picture} className={`object-contain ${SIZE[shape][spot.size]}`} />}
                         </div>
                     </div>
                 </div>
@@ -56,7 +92,7 @@ function PosterSpot({ shape, title, hint, photo, url, spot, onChange }) {
                                     aria-checked={active}
                                     aria-label={`${r} ${c}`}
                                     title={`${r} ${c}`}
-                                    onClick={() => onChange({ ...spot, place })}
+                                    onClick={() => onChange({ ...spot, place, x: 0, y: 0 })}
                                     className={`flex h-9 w-11 rounded-md border p-1.5 transition-colors ${ROW[r]} ${COLUMN[c]} ${active ? chosen : notChosen}`}
                                 >
                                     <span className={`h-1.5 w-4 rounded-full ${active ? "bg-white" : "bg-[#94A3B8]"}`} />
@@ -74,7 +110,7 @@ function PosterSpot({ shape, title, hint, photo, url, spot, onChange }) {
                                 type="button"
                                 role="radio"
                                 aria-checked={size === spot.size}
-                                onClick={() => onChange({ ...spot, size })}
+                                onClick={() => onChange({ ...spot, size, scale: 100 })}
                                 className={`h-9 rounded-md border px-3 text-xs font-medium capitalize transition-colors ${size === spot.size ? chosen : notChosen}`}
                             >
                                 {size}
@@ -82,6 +118,21 @@ function PosterSpot({ shape, title, hint, photo, url, spot, onChange }) {
                         ))}
                     </div>
                 </div>
+            </div>
+
+            <div className="mt-5 space-y-3 border-t border-[#E3E8F0] pt-4" role="group" aria-label={`Fine changes on the ${title.toLowerCase()}`}>
+                <div className="flex min-h-7 items-center justify-between">
+                    <p className="text-xs font-semibold text-[#0F172A]">Fine changes</p>
+                    {adjusted && (
+                        <button type="button" onClick={() => onChange({ ...spot, ...ADJUST })} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-[#0F3D91] hover:bg-[#EAF0FB]">
+                            <RotateCcw size={13} aria-hidden="true" /> Reset
+                        </button>
+                    )}
+                </div>
+                {CONTROLS.map((control) => (
+                    <Adjust key={control.key} control={control} poster={shape} value={adjust[control.key]} onChange={(n) => onChange({ ...spot, [control.key]: n })} />
+                ))}
+                {shape === "horizontal" && <p className="text-xs leading-5 text-[#5B6475]">The top of the event page uses the size and shadow, not the left / right and up / down moves.</p>}
             </div>
         </div>
     );
