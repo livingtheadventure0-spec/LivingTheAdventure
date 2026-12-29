@@ -57,6 +57,10 @@ _COLUMN_UPGRADES = (
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS review_requested_at TIMESTAMP",
     # "Finish your booking" email (see finish_booking/).
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS finish_reminded_at TIMESTAMP",
+    # Unpaid follow-up: "CONTACTED" / "HIDDEN", when and by whom (see finish_booking/).
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS followup_status VARCHAR",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS followup_at TIMESTAMP",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS followup_by VARCHAR",
     # WhatsApp booking confirmations (see whatsapp/).
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS whatsapp_sent_at TIMESTAMP",
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS whatsapp_status VARCHAR",
