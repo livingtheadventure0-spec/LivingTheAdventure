@@ -170,7 +170,7 @@ export default function EnquiriesPage() {
             const active = tab === t.id;
             return (
               <button key={t.id} role="tab" aria-selected={active} onClick={() => setTab(t.id)}
-                style={{ flexShrink: 0, whiteSpace: "nowrap", border: `1px solid ${active ? C.navy : C.border}`, background: active ? C.navy : C.card, color: active ? C.cream : C.ink, borderRadius: 999, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+                style={{ flexShrink: 0, whiteSpace: "nowrap", border: `1px solid ${active ? C.navy : C.border}`, background: active ? "var(--bk-primary)" : C.card, color: active ? C.cream : C.ink, borderRadius: 999, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
                 {t.label} {loading ? "" : `(${n})`}
               </button>
             );

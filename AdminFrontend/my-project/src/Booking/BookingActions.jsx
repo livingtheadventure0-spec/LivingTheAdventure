@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Ban, Check, FileText, Plus, RotateCcw, UserX } from "lucide-react";
 import API from "../api";
 import { Dialog, Field } from "../components/AdminDialog";
+import { Button } from "../components/page";
 import { btn, errorText, inputStyle, labelStyle } from "../components/adminUi";
 
 /**
@@ -89,12 +90,12 @@ export function BookingActionBar({ booking: b, onChanged }) {
   };
 
   return (
-    <div className="bk-action-bar-wrap" style={{ padding: "0 20px 20px" }}>
-      <div className="bk-action-bar" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", paddingTop: 14, borderTop: `1px dashed ${C.border}` }}>
-        <style>{".bk-action-bar button:disabled{opacity:.45;cursor:wait}@media(max-width:700px){.bk-action-bar-wrap{padding:0 16px 16px!important}.bk-action-bar>span[data-spacer]{display:none}.bk-action-bar>button{flex:1 1 40%;justify-content:center;padding:11px 10px!important}.bk-action-bar>.bk-attend-label{flex-basis:100%}}"}</style>
+    <div>
+      <div className="bk-action-bar" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", paddingTop: 16, borderTop: `1px solid ${C.border}` }}>
+        <style>{".bk-action-bar button:disabled{opacity:.45;cursor:wait}@media(max-width:700px){.bk-action-bar>span[data-spacer]{display:none}.bk-action-bar>button{flex:1 1 40%;justify-content:center;padding:11px 10px!important}.bk-action-bar>.bk-attend-label{flex-basis:100%}}"}</style>
         {status === "CONFIRMED" && (
           <>
-            <span className="bk-attend-label" style={{ fontSize: 12, color: C.muted, marginRight: 4 }}>
+            <span className="bk-attend-label" style={{ fontSize: 13, color: C.muted, marginRight: 4 }}>
               On the trip day:{" "}
               <strong style={{ color: C.ink }}>
                 {b.attended === true ? "Came" : b.attended === false ? "Didn't come" : "Not marked"}
@@ -197,11 +198,11 @@ function CancelDialog({ booking: b, onClose, onDone }) {
 /* Add a booking paid by cash / UPI                                    */
 /* ------------------------------------------------------------------ */
 
-export function AddOfflineBookingButton({ onSaved, style }) {
+export function AddOfflineBookingButton({ onSaved }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button onClick={() => setOpen(true)} style={style}><Plus size={15} style={{ flexShrink: 0 }} /><span style={{ whiteSpace: "nowrap" }}>Cash / UPI booking</span></button>
+      <Button kind="primary" icon={Plus} onClick={() => setOpen(true)}>Cash / UPI booking</Button>
       {open && <OfflineBookingDialog onClose={() => setOpen(false)} onSaved={() => { setOpen(false); onSaved(); }} />}
     </>
   );

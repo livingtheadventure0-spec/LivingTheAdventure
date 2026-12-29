@@ -149,7 +149,7 @@ export default function GuidesPage() {
           <div role="tablist" style={{ display: "flex", gap: 6 }}>
             {[["active", `Active (${counts.active})`], ["off", `Turned off (${counts.off})`]].map(([id, label]) => (
               <button key={id} role="tab" aria-selected={show === id} onClick={() => setShow(id)}
-                style={{ border: `1px solid ${show === id ? C.navy : C.border}`, background: show === id ? C.navy : C.card, color: show === id ? C.cream : C.ink, borderRadius: 999, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
+                style={{ border: `1px solid ${show === id ? C.navy : C.border}`, background: show === id ? "var(--bk-primary)" : C.card, color: show === id ? C.cream : C.ink, borderRadius: 999, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
                 {label}
               </button>
             ))}

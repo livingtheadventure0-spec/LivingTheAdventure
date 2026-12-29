@@ -157,7 +157,7 @@ def _waiting(db: Session, areas: set[str], departures: list[dict]) -> dict:
         ]
         balances = [(b, left) for b, left in balances if left > 0]
         late = [left for b, left in balances if b.balance_due_by and b.balance_due_by < today_ist()]
-        unpaid = [t for t in tries(db, hours=24 * 7) if not (t["paid_at"] or t["closed"] or t["full"])]
+        unpaid = [t for t in tries(db, hours=24 * 7) if not (t["paid_at"] or t["closed"] or t["full"] or t["booking"].followup_status)]
         soon = _now_ist() + timedelta(days=SOON_DAYS)
         out |= {
             "cancel_requests": count(CancelRequest, CancelRequest.status == "PENDING"),

@@ -79,6 +79,22 @@ const SEARCH_FIELDS = [
   "schedule_id", "razorpay_order_id", "razorpay_payment_id", "pickup_point", "pickup_city",
 ];
 
+/** One plain word for where a booking stands, from its booking and payment status. */
+export function statusOf(b) {
+  const pay = upper(b.payment_status);
+  if (pay === "REFUNDED") return { label: "Refunded", tone: "blue" };
+  if (pay === "PARTIALLY_REFUNDED") return { label: "Part refunded", tone: "blue" };
+  if (isCancelled(b)) return { label: isPaid(b) ? "Cancelled, not refunded" : "Cancelled", tone: "red" };
+  if (Number(b.balance_due) > 0) return b.balance_overdue ? { label: "Balance overdue", tone: "red" } : { label: "Balance due", tone: "amber" };
+  if (isPaid(b)) return { label: "Paid", tone: "green" };
+  return pay === "FAILED" ? { label: "Payment failed", tone: "red" } : { label: "Not paid", tone: "amber" };
+}
+
+export const tripDateText = (b) => {
+  const day = tripDay(b);
+  return day ? new Date(`${day}T00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "No date set";
+};
+
 export const eventKey = (b) => b.event_id || b.event_title || "unknown";
 
 export const NO_FILTERS = { search: "", status: "all", eventId: "", when: "any", from: "", to: "" };
@@ -117,23 +133,26 @@ function compareTrip(a, b) {
   return rank(a) === 1 ? b.localeCompare(a) : a.localeCompare(b);
 }
 
-// Bookings grouped by event; the chosen order applies to the events and inside them.
-export function groupAndSort(rows, sort) {
-  const compareRows = {
+export function sortBookings(rows, sort) {
+  return [...rows].sort({
     next: (a, b) => compareTrip(tripDay(a), tripDay(b)) || time(b.created_at) - time(a.created_at),
     newest: (a, b) => time(b.created_at) - time(a.created_at),
     high: (a, b) => amount(b) - amount(a),
     low: (a, b) => amount(a) - amount(b),
-  }[sort];
+  }[sort]);
+}
+
+// Bookings grouped by departure (event + date); the chosen order applies to the trips and inside them.
+export function groupAndSort(rows, sort) {
   const groups = new Map();
-  for (const b of [...rows].sort(compareRows)) {
-    const key = eventKey(b);
+  for (const b of sortBookings(rows, sort)) {
+    const key = `${eventKey(b)}|${tripDay(b)}`;
     if (!groups.has(key)) groups.set(key, { key, event: b, bookings: [] });
     groups.get(key).bookings.push(b);
   }
   const list = [...groups.values()];
-  // Each event's first booking is its best match, so events are already in order,
-  // except for amounts, where the event's total decides.
+  // Each trip's first booking is its best match, so trips are already in order,
+  // except for amounts, where the trip's total decides.
   if (sort === "high" || sort === "low") {
     const sum = (g) => g.bookings.reduce((n, b) => n + amount(b), 0);
     list.sort((a, b) => (sort === "high" ? sum(b) - sum(a) : sum(a) - sum(b)));
