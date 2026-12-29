@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Eye } from "lucide-react";
 import API from "../api";
-import { Dialog } from "../components/AdminDialog";
+import EmailPreview from "../components/EmailPreview";
 import { errorText } from "../components/adminUi";
 import { Button, Switch } from "../components/page";
 
@@ -10,8 +10,6 @@ import { Button, Switch } from "../components/page";
  * On = people who start paying but stop get one friendly email after the wait
  * (checked every 15 minutes). Backend: Backend/finish_booking/api.py
  */
-
-const C = { ink: "var(--bk-ink)", border: "var(--bk-border)", muted: "var(--bk-muted)", red: "var(--bk-red)" };
 
 const WAITS = [[30, "30 minutes"], [60, "1 hour"], [120, "2 hours"], [180, "3 hours"], [360, "6 hours"]];
 const waitText = (m) => (WAITS.find(([v]) => v === m)?.[1] || `${m} minutes`);
@@ -71,33 +69,7 @@ export default function FinishEmailPanel({ reloadKey }) {
         <span>This week: {data.totals?.emailed || 0} emailed, {data.totals?.paid_after_email || 0} booked after it</span>
         {note?.text && <span role="status" className={`font-medium ${note.ok ? "text-[#15803D]" : "text-[#B42318]"}`}>{note.text}</span>}
       </div>
-      {preview && <PreviewDialog bookingId={preview.booking_id} onClose={() => setPreview(null)} />}
+      {preview && <EmailPreview title="The email customers get" url={`/finish-booking/admin/${preview.booking_id}/preview`} onClose={() => setPreview(null)} />}
     </section>
-  );
-}
-
-function PreviewDialog({ bookingId, onClose }) {
-  const [mail, setMail] = useState(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let cancelled = false;
-    API.get(`/finish-booking/admin/${bookingId}/preview`)
-      .then(({ data }) => { if (!cancelled) setMail(data); })
-      .catch((err) => { if (!cancelled) setError(errorText(err, "Couldn't load the email.")); });
-    return () => { cancelled = true; };
-  }, [bookingId]);
-  return (
-    <Dialog title="The email customers get" onClose={onClose} wide>
-      {error && <p style={{ color: C.red, fontSize: 13 }}>{error}</p>}
-      {!mail && !error && <p style={{ color: C.muted, fontSize: 13 }}>Loading…</p>}
-      {mail && (
-        <>
-          <p style={{ margin: "0 0 10px", fontSize: 12, color: C.muted }}>
-            Subject: <strong style={{ color: C.ink }}>{mail.subject}</strong> · Example for {mail.to_name}
-          </p>
-          <iframe title="Email preview" srcDoc={mail.html} sandbox="" style={{ width: "100%", height: "60vh", border: `1px solid ${C.border}`, borderRadius: 10, background: "#f4f4f5" }} />
-        </>
-      )}
-    </Dialog>
   );
 }

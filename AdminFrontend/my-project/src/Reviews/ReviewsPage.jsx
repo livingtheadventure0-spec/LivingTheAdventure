@@ -1,36 +1,27 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, EyeOff, MessageSquareReply, Phone, RefreshCw, Search, Star } from "lucide-react";
+import { Check, EyeOff, MessageSquareReply, Phone, Star } from "lucide-react";
 import API from "../api";
-import Navbar from "../components/Navbar/NavBar";
-import { btn, errorText, inputStyle } from "../components/adminUi";
-import ReviewEmailsPanel from "./ReviewEmailsPanel";
+import { errorText } from "../components/adminUi";
+import { Button, Loading, Nothing, Page, Problem, SearchBox, Tabs, Tag } from "../components/page";
+import useLoad from "../hooks/useLoad";
+import ReviewEmails from "./ReviewEmailsPanel";
 
 /**
  * Reviews customers write for trips they went on (website Profile → "Rate this trip").
  * New and edited reviews wait here; only approved ones show on the trip page.
- * Backend: Backend/reviews/api.py
+ * The last tab is the email that asks for reviews. Backend: Backend/reviews/api.py
  */
 
-const C = {
-  cream: "var(--bk-cream)", card: "var(--bk-card)", navy: "var(--bk-navy)", ink: "var(--bk-ink)",
-  border: "var(--bk-border)", muted: "var(--bk-muted)", soft: "var(--bk-soft)", track: "var(--bk-track)",
-  green: "var(--bk-green)", greenBg: "var(--bk-green-bg)", amber: "var(--bk-amber)", amberBg: "var(--bk-amber-bg)",
-  red: "var(--bk-red)", redBg: "var(--bk-red-bg)", redBorder: "var(--bk-red-border)", blue: "var(--bk-blue)", blueBg: "var(--bk-blue-bg)",
-};
-
 const WEBSITE = "https://www.livingtheadventure.in";
-
-const TABS = [
-  ["PENDING", "Waiting"],
-  ["APPROVED", "On website"],
-  ["HIDDEN", "Hidden"],
-];
-const PILL = {
-  PENDING: { label: "Waiting", color: C.amber, bg: C.amberBg },
-  APPROVED: { label: "On website", color: C.green, bg: C.greenBg },
-  HIDDEN: { label: "Hidden", color: C.muted, bg: C.track },
+const STATUSES = {
+  PENDING: ["Waiting", "amber", "Nothing waiting", "New reviews show here first. You choose which ones go on the website."],
+  APPROVED: ["On website", "green", "No reviews on the website yet", "Reviews you put on the website show on their trip page."],
+  HIDDEN: ["Hidden", "grey", "No hidden reviews", "Reviews you hide are kept here."],
 };
+
+// An unexpected answer must not blank the page.
+const loadReviews = () => API.get("/reviews/admin").then(({ data: d }) => ({ reviews: Array.isArray(d?.reviews) ? d.reviews : [], counts: d?.counts || {}, average: d?.average ?? null }));
 
 function when(value) {
   const d = new Date(value);
@@ -39,35 +30,17 @@ function when(value) {
 
 function Stars({ value }) {
   return (
-    <span style={{ display: "inline-flex", gap: 2 }} aria-label={`${value} out of 5 stars`}>
-      {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={15} fill={n <= value ? "#F5B301" : "none"} color={n <= value ? "#F5B301" : "var(--bk-border)"} />)}
+    <span className="inline-flex gap-0.5" role="img" aria-label={`${value} out of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={16} aria-hidden="true" fill={n <= value ? "#F5B301" : "none"} color={n <= value ? "#F5B301" : "var(--bk-border)"} />)}
     </span>
   );
 }
 
 export default function ReviewsPage() {
-  const [data, setData] = useState({ reviews: [], counts: {}, average: null });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
+  const { data, loading, error, reload, setData } = useLoad(loadReviews, "Couldn't load reviews.");
   const [tab, setTab] = useState("PENDING");
   const [search, setSearch] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-    API.get("/reviews/admin")
-      .then(({ data: d }) => {
-        if (cancelled) return;
-        // An unexpected answer must not blank the page.
-        setData({ reviews: Array.isArray(d?.reviews) ? d.reviews : [], counts: d?.counts || {}, average: d?.average ?? null });
-        setError("");
-      })
-      .catch((err) => { if (!cancelled) setError(errorText(err, "Couldn't load reviews.")); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [reloadKey]);
-
-  const reload = () => { setLoading(true); setReloadKey((k) => k + 1); };
+  const [turn, setTurn] = useState(0); // Refresh also loads the emails tab again
 
   const replace = (updated) => setData((d) => {
     const old = d.reviews.find((r) => r.id === updated.id);
@@ -81,176 +54,106 @@ export default function ReviewsPage() {
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return data.reviews
-      .filter((r) => r.status === tab)
-      .filter((r) => !q || [r.full_name, r.name, r.phone, r.event_title, r.text].some((v) => String(v || "").toLowerCase().includes(q)));
-  }, [data.reviews, tab, search]);
+    return (data?.reviews || []).filter((r) => r.status === tab && (!q || [r.full_name, r.name, r.phone, r.event_title, r.text].some((v) => String(v || "").toLowerCase().includes(q))));
+  }, [data, tab, search]);
 
   return (
-    <div style={{ background: C.cream, minHeight: "100vh", fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", color: C.ink }}>
-      <Navbar />
-      <main style={{ padding: "clamp(16px, 3vw, 42px)", maxWidth: 1100, margin: "0 auto" }}>
-        <style>{`
-          .rv-btn:active { transform: scale(.97) }
-          .rv-spin { animation: rv-spin 1s linear infinite }
-          @keyframes rv-spin { to { transform: rotate(360deg) } }
-          @media (max-width: 640px) {
-            .rv-actions { display: grid !important; grid-template-columns: 1fr 1fr }
-            .rv-actions > * { justify-content: center; padding: 11px 10px !important }
-            .rv-tabs { width: 100%; display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) }
-            .rv-tabs > button { padding: 9px 4px !important }
-          }
-        `}</style>
+    <Page narrow title="Reviews" onRefresh={() => { reload(); setTurn((n) => n + 1); }} loading={loading}
+      text={<>What travellers wrote after their trip. Only the ones you choose show on the website.{data?.average ? <> Average there: <strong className="font-semibold text-[#0F172A]">{data.average} out of 5</strong>.</> : null}</>}>
+      <Problem>{error}</Problem>
+      <Tabs className="mb-4" value={tab} onChange={setTab}
+        items={[...Object.entries(STATUSES).map(([id, [label]]) => ({ id, label, count: data ? data.counts[id] || 0 : null })), { id: "EMAILS", label: "Ask for reviews" }]} />
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 12, marginBottom: 18 }}>
-          <div style={{ minWidth: 0 }}>
-            <h1 style={{ fontSize: "clamp(26px,4vw,38px)", margin: 0, fontWeight: 600 }}>Reviews</h1>
-            <p style={{ color: C.muted, margin: "8px 0 0", fontSize: 13, lineHeight: 1.5, maxWidth: 620 }}>
-              What travellers wrote after their trip. Only reviews you put on the website show on the trip page.
-              {data.average ? <> Average on the website: <strong style={{ color: C.ink }}>{data.average} ★</strong></> : null}
-            </p>
-          </div>
-          <button className="rv-btn" onClick={reload} disabled={loading} style={btn()} aria-label="Refresh">
-            <RefreshCw size={15} className={loading ? "rv-spin" : undefined} />
-          </button>
-        </div>
-
-        {error && <div style={{ padding: 14, marginBottom: 16, background: C.redBg, border: `1px solid ${C.redBorder}`, borderRadius: 10, color: C.red, fontSize: 13 }}>{error}</div>}
-
-        <ReviewEmailsPanel />
-
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 16 }}>
-          <div role="tablist" className="rv-tabs" style={{ display: "flex", gap: 6 }}>
-            {TABS.map(([id, label]) => (
-              <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-                style={{ border: `1px solid ${tab === id ? C.navy : C.border}`, background: tab === id ? "var(--bk-primary)" : C.card, color: tab === id ? C.cream : C.ink, borderRadius: 999, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
-                {label} {data.counts?.[id] || 0}
-              </button>
-            ))}
-          </div>
-          <div style={{ position: "relative", flex: "1 1 220px", minWidth: 0 }}>
-            <Search size={15} style={{ position: "absolute", left: 12, top: 13, color: C.muted }} />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone, trip or words" aria-label="Search reviews" style={{ ...inputStyle, paddingLeft: 36, fontSize: 16 }} />
-          </div>
-        </div>
-
-        {loading && data.reviews.length === 0 ? (
-          <Empty>Loading reviews…</Empty>
-        ) : shown.length === 0 ? (
-          <Empty>
-            {search ? "No review matches your search." : tab === "PENDING" ? "Nothing waiting. New reviews appear here." : tab === "APPROVED" ? "No reviews on the website yet." : "No hidden reviews."}
-          </Empty>
-        ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-            {shown.map((r) => <ReviewCard key={r.id} review={r} onChanged={replace} />)}
-          </div>
-        )}
-      </main>
-    </div>
+      {tab === "EMAILS" ? <ReviewEmails key={turn} /> : (
+        <>
+          {data?.reviews.length > 0 && <SearchBox className="mb-5" label="Search reviews" value={search} onChange={setSearch} placeholder="Search name, phone, trip or words" />}
+          {!data ? loading && <Loading rows={3} /> : shown.length === 0
+            ? <Nothing title={search ? "No review matches your search" : STATUSES[tab][2]}>{search ? "" : STATUSES[tab][3]}</Nothing>
+            : <div className="space-y-4">{shown.map((r) => <ReviewCard key={r.id} review={r} onChanged={replace} />)}</div>}
+        </>
+      )}
+    </Page>
   );
 }
 
 function ReviewCard({ review: r, onChanged }) {
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [replying, setReplying] = useState(false);
-  const [reply, setReply] = useState(r.reply || "");
-  const pill = PILL[r.status] || PILL.PENDING;
+  const [reply, setReply] = useState("");
+  const [label, tone] = STATUSES[r.status] || STATUSES.PENDING;
+  const name = r.full_name || r.name;
 
-  const send = async (body, what) => {
-    setBusy(what);
+  const send = async (body) => {
+    setBusy(true);
     setError("");
     try {
       const { data } = await API.patch(`/reviews/admin/${r.id}`, body);
       onChanged(data);
-      if (what === "reply") setReplying(false);
+      setReplying(false);
     } catch (err) {
       setError(errorText(err, "Couldn't save."));
-    } finally {
-      setBusy("");
     }
+    setBusy(false);
   };
 
   return (
-    <article style={{ minWidth: 0, background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "flex", gap: 10, alignItems: "start", flexWrap: "wrap" }}>
-        <div style={{ minWidth: 0, flex: "1 1 260px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <Stars value={r.rating} />
-            <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: pill.bg, color: pill.color }}>{pill.label}</span>
-          </div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: C.navy, marginTop: 8, overflowWrap: "anywhere" }}>
-            {r.event_page_id ? <a href={`${WEBSITE}/eventDetails/${r.event_page_id}#reviews`} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>{r.event_title}</a> : r.event_title}
-          </div>
-          <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>
-            <Link to={`/admin/users/${r.user_id}`} style={{ color: C.blue, fontWeight: 700 }}>{r.full_name || r.name}</Link>
-            {" "}· shown as “{r.name}” · trip {when(r.trip_start)} · written {when(r.updated_at || r.created_at)}
-          </div>
+    <article className="rounded-2xl border border-[#E3E8F0] bg-white p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-64">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><Stars value={r.rating} /><Tag tone={tone}>{label}</Tag></div>
+          <h2 className="mt-2 break-words text-base font-semibold text-[#0F172A]">
+            {r.event_page_id ? <a href={`${WEBSITE}/eventDetails/${r.event_page_id}#reviews`} target="_blank" rel="noreferrer" className="hover:underline">{r.event_title}</a> : r.event_title}
+          </h2>
+          <p className="mt-0.5 text-sm text-[#5B6475]">
+            <Link to={`/admin/users/${r.user_id}`} className="font-medium text-[#1E4FB4] hover:underline">{name}</Link>
+            {r.name !== name && ` (shown as ${r.name})`} · trip on {when(r.trip_start)} · written {when(r.updated_at || r.created_at)}
+          </p>
         </div>
-        {r.phone && (
-          <a href={`tel:${r.phone}`} style={{ ...btn(), textDecoration: "none" }} aria-label={`Call ${r.full_name || r.name}`}><Phone size={13} /> <span>{r.phone}</span></a>
-        )}
+        {r.phone && <Button icon={Phone} href={`tel:${r.phone}`} aria-label={`Call ${name}`}>Call</Button>}
       </div>
 
-      {r.text ? (
-        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{r.text}</p>
-      ) : (
-        <p style={{ margin: 0, fontSize: 13, color: C.muted }}>Stars only, no words.</p>
-      )}
+      {r.text
+        ? <p className="mt-3 whitespace-pre-line break-words text-sm leading-relaxed text-[#0F172A]">{r.text}</p>
+        : <p className="mt-3 text-sm text-[#5B6475]">Stars only, no words.</p>}
 
       {r.photos?.length > 0 && (
-        <div style={{ display: "flex", gap: 8, overflowX: "auto" }}>
+        <div className="mt-3 flex gap-2 overflow-x-auto">
           {r.photos.map((p, i) => (
-            <a key={p.url} href={p.url} target="_blank" rel="noreferrer" aria-label={`Open photo ${i + 1}`} style={{ flexShrink: 0, width: 92, height: 92, borderRadius: 10, overflow: "hidden", background: C.soft, border: `1px solid ${C.border}` }}>
-              <img src={p.webp || p.url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+            <a key={p.url} href={p.url} target="_blank" rel="noreferrer" aria-label={`Open photo ${i + 1}`} className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-[#EEF2F6]">
+              <img src={p.webp || p.url} alt="" loading="lazy" className="h-full w-full object-cover" />
             </a>
           ))}
         </div>
       )}
 
-      {r.reply && !replying && (
-        <div style={{ background: C.soft, borderLeft: `3px solid ${C.navy}`, borderRadius: 8, padding: "10px 12px" }}>
-          <div style={{ fontSize: 11, color: C.muted, marginBottom: 4 }}>Your reply{r.replied_by ? ` · ${r.replied_by}` : ""}</div>
-          <div style={{ fontSize: 13, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{r.reply}</div>
-        </div>
-      )}
-
-      {replying && (
-        <div>
-          <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={3} maxLength={2000} autoFocus
+      {replying ? (
+        <div className="mt-4">
+          <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={3} maxLength={2000} autoFocus aria-label="Your reply"
             placeholder="e.g. Thank you, Priya! So glad you loved the sunrise. See you on the next trek."
-            style={{ ...inputStyle, fontSize: 16, resize: "vertical", fontFamily: "inherit" }} />
-          <div style={{ fontSize: 11, color: C.muted, marginTop: 4 }}>Shown under the review on the website. Leave it empty to remove the reply.</div>
-          <div style={{ display: "flex", gap: 8, marginTop: 8, justifyContent: "flex-end" }}>
-            <button className="rv-btn" onClick={() => { setReplying(false); setReply(r.reply || ""); }} style={btn()}>Cancel</button>
-            <button className="rv-btn" onClick={() => send({ reply }, "reply")} disabled={busy === "reply"} style={btn("primary")}>{busy === "reply" ? "Saving…" : "Save reply"}</button>
+            className="w-full resize-y rounded-xl border border-[#E3E8F0] bg-white px-3.5 py-2.5 text-base text-[#0F172A] outline-none placeholder:text-[#5B6475] focus:border-[#1E4FB4] sm:text-sm" />
+          <p className="mt-1 text-sm text-[#5B6475]">Shows under the review on the website. Leave it empty to remove the reply.</p>
+          <div className="mt-2 flex justify-end gap-2">
+            <Button onClick={() => setReplying(false)}>Cancel</Button>
+            <Button kind="primary" disabled={busy} onClick={() => send({ reply })}>{busy ? "Saving…" : "Save reply"}</Button>
           </div>
         </div>
-      )}
-
-      {error && <div style={{ fontSize: 12, color: C.red }}>{error}</div>}
-
-      {!replying && (
-        <div className="rv-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {r.status !== "APPROVED" && (
-            <button className="rv-btn" onClick={() => send({ status: "APPROVED" }, "status")} disabled={!!busy} style={{ ...btn(), background: "#1f9d55", color: "#fff", border: 0 }}>
-              <Check size={14} /> Put on website
-            </button>
+      ) : (
+        <>
+          {r.reply && (
+            <div className="mt-3 rounded-xl bg-[#F8FAFD] px-4 py-3 text-sm leading-relaxed">
+              <p className="text-[#5B6475]">Your reply{r.replied_by ? `, by ${r.replied_by}` : ""}</p>
+              <p className="whitespace-pre-line break-words text-[#0F172A]">{r.reply}</p>
+            </div>
           )}
-          {r.status !== "HIDDEN" && (
-            <button className="rv-btn" onClick={() => send({ status: "HIDDEN" }, "status")} disabled={!!busy} style={btn()}>
-              <EyeOff size={14} /> Hide
-            </button>
-          )}
-          <button className="rv-btn" onClick={() => setReplying(true)} style={btn()}>
-            <MessageSquareReply size={14} /> {r.reply ? "Edit reply" : "Reply"}
-          </button>
-        </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {r.status !== "APPROVED" && <Button kind="primary" icon={Check} disabled={busy} onClick={() => send({ status: "APPROVED" })}>Put on website</Button>}
+            <Button icon={MessageSquareReply} onClick={() => { setReply(r.reply || ""); setReplying(true); }}>{r.reply ? "Edit reply" : "Reply"}</Button>
+            {r.status !== "HIDDEN" && <Button icon={EyeOff} disabled={busy} onClick={() => send({ status: "HIDDEN" })}>Hide</Button>}
+          </div>
+        </>
       )}
+      {error && <p role="alert" className="mt-3 text-sm text-[#B42318]">{error}</p>}
     </article>
   );
-}
-
-function Empty({ children }) {
-  return <div style={{ padding: 40, textAlign: "center", color: C.muted, background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, fontSize: 13 }}>{children}</div>;
 }

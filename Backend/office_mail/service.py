@@ -4,7 +4,7 @@ Reads mail over IMAP and sends over SMTP with the mailbox's own login, so
 everything stays in the real mailbox: webmail and phone apps see the same
 messages, read marks and sent replies.
 
-Settings (Vercel env / Backend/.env):
+Settings (AWS parameters under /lta/api / Backend/.env):
     MAILBOX_USER       info@livingtheadventure.in
     MAILBOX_PASS       the mailbox password (set it yourself; never in the code)
     MAILBOX_IMAP_HOST  imap.hostinger.com  (port MAILBOX_IMAP_PORT, 993)
@@ -275,7 +275,7 @@ def search_criteria(q: str | None, unread_only: bool = False) -> list[str]:
 def imap():
     s = settings()
     if not configured():
-        raise MailboxError("The mailbox isn't set up yet. Add MAILBOX_PASS in Vercel (see Settings).")
+        raise MailboxError("The mailbox isn't set up yet. Add MAILBOX_PASS to the server settings on AWS.")
     try:
         conn = imaplib.IMAP4_SSL(s["imap_host"], s["imap_port"], ssl_context=ssl.create_default_context(), timeout=TIMEOUT)
     except Exception as exc:
@@ -284,7 +284,7 @@ def imap():
         try:
             conn.login(s["user"], s["password"])
         except imaplib.IMAP4.error as exc:
-            raise MailboxError("The mailbox password was refused. Check MAILBOX_PASS in Vercel.") from exc
+            raise MailboxError("The mailbox password was refused. Check MAILBOX_PASS in the server settings on AWS.") from exc
         yield conn
     finally:
         try:
@@ -458,7 +458,7 @@ def build_outgoing(to, cc, subject: str, body: str, reply_to_msg: dict | None = 
 def send(to, cc, subject: str, body: str, reply_folder: str | None = None, reply_uid: str | None = None, files=None) -> dict:
     s = settings()
     if not configured():
-        raise MailboxError("The mailbox isn't set up yet. Add MAILBOX_PASS in Vercel (see Settings).")
+        raise MailboxError("The mailbox isn't set up yet. Add MAILBOX_PASS to the server settings on AWS.")
     original = None
     if reply_uid:
         with imap() as conn:
@@ -477,7 +477,7 @@ def send(to, cc, subject: str, body: str, reply_folder: str | None = None, reply
                 server.login(s["user"], s["password"])
                 server.send_message(msg, from_addr=s["user"], to_addrs=recipients)
     except smtplib.SMTPAuthenticationError as exc:
-        raise MailboxError("The mailbox password was refused. Check MAILBOX_PASS in Vercel.") from exc
+        raise MailboxError("The mailbox password was refused. Check MAILBOX_PASS in the server settings on AWS.") from exc
     except (smtplib.SMTPException, OSError) as exc:
         raise MailboxError("Couldn't send the email. Please try again.") from exc
 

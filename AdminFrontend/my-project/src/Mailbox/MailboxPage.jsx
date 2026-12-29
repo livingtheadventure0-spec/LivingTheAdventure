@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-    AlertTriangle, ArrowLeft, Download, Inbox, Mail, MailOpen, Paperclip, PenSquare, RefreshCw, Reply, ReplyAll,
-    Search, Send, ShieldAlert, Star, Trash2, Undo2, X,
+    ArrowLeft, Download, Inbox, Mail, MailOpen, Paperclip, PenSquare, Reply, ReplyAll,
+    Send, ShieldAlert, Star, Trash2, Undo2, X,
 } from "lucide-react";
 import API from "../api";
-import Navbar from "../components/Navbar/NavBar";
 import { errorText } from "../components/adminUi";
+import { Button, Nothing, Page, Problem, SearchBox } from "../components/page";
 
 /**
  * Office mailbox: the real info@ inbox (Hostinger), read and answered from the admin.
@@ -21,7 +21,7 @@ const FOLDER_INFO = {
     trash: { label: "Trash", icon: Trash2 },
 };
 const MAX_FILES_MB = 4;
-const inputClass = "w-full rounded-xl border border-[#E3E8F0] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#5B6475]/60 outline-none transition focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10";
+const inputClass = "w-full rounded-xl border border-[#E3E8F0] bg-white px-3.5 py-2.5 text-base text-[#0F172A] placeholder:text-[#5B6475] outline-none transition focus:border-[#1E4FB4] sm:text-sm";
 
 const who = (list) => (list && list[0] ? list[0].name || list[0].email : "");
 const addrText = (list) => (list || []).map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(", ");
@@ -49,17 +49,9 @@ function Initial({ name }) {
 
 function SetupCard({ address }) {
     return (
-        <div className="mx-auto max-w-xl rounded-2xl border border-[#E3E8F0] bg-white p-6 sm:p-8">
-            <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF0FB] text-[#0F3D91]"><Mail size={22} /></span>
-            <h2 className="text-xl font-serif text-[#0F172A]">Connect {address}</h2>
-            <p className="mt-1 text-sm text-[#5B6475]">One-time setup by the owner. After this, the team reads and answers office email right here.</p>
-            <ol className="mt-5 list-decimal space-y-2 pl-5 text-sm text-[#334155]">
-                <li>Open <b>Vercel</b> → the backend project → <b>Settings → Environment Variables</b>.</li>
-                <li>Add <b>MAILBOX_PASS</b> = the password of {address} (the one you use on Hostinger webmail). Tick Production.</li>
-                <li>Click <b>Redeploy</b> on the latest deployment. Then come back to this page.</li>
-            </ol>
-            <p className="mt-5 text-xs text-[#5B6475]">The password stays in Vercel. It is never shown in the admin.</p>
-        </div>
+        <Nothing title={`${address} isn't connected yet`}>
+            The website's server needs the mailbox password, saved as MAILBOX_PASS in its settings on AWS. After that, the team reads and answers office email right here. The password is never shown in the admin.
+        </Nothing>
     );
 }
 
@@ -107,7 +99,7 @@ function Compose({ draft, onClose, onSent }) {
     };
 
     return (
-        <div className="bk-fade fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/30 p-0 sm:items-center sm:p-6">
+        <div className="bk-fade fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-6">
             <form onSubmit={send} className="bk-pop flex max-h-[95vh] w-full max-w-2xl flex-col rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl" role="dialog" aria-modal="true" aria-label="Write email">
                 <div className="flex items-center justify-between border-b border-[#E3E8F0] px-5 py-3.5">
                     <h2 className="text-base font-semibold text-[#0F172A]">{draft.replyUid ? "Reply" : "New email"}</h2>
@@ -135,25 +127,20 @@ function Compose({ draft, onClose, onSent }) {
                             {files.map((f, i) => (
                                 <li key={`${f.name}-${i}`} className="inline-flex items-center gap-1.5 rounded-lg bg-[#F3F6FB] px-2.5 py-1.5 text-xs text-[#0F172A]">
                                     <Paperclip size={12} />{f.name} <span className="text-[#5B6475]">{fileSize(f.size)}</span>
-                                    <button type="button" onClick={() => setFiles((list) => list.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`} className="text-[#5B6475] hover:text-[#C2362F]"><X size={13} /></button>
+                                    <button type="button" onClick={() => setFiles((list) => list.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`} className="text-[#5B6475] hover:text-[#B42318]"><X size={13} /></button>
                                 </li>
                             ))}
                         </ul>
                     )}
-                    {error && <p className="rounded-xl border border-[#C2362F]/20 bg-[#C2362F]/[0.06] px-4 py-3 text-sm text-[#C2362F]">{error}</p>}
+                    {error && <p className="rounded-xl border border-[#F5C2BD] bg-[#FDECEA] px-4 py-3 text-sm text-[#B42318]">{error}</p>}
                 </div>
                 <div className="flex items-center justify-between gap-3 border-t border-[#E3E8F0] px-5 py-3.5">
                     <div>
                         <input ref={fileInput} type="file" multiple hidden onChange={(e) => { setFiles((list) => [...list, ...Array.from(e.target.files || [])]); e.target.value = ""; }} />
-                        <button type="button" onClick={() => fileInput.current?.click()} className="inline-flex items-center gap-1.5 rounded-xl border border-[#E3E8F0] px-3 py-2 text-sm font-medium text-[#0F172A] hover:bg-[#F3F6FB]">
-                            <Paperclip size={15} />Attach
-                        </button>
+                        <Button icon={Paperclip} onClick={() => fileInput.current?.click()}>Attach</Button>
                         <span className="ml-2 text-xs text-[#5B6475]">Up to {MAX_FILES_MB} MB</span>
                     </div>
-                    <button type="submit" disabled={sending} className="inline-flex items-center gap-2 rounded-xl bg-[#0F3D91] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#1E4FB4] disabled:opacity-50">
-                        {sending ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Send size={15} />}
-                        {sending ? "Sending" : "Send"}
-                    </button>
+                    <Button kind="primary" type="submit" icon={Send} disabled={sending}>{sending ? "Sending…" : "Send"}</Button>
                 </div>
             </form>
         </div>
@@ -215,7 +202,7 @@ function Reader({ folder, uid, address, onBack, onReply, onMoved, onFlag }) {
         setBusy(true);
         try {
             await API.post(`/mailbox/messages/${folder}/${uid}/move`, { to });
-            onMoved(to === "trash" ? "Moved to Trash" : `Moved to ${FOLDER_INFO[to].label}`);
+            onMoved(`Moved to ${FOLDER_INFO[to].label}`);
         } catch (err) {
             setError(errorText(err, "Couldn't move this email."));
             setBusy(false);
@@ -243,7 +230,6 @@ function Reader({ folder, uid, address, onBack, onReply, onMoved, onFlag }) {
         });
     };
 
-    const toolBtn = "inline-flex items-center gap-1.5 rounded-xl border border-[#E3E8F0] px-3 py-2 text-sm font-medium text-[#0F172A] hover:bg-[#F3F6FB] disabled:opacity-40";
 
     return (
         <div className="flex h-full flex-col">
@@ -251,19 +237,19 @@ function Reader({ folder, uid, address, onBack, onReply, onMoved, onFlag }) {
                 <button type="button" onClick={onBack} className="rounded-lg p-2 text-[#5B6475] hover:bg-[#F3F6FB] lg:hidden" aria-label="Back to list"><ArrowLeft size={18} /></button>
                 {mail && (
                     <>
-                        <button type="button" onClick={() => reply(false)} className={toolBtn}><Reply size={15} />Reply</button>
-                        {mail.to.length + mail.cc.length > 1 && <button type="button" onClick={() => reply(true)} className={toolBtn}><ReplyAll size={15} />Reply all</button>}
+                        <Button kind="primary" icon={Reply} onClick={() => reply(false)}>Reply</Button>
+                        {mail.to.length + mail.cc.length > 1 && <Button icon={ReplyAll} onClick={() => reply(true)}>Reply all</Button>}
                         <span className="flex-1" />
-                        {folder !== "sent" && <button type="button" onClick={markUnread} className={toolBtn} title="Mark as unread"><MailOpen size={15} /><span className="hidden sm:inline">Unread</span></button>}
-                        {folder === "spam" && <button type="button" disabled={busy} onClick={() => moveTo("inbox")} className={toolBtn}><Undo2 size={15} />Not spam</button>}
+                        {folder !== "sent" && <Button icon={MailOpen} onClick={markUnread} title="Mark as unread" aria-label="Mark as unread" />}
+                        {folder === "spam" && <Button icon={Undo2} disabled={busy} onClick={() => moveTo("inbox")}>Not spam</Button>}
                         {folder === "trash"
-                            ? <button type="button" disabled={busy} onClick={() => moveTo("inbox")} className={toolBtn}><Undo2 size={15} />Back to Inbox</button>
-                            : <button type="button" disabled={busy} onClick={() => moveTo("trash")} className={`${toolBtn} hover:border-[#C2362F]/30 hover:text-[#C2362F]`}><Trash2 size={15} /><span className="hidden sm:inline">Delete</span></button>}
+                            ? <Button icon={Undo2} disabled={busy} onClick={() => moveTo("inbox")}>Back to Inbox</Button>
+                            : <Button icon={Trash2} disabled={busy} onClick={() => moveTo("trash")} title="Move to Trash" aria-label="Move to Trash" />}
                     </>
                 )}
             </div>
             <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-                {error && <p className="mb-4 rounded-xl border border-[#C2362F]/20 bg-[#C2362F]/[0.06] px-4 py-3 text-sm text-[#C2362F]">{error}</p>}
+                {error && <p className="mb-4 rounded-xl border border-[#F5C2BD] bg-[#FDECEA] px-4 py-3 text-sm text-[#B42318]">{error}</p>}
                 {!mail && !error && <p className="py-16 text-center text-sm text-[#5B6475]">Opening…</p>}
                 {mail && (
                     <article>
@@ -358,51 +344,32 @@ export default function MailboxPage() {
     };
 
     return (
-        <div className="min-h-screen bg-[#F3F6FB]">
-            <Navbar />
-            <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-                <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-                    <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[#1E4FB4]">Office email</p>
-                        <h1 className="mt-1 text-3xl font-serif text-[#0F172A]">Mailbox</h1>
-                        <p className="mt-1 text-sm text-[#5B6475]">{status?.address || "info@livingtheadventure.in"} · the same inbox as Hostinger webmail.</p>
-                    </div>
-                    {status?.configured && (
-                        <button type="button" onClick={() => setDraft({})} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F3D91] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#1E4FB4]">
-                            <PenSquare size={16} />Write email
-                        </button>
-                    )}
-                </div>
-
+        <Page title="Mailbox" text={`${status?.address || "info@livingtheadventure.in"}, the same inbox as Hostinger webmail.`}
+            onRefresh={status?.configured ? refresh : undefined} loading={loading}
+            actions={status?.configured && <Button kind="primary" icon={PenSquare} onClick={() => setDraft({})}>Write email</Button>}>
                 {!status && <p className="py-16 text-center text-sm text-[#5B6475]">Loading…</p>}
                 {status && !status.configured && (status.error
-                    ? <p className="rounded-xl border border-[#C2362F]/20 bg-[#C2362F]/[0.06] px-4 py-3 text-sm text-[#C2362F]">{status.error}</p>
+                    ? <Problem>{status.error}</Problem>
                     : <SetupCard address={status.address} />)}
 
                 {status?.configured && (
-                    <div className="grid overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white lg:h-[calc(100vh-13rem)] lg:min-h-[32rem] lg:grid-cols-[22rem_1fr]">
+                    <div className="grid overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white lg:h-[calc(100vh-14rem)] lg:min-h-[32rem] lg:grid-cols-[22rem_1fr]">
                         {/* List */}
                         <section className={`flex min-h-0 flex-col border-[#E3E8F0] lg:border-r ${openUid ? "hidden lg:flex" : "flex"}`}>
                             <div className="space-y-3 border-b border-[#E3E8F0] p-3">
-                                <div className="flex gap-1 overflow-x-auto" role="tablist" aria-label="Folders">
+                                <div className="flex flex-wrap gap-1" role="group" aria-label="Folders">
                                     {folders.map((f) => {
                                         const Icon = FOLDER_INFO[f]?.icon || Inbox;
                                         return (
-                                            <button key={f} type="button" role="tab" aria-selected={folder === f} onClick={() => chooseFolder(f)}
+                                            <button key={f} type="button" aria-pressed={folder === f} onClick={() => chooseFolder(f)}
                                                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium ${folder === f ? "bg-[#EAF0FB] text-[#0F3D91]" : "text-[#5B6475] hover:bg-[#F3F6FB]"}`}>
                                                 <Icon size={14} />{FOLDER_INFO[f]?.label || f}
                                             </button>
                                         );
                                     })}
                                 </div>
-                                <form onSubmit={(e) => { e.preventDefault(); setQuery(search.trim()); setPage(1); setOpenUid(null); }} className="flex gap-2">
-                                    <div className="relative flex-1">
-                                        <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
-                                        <input value={search} onChange={(e) => { setSearch(e.target.value); if (!e.target.value) setQuery(""); }} placeholder="Search name, email or subject" className={`${inputClass} py-2 pl-9`} />
-                                    </div>
-                                    <button type="button" onClick={refresh} className="rounded-xl border border-[#E3E8F0] px-2.5 text-[#5B6475] hover:bg-[#F3F6FB]" aria-label="Check for new email" title="Check for new email">
-                                        <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
-                                    </button>
+                                <form onSubmit={(e) => { e.preventDefault(); setQuery(search.trim()); setPage(1); setOpenUid(null); }}>
+                                    <SearchBox label="Search emails" value={search} onChange={(v) => { setSearch(v); if (!v) { setQuery(""); setPage(1); } }} placeholder="Search, then press Enter" />
                                 </form>
                                 <div className="flex items-center justify-between text-xs text-[#5B6475]">
                                     <span>{loading ? "Loading…" : `${list.total} ${list.total === 1 ? "email" : "emails"}${query ? ` for "${query}"` : ""}`}</span>
@@ -415,7 +382,7 @@ export default function MailboxPage() {
                                 </div>
                             </div>
                             {list.error && !loading && (
-                                <div className="m-3 flex gap-2 rounded-xl border border-[#C2362F]/20 bg-[#C2362F]/[0.06] px-3.5 py-3 text-sm text-[#C2362F]"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{list.error}</div>
+                                <div className="px-3 pt-3"><Problem>{list.error}</Problem></div>
                             )}
                             <ul className={`min-h-0 flex-1 divide-y divide-[#EBEFF5] overflow-y-auto ${loading ? "opacity-60" : ""}`}>
                                 {!loading && !list.error && list.messages.length === 0 && <li className="px-5 py-14 text-center text-sm text-[#5B6475]">{query ? "No emails match." : "Nothing here."}</li>}
@@ -429,14 +396,14 @@ export default function MailboxPage() {
                                                 <div className="min-w-0 flex-1">
                                                     <div className="flex items-baseline gap-2">
                                                         <p className={`min-w-0 flex-1 truncate text-sm ${m.seen ? "text-[#334155]" : "font-semibold text-[#0F172A]"}`}>{person || "(unknown)"}</p>
-                                                        <span className={`shrink-0 text-xs ${m.seen ? "text-[#94A3B8]" : "font-medium text-[#1E4FB4]"}`}>{shortDate(m.date)}</span>
+                                                        <span className={`shrink-0 text-xs ${m.seen ? "text-[#5B6475]" : "font-medium text-[#1E4FB4]"}`}>{shortDate(m.date)}</span>
                                                     </div>
                                                     <div className="mt-0.5 flex items-center gap-1.5">
                                                         <p className={`min-w-0 flex-1 truncate text-sm ${m.seen ? "text-[#5B6475]" : "font-medium text-[#0F172A]"}`}>{m.subject}</p>
-                                                        {m.answered && <Reply size={13} className="shrink-0 text-[#94A3B8]" aria-label="Replied" />}
-                                                        {m.has_attachments && <Paperclip size={13} className="shrink-0 text-[#94A3B8]" aria-label="Has attachment" />}
+                                                        {m.answered && <Reply size={13} className="shrink-0 text-[#5B6475]" aria-label="Replied" />}
+                                                        {m.has_attachments && <Paperclip size={13} className="shrink-0 text-[#5B6475]" aria-label="Has attachment" />}
                                                         <button type="button" onClick={(e) => toggleStar(e, m)} aria-label={m.flagged ? "Remove star" : "Star"} className="shrink-0 rounded p-0.5">
-                                                            <Star size={14} className={m.flagged ? "fill-[#F59E0B] text-[#F59E0B]" : "text-[#CBD5E1] hover:text-[#94A3B8]"} />
+                                                            <Star size={14} className={m.flagged ? "fill-[#F59E0B] text-[#F59E0B]" : "text-[#5B6475] hover:text-[#5B6475]"} />
                                                         </button>
                                                     </div>
                                                 </div>
@@ -447,9 +414,9 @@ export default function MailboxPage() {
                             </ul>
                             {pages > 1 && (
                                 <div className="flex items-center justify-between border-t border-[#E3E8F0] px-3.5 py-2.5 text-sm">
-                                    <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-lg px-2.5 py-1.5 font-medium text-[#1E4FB4] hover:bg-[#F3F6FB] disabled:text-[#CBD5E1]">Newer</button>
+                                    <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-lg px-2.5 py-1.5 font-medium text-[#1E4FB4] hover:bg-[#F3F6FB] disabled:opacity-40">Newer</button>
                                     <span className="text-xs text-[#5B6475]">Page {page} of {pages}</span>
-                                    <button type="button" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="rounded-lg px-2.5 py-1.5 font-medium text-[#1E4FB4] hover:bg-[#F3F6FB] disabled:text-[#CBD5E1]">Older</button>
+                                    <button type="button" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="rounded-lg px-2.5 py-1.5 font-medium text-[#1E4FB4] hover:bg-[#F3F6FB] disabled:opacity-40">Older</button>
                                 </div>
                             )}
                         </section>
@@ -469,19 +436,18 @@ export default function MailboxPage() {
                                 />
                             ) : (
                                 <div className="flex h-full flex-col items-center justify-center gap-2 p-10 text-center text-sm text-[#5B6475]">
-                                    <Mail size={28} className="text-[#CBD5E1]" />
+                                    <Mail size={28} className="text-[#5B6475]" />
                                     Pick an email to read it.
                                 </div>
                             )}
                         </section>
                     </div>
                 )}
-            </main>
 
             {draft && <Compose draft={draft} onClose={() => setDraft(null)} onSent={(text) => { setDraft(null); setToast(text); refresh(); }} />}
             {toast && (
                 <div role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-[#0F172A] px-4 py-2.5 text-sm text-white shadow-lg">{toast}</div>
             )}
-        </div>
+        </Page>
     );
 }
