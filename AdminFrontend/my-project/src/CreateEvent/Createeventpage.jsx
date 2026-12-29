@@ -6,6 +6,7 @@ import Navbar from "../components/Navbar/NavBar";
 import ImageUploadField from "./Imageuploadfield";
 import GalleryUploadField from "./Galleryuploadfield";
 import TagListInput from "./Taglistinput";
+import DayNoteInput from "./DayNoteInput";
 import TitleArtPicker from "./TitleArtPicker";
 import { EMPTY_TITLE_ART, titleArtToSave } from "./titleArt";
 import WebsiteFiltersPicker from "./WebsiteFiltersPicker";
@@ -24,7 +25,7 @@ const LABEL_SUGGESTIONS = [
     "Peak Expedition",
 ];
 
-const createEmptyItineraryDay = (day = 1) => ({ day, title: "", description: "" });
+const createEmptyItineraryDay = (day = 1) => ({ day, title: "", description: "", note: "" });
 
 function parseItinerary(value) {
     if (!value || typeof value !== "string") return [createEmptyItineraryDay()];
@@ -300,7 +301,7 @@ export default function CreateEventPage() {
         const payload = {
             ...form,
             title_art: titleArtToSave(form.title_art),
-            itinerary: JSON.stringify(form.itinerary.map((day, index) => ({ day: index + 1, title: day.title.trim(), description: day.description.trim() })).filter((day) => day.title || day.description)),
+            itinerary: JSON.stringify(form.itinerary.map((day, index) => ({ day: index + 1, title: day.title.trim(), description: day.description.trim(), note: String(day.note || "").trim() })).filter((day) => day.title || day.description || day.note)),
             age_requirement: Number(form.age_requirement) || 0,
             duration_days: Number(form.duration_days) || 0,
             duration_nights: Number(form.duration_nights) || 0,
@@ -652,6 +653,7 @@ export default function CreateEventPage() {
                                         <div className="space-y-3">
                                             <input value={day.title} onChange={(event) => updateDay(index, "title", event.target.value)} placeholder="Day title, e.g. Base village to summit" className={inputClass} />
                                             <textarea value={day.description} onChange={(event) => updateDay(index, "description", event.target.value)} placeholder="Times, activities, meals and travel for this day…" className={textareaClass} />
+                                            <DayNoteInput day={index + 1} value={day.note} onChange={(note) => updateDay(index, "note", note)} />
                                         </div>
                                     </div>
                                 ))}

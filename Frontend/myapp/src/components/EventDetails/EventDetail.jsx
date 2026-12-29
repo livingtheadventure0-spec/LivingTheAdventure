@@ -1011,6 +1011,7 @@ function EventDetail() {
             {/* ================================================= */}
 
             <Itinerary
+                mainItinerary={event.itinerary}
                 itinerary={
                     eventSchedule?.schedule_data?.extra_options?.itinerary || eventSchedule?.schedule_data?.itinerary || event.itinerary
                 }
