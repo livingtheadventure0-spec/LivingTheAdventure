@@ -1,6 +1,6 @@
 // The admin menu: sections and their pages. Used by the sidebar and by the
 // Admins page (to show which pages each access area opens).
-import { CalendarCheck, CalendarClock, CalendarX, CloudRain, Inbox, CalendarDays, ChartColumn, Mail, Compass, PanelsTopLeft, House, Images, LayoutDashboard, ScrollText, BellRing, ShieldCheck, SlidersHorizontal, Star, Store, TicketPercent, TreePine, Users, Wallet } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX, CloudRain, Inbox, CalendarDays, ChartColumn, Mail, Compass, PanelsTopLeft, House, Images, LayoutDashboard, ScrollText, BellRing, ShieldCheck, Star, Store, TicketPercent, TreePine, Users, Wallet } from "lucide-react";
 
 // Grouped by how often the team uses them: daily work first, set-up pages last.
 // `newUntil` = shows a small "New" tag until that moment, so the team notices a new page.
@@ -32,11 +32,10 @@ export const NAV_GROUPS = [
         title: "Website",
         links: [
             { label: "Events", keywords: "home trips treks create edit new event prices dates", to: "/admin/home", icon: House },
-            { label: "Tabs & banners", keywords: "tab manager tabs home banners hero heroes slider images photos videos sections categories order priority home page rows menu camping new tab posters vertical horizontal groups near pune sahyadri himalayas upcoming", to: "/admin/tabs", icon: PanelsTopLeft, newUntil: "2027-01-02T23:59:59+05:30" },
+            { label: "Tabs & banners", keywords: "tab manager tabs home banners hero heroes slider images photos videos sections categories order priority home page rows menu camping new tab posters vertical horizontal groups near pune sahyadri himalayas upcoming website filters filter sub-filters tags", to: "/admin/tabs", icon: PanelsTopLeft, newUntil: "2027-01-02T23:59:59+05:30" },
             { label: "Development", keywords: "camp summer school adventure park attractions services corporate training resort brochure", to: "/admin/development", icon: TreePine },
             { label: "Home banners", keywords: "heroes banner slider images photos videos homepage", to: "/admin/heroes", icon: Images, within: "/admin/tabs" },
             { label: "Coupon codes", keywords: "discount promo offer voucher", to: "/admin/coupons", icon: TicketPercent },
-            { label: "Website filters", keywords: "categories tags filter", to: "/admin/filters", icon: SlidersHorizontal },
         ],
     },
     {

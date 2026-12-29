@@ -6,7 +6,8 @@ from database.database import Base
 
 class EventFilter(Base):
     """A filter shown on one website page (e.g. Tours -> "Trip type"), with its
-    sub-filters in `options` as [{"id": "k3x9q2", "label": "Weekend trip"}]."""
+    choices in `options` as [{"id": "k3x9q2", "label": "Weekend trip"}]. With "group": "near-pune"
+    a choice has the trips of that trip group."""
 
     __tablename__ = "event_filters"
 

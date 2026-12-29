@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Login from "./login/Login";
 import ProtectedRoute from "./components/ProtectedRoute";
+import OldFiltersLink from "./Tabs/OldFiltersLink";
 
 // Each page's code is a separate file, so the login screen shows sooner. Once
 // signed in, all pages are fetched quietly in the background (PreloadPages), so
@@ -24,7 +25,6 @@ const pageFiles = {
   LogsPage: () => import("./Logs/LogsPage"),
   TripsPage: () => import("./Trips/TripsPage"),
   MailboxPage: () => import("./Mailbox/MailboxPage"),
-  FiltersPage: () => import("./Filters/FiltersPage"),
   TabManagerPage: () => import("./Tabs/TabManagerPage"),
   GuidesPage: () => import("./Guides/GuidesPage"),
   EnquiriesPage: () => import("./Enquiries/EnquiriesPage"),
@@ -55,7 +55,6 @@ const UnpaidBookingsPage = lazy(pageFiles.UnpaidBookingsPage);
 const LogsPage = lazy(pageFiles.LogsPage);
 const TripsPage = lazy(pageFiles.TripsPage);
 const MailboxPage = lazy(pageFiles.MailboxPage);
-const FiltersPage = lazy(pageFiles.FiltersPage);
 const TabManagerPage = lazy(pageFiles.TabManagerPage);
 const GuidesPage = lazy(pageFiles.GuidesPage);
 const EnquiriesPage = lazy(pageFiles.EnquiriesPage);
@@ -232,7 +231,7 @@ function App() {
         />
         <Route path="/admin/filters" element={
           <ProtectedRoute>
-            <FiltersPage />
+            <OldFiltersLink />
           </ProtectedRoute>
         }
         />
