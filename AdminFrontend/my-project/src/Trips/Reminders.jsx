@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, BellRing, Check, ChevronRight, Eye, Mail, MessageCircle, Moon } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, Eye, Mail, MessageCircle, Moon } from "lucide-react";
 import API from "../api";
 import { Dialog } from "../components/AdminDialog";
 import { errorText } from "../components/adminUi";
@@ -46,10 +46,9 @@ export function RemindersDue({ refreshKey, onOpen }) {
     return (
         <section className="mb-6 overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#E3E8F0] px-4 py-3 sm:px-5">
-                <BellRing size={17} className="text-[#0F3D91]" />
-                <h2 className="text-sm font-semibold text-[#0F172A]">Reminders · next 7 days</h2>
+                                <h2 className="text-base font-semibold text-[#0F172A]">Trips in the next 7 days</h2>
                 <span className={`text-xs ${pending ? "font-medium text-[#B45309]" : "text-[#15803D]"}`}>
-                    {pending ? `${pending} ${pending === 1 ? "trip needs" : "trips need"} reminders` : "Everyone has been told"}
+                    {pending ? `${pending} ${pending === 1 ? "trip has" : "trips have"} people not told yet` : "Everyone has been told"}
                 </span>
             </div>
             <ul className="divide-y divide-[#EBEFF5]">
@@ -80,11 +79,11 @@ export function RemindersDue({ refreshKey, onOpen }) {
                                             <span className="inline-flex items-center gap-0.5"><Mail size={11} />{d.emailed}</span>
                                         </span>
                                     </div>
-                                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EBEFF5]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Travellers told">
+                                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EEF2F6]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Travellers told">
                                         <div className={`h-full rounded-full ${done ? "bg-[#15803D]" : "bg-[#D97706]"}`} style={{ width: `${Math.max(pct, 3)}%` }} />
                                     </div>
                                 </div>
-                                <ChevronRight size={16} className="hidden shrink-0 text-[#94A3B8] sm:block" />
+                                <ChevronRight size={16} className="hidden shrink-0 text-[#5B6475] sm:block" />
                             </button>
                         </li>
                     );
@@ -125,7 +124,7 @@ function PreviewDialog({ scheduleId, count, onClose, onSend, sending, error }) {
                     <p className="mt-2 text-xs text-[#5B6475]">Each traveller gets their own pickup point and time.</p>
                 </>
             )}
-            {error && <p className="mt-3 rounded-lg bg-[#C2362F]/[0.06] px-3 py-2 text-sm text-[#B42318]">{error}</p>}
+            {error && <p className="mt-3 rounded-lg bg-[#FDECEA] px-3 py-2 text-sm text-[#B42318]">{error}</p>}
             <div className="bk-dialog-footer" style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
                 <button type="button" onClick={onClose} disabled={sending} className="rounded-xl border border-[#E3E8F0] px-4 py-2 text-sm font-medium text-[#0F172A]">
                     {count ? "Cancel" : "Close"}

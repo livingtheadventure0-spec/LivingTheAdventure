@@ -5,7 +5,7 @@ import {
     Phone, Printer, Save, Users, X,
 } from "lucide-react";
 import API from "../api";
-import Navbar from "../components/Navbar/NavBar";
+import { Button, Figures, Nothing, Page, Problem } from "../components/page";
 import {
     coordinatorReady, departureMessage, downloadRoster, fmtDayTime, groupByPickup, missingDetails, parseDate,
     printTripSheet, tripDates, whatsappLink, whoComes } from "./tripText";
@@ -67,9 +67,9 @@ function daysOf(trip) {
 
 /** One look per trip state, used by the calendar bars, list pills and legend. */
 const STATUS = {
-    ready: { label: "Ready", dot: "bg-[#15803D]", bar: "bg-[#E9F6EF] text-[#14532D] hover:bg-[#D6EFE0]", pill: "bg-[#E9F6EF] text-[#15803D]" },
-    needs: { label: "Needs coordinator", dot: "bg-[#D97706]", bar: "bg-[#FEF1DF] text-[#7C2D12] hover:bg-[#FCE4C4]", pill: "bg-[#FEF4E6] text-[#B45309]" },
-    empty: { label: "No bookings", dot: "bg-[#CBD5E1]", bar: "bg-[#F1F5F9] text-[#64748B] hover:bg-[#E2E8F0]", pill: "bg-[#F1F5F9] text-[#64748B]" },
+    ready: { label: "Ready", dot: "bg-[#15803D]", bar: "bg-[#E9F6EF] text-[#15803D] hover:brightness-95", pill: "bg-[#E9F6EF] text-[#15803D]" },
+    needs: { label: "Needs coordinator", dot: "bg-[#D97706]", bar: "bg-[#FEF4E6] text-[#B45309] hover:brightness-95", pill: "bg-[#FEF4E6] text-[#B45309]" },
+    empty: { label: "No bookings", dot: "bg-[#CBD5E1]", bar: "bg-[#EEF2F6] text-[#5B6475] hover:brightness-95", pill: "bg-[#EEF2F6] text-[#5B6475]" },
 };
 const statusOf = (trip) => (trip.people === 0 ? STATUS.empty : trip.sheet_ready ? STATUS.ready : STATUS.needs);
 
@@ -158,7 +158,7 @@ function CoordinatorNameInput({ value, phone, onPick, onChange, saved, onDelete,
                                 <span className="block truncate text-sm font-medium text-[#0F172A]">{c.name}</span>
                                 <span className="block text-xs text-[#5B6475]">{c.phone}</span>
                             </button>
-                            <button type="button" onClick={() => onDelete(c)} aria-label={`Remove ${c.name} from saved coordinators`} title="Remove from list" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#5B6475] hover:bg-[#C2362F]/10 hover:text-[#C2362F]">
+                            <button type="button" onClick={() => onDelete(c)} aria-label={`Remove ${c.name} from saved coordinators`} title="Remove from list" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#5B6475] hover:bg-[#C2362F]/10 hover:text-[#B42318]">
                                 <X size={14} />
                             </button>
                         </li>
@@ -169,10 +169,11 @@ function CoordinatorNameInput({ value, phone, onPick, onChange, saved, onDelete,
     );
 }
 
-function TripDetailsForm({ trip, onSaved }) {
+function TripDetailsForm({ trip, justSaved, onSaved }) {
     const [form, setForm] = useState(() => ({ ...trip.sheet, pickup_notes: { ...(trip.sheet.pickup_notes || {}) } }));
     const [saving, setSaving] = useState(false);
-    const [message, setMessage] = useState(null);
+    // The form starts afresh with the saved details, so "Saved" comes from the panel.
+    const [message, setMessage] = useState(justSaved ? { ok: true, text: "Saved. The roster and messages now use these details." } : null);
     const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
     const [savedCoordinators, setSavedCoordinators] = useState([]);
     useEffect(() => {
@@ -224,7 +225,6 @@ function TripDetailsForm({ trip, onSaved }) {
             };
             const { data } = await API.put(`/trips/${trip.schedule_id}/sheet`, payload);
             onSaved(data);
-            setMessage({ ok: true, text: "Saved. The roster and messages now use these details." });
         } catch (err) {
             setMessage({ ok: false, text: err.response?.data?.detail?.[0]?.msg || err.response?.data?.detail || "Couldn't save. Please try again." });
         } finally {
@@ -261,7 +261,7 @@ function TripDetailsForm({ trip, onSaved }) {
                     <p className="mb-3 text-xs text-[#5B6475]">Exactly where to stand, so people find the group easily.</p>
                     <div className="space-y-3">
                         {trip.pickups.map((p) => (
-                            <Field key={p.pickup_uuid} label={`${fmtDayTime(p.pickup_datetime)} · ${p.pickup_point}${p.city_name ? `, ${p.city_name}` : ""}`}>
+                            <Field key={p.pickup_uuid} label={pickupTitle(p)}>
                                 <input value={form.pickup_notes?.[p.pickup_uuid] || ""} onChange={setNote(p.pickup_uuid)} placeholder="e.g. Outside McDonald's, east exit" className={inputClass} />
                             </Field>
                         ))}
@@ -291,7 +291,7 @@ function TripDetailsForm({ trip, onSaved }) {
             </section>
 
             {message && (
-                <div className={`rounded-xl border px-4 py-3 text-sm ${message.ok ? "border-[#15803D]/20 bg-[#15803D]/[0.06] text-[#15803D]" : "border-[#C2362F]/20 bg-[#C2362F]/[0.06] text-[#C2362F]"}`}>{String(message.text)}</div>
+                <div className={`rounded-xl border px-4 py-3 text-sm ${message.ok ? "border-[#15803D]/20 bg-[#15803D]/[0.06] text-[#15803D]" : "border-[#F5C2BD] bg-[#FDECEA] text-[#B42318]"}`}>{String(message.text)}</div>
             )}
             <div className="flex items-center justify-between gap-3">
                 <p className="text-xs text-[#5B6475]">{trip.sheet.updated_at ? `Last saved by ${trip.sheet.updated_by || "an admin"}` : "Not saved yet"}</p>
@@ -303,6 +303,8 @@ function TripDetailsForm({ trip, onSaved }) {
         </form>
     );
 }
+
+const pickupTitle = (p) => `${p.pickup_datetime ? fmtDayTime(p.pickup_datetime) : "No time set"} · ${[p.pickup_point, p.city_name].filter(Boolean).join(", ") || "Pickup"}`;
 
 function PeopleList({ trip, scheduleId, onToggleSent, onOpenDetails, onEmailed }) {
     const canSend = coordinatorReady(trip);
@@ -318,14 +320,14 @@ function PeopleList({ trip, scheduleId, onToggleSent, onOpenDetails, onEmailed }
     return (
         <div className="space-y-5">
             {!canSend && going.length > 0 && (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#C2362F]/20 bg-[#C2362F]/[0.06] px-4 py-3 text-sm text-[#9F2A24]">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#F5C2BD] bg-[#FDECEA] px-4 py-3 text-sm text-[#B42318]">
                     <Lock size={16} className="shrink-0" />
                     <span className="flex-1">WhatsApp messages are locked. Add the <b>trip coordinator's name and phone</b> first.</span>
                     <button type="button" onClick={onOpenDetails} className="rounded-lg bg-[#0F3D91] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E4FB4]">Add coordinator</button>
                 </div>
             )}
             {canSend && missing.length > 0 && going.length > 0 && (
-                <div className="flex gap-2.5 rounded-xl border border-[#D97706]/25 bg-[#FEF4E6] px-4 py-3 text-sm text-[#92400E]">
+                <div className="flex gap-2.5 rounded-xl border border-[#D97706]/25 bg-[#FEF4E6] px-4 py-3 text-sm text-[#B45309]">
                     <AlertTriangle size={16} className="mt-0.5 shrink-0" />
                     <span>Tip: add the {missing.join(" and ")} in <b>Trip details</b> before sending.</span>
                 </div>
@@ -343,8 +345,7 @@ function PeopleList({ trip, scheduleId, onToggleSent, onOpenDetails, onEmailed }
                         <div className="flex flex-wrap items-start justify-between gap-2 bg-[#F8FAFD] px-4 py-3">
                             <div className="min-w-0">
                                 <p className="text-sm font-semibold text-[#0F172A]">
-                                    {g.pickup ? `${fmtDayTime(g.pickup.pickup_datetime)} · ${g.pickup.pickup_point}` : "Pickup not found"}
-                                    {g.pickup?.city_name && <span className="font-normal text-[#5B6475]">, {g.pickup.city_name}</span>}
+                                    {g.pickup ? pickupTitle(g.pickup) : "Pickup not found"}
                                 </p>
                                 {(note || g.pickup?.address) && <p className="mt-0.5 text-xs text-[#5B6475]">{[note && `Meet: ${note}`, g.pickup?.address].filter(Boolean).join(" · ")}</p>}
                             </div>
@@ -440,7 +441,7 @@ function GroupMessage({ trip, onOpenDetails }) {
                     {copied ? <Check size={15} /> : <Copy size={15} />}{copied ? "Copied" : "Copy message"}
                 </button>
             ) : (
-                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#C2362F]/20 bg-[#C2362F]/[0.06] px-4 py-3 text-sm text-[#9F2A24]">
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#F5C2BD] bg-[#FDECEA] px-4 py-3 text-sm text-[#B42318]">
                     <Lock size={16} className="shrink-0" />
                     <span className="flex-1">Add the trip coordinator's name and phone before sending this message.</span>
                     <button type="button" onClick={onOpenDetails} className="rounded-lg bg-[#0F3D91] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E4FB4]">Add coordinator</button>
@@ -485,7 +486,9 @@ function TripPanel({ scheduleId, onClose, onChanged }) {
         onChanged();
     };
 
+    const [savedAt, setSavedAt] = useState(null);
     const saved = (data) => {
+        setSavedAt(data.sheet.updated_at);
         setTrip(data);
         onChanged();
     };
@@ -509,8 +512,7 @@ function TripPanel({ scheduleId, onClose, onChanged }) {
             >
                 <div className="flex items-start justify-between gap-3 border-b border-[#E3E8F0] px-5 py-4 sm:px-6">
                     <div className="min-w-0">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[#1E4FB4]">Departure</p>
-                        <h2 className="mt-0.5 truncate text-xl font-serif text-[#0F172A]">{trip?.event_title || "Loading…"}</h2>
+                                                <h2 className="text-xl font-semibold tracking-tight text-[#0F172A]">{trip?.event_title || "Loading…"}</h2>
                         {trip && (
                             <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-[#5B6475]">
                                 <span className="inline-flex items-center gap-1"><CalendarDays size={14} />{tripDates(trip)}</span>
@@ -521,7 +523,7 @@ function TripPanel({ scheduleId, onClose, onChanged }) {
                     <button type="button" onClick={onClose} className="rounded-lg p-2 text-[#5B6475] hover:bg-[#F3F6FB]" aria-label="Close"><X size={18} /></button>
                 </div>
 
-                {error && <div className="m-5 rounded-xl border border-[#C2362F]/20 bg-[#C2362F]/[0.06] px-4 py-3 text-sm text-[#C2362F]">{error}</div>}
+                {error && <div className="m-5 rounded-xl border border-[#F5C2BD] bg-[#FDECEA] px-4 py-3 text-sm text-[#B42318]">{error}</div>}
                 {!trip && !error && <div className="flex flex-1 items-center justify-center text-sm text-[#5B6475]">Loading…</div>}
 
                 {trip && (
@@ -540,7 +542,7 @@ function TripPanel({ scheduleId, onClose, onChanged }) {
                                     type="button"
                                     role="tab"
                                     aria-selected={tab === key}
-                                    onClick={() => setTab(key)}
+                                    onClick={() => { setTab(key); setSavedAt(null); }}
                                     className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-medium ${tab === key ? "border-[#0F3D91] text-[#0F3D91]" : "border-transparent text-[#5B6475] hover:text-[#0F172A]"} ${key === "details" && !trip.sheet.ready ? "text-[#B45309]" : ""}`}
                                 >
                                     {label}
@@ -550,7 +552,7 @@ function TripPanel({ scheduleId, onClose, onChanged }) {
 
                         <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
                             {tab === "people" && <PeopleList trip={trip} scheduleId={scheduleId} onToggleSent={toggleSent} onOpenDetails={() => setTab("details")} onEmailed={emailed} />}
-                            {tab === "details" && <TripDetailsForm key={trip.sheet.updated_at || "new"} trip={trip} onSaved={saved} />}
+                            {tab === "details" && <TripDetailsForm key={trip.sheet.updated_at || "new"} trip={trip} justSaved={savedAt === trip.sheet.updated_at && Boolean(savedAt)} onSaved={saved} />}
                             {tab === "message" && <GroupMessage trip={trip} onOpenDetails={() => setTab("details")} />}
                         </div>
                     </>
@@ -602,49 +604,29 @@ export default function TripsPage() {
     const chooseView = (v) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } };
 
     return (
-        <div className="min-h-screen bg-[#F3F6FB]">
-            <Navbar />
-            <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-                <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-                    <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[#1E4FB4]">Operations</p>
-                        <h1 className="mt-1 text-3xl font-serif text-[#0F172A]">Trip calendar</h1>
-                        <p className="mt-1 text-sm text-[#5B6475]">Every departure, who's going, and the details to send before the trip.</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <button type="button" onClick={() => shift(-1)} className="rounded-xl border border-[#E3E8F0] bg-white p-2.5 hover:bg-[#F8FAFD]" aria-label="Previous month"><ChevronLeft size={17} /></button>
-                        <p className="min-w-[9.5rem] text-center text-base font-semibold text-[#0F172A]">{month.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</p>
-                        <button type="button" onClick={() => shift(1)} className="rounded-xl border border-[#E3E8F0] bg-white p-2.5 hover:bg-[#F8FAFD]" aria-label="Next month"><ChevronRight size={17} /></button>
-                        <button type="button" onClick={() => { const d = new Date(); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); }} className="rounded-xl border border-[#E3E8F0] bg-white px-3 py-2.5 text-sm font-medium hover:bg-[#F8FAFD]">Today</button>
-                    </div>
+        <Page title="Trip calendar" text="Every departure, who's going, and the details to send before the trip." onRefresh={load} loading={loading}>
+            <Problem>{error}</Problem>
+            <RemindersDue refreshKey={refreshTick} onOpen={setOpenId} />
+
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+                <Button icon={ChevronLeft} aria-label="Previous month" onClick={() => shift(-1)} />
+                <h2 className="min-w-[9rem] text-center text-lg font-semibold text-[#0F172A]">{month.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</h2>
+                <Button icon={ChevronRight} aria-label="Next month" onClick={() => shift(1)} />
+                {key !== todayKey.slice(0, 7) && <Button onClick={() => { const d = new Date(); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); }}>This month</Button>}
+                <div className="ml-auto hidden rounded-xl bg-[#EEF2F6] p-1 md:flex" role="group" aria-label="View">
+                    {[["calendar", "Calendar", CalendarDays], ["list", "List", List]].map(([id, label, Icon]) => (
+                        <button key={id} type="button" aria-pressed={view === id} onClick={() => chooseView(id)}
+                            className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium ${view === id ? "bg-white text-[#0F3D91]" : "text-[#5B6475] hover:text-[#0F172A]"}`}>
+                            <Icon size={15} aria-hidden="true" />{label}
+                        </button>
+                    ))}
                 </div>
-
-                <RemindersDue refreshKey={refreshTick} onOpen={setOpenId} />
-
-                {/* Summary + view switch */}
-                <div className="mb-4 flex flex-wrap items-center gap-2">
-                    <span className="rounded-xl bg-white px-3.5 py-2 text-sm text-[#5B6475] ring-1 ring-[#E3E8F0]"><b className="text-[#0F172A]">{departures.length}</b> departures</span>
-                    <span className="rounded-xl bg-white px-3.5 py-2 text-sm text-[#5B6475] ring-1 ring-[#E3E8F0]"><b className="text-[#0F172A]">{totalPeople}</b> people going</span>
-                    {needsDetails > 0 && (
-                        <span className="rounded-xl bg-[#FEF4E6] px-3.5 py-2 text-sm text-[#B45309] ring-1 ring-[#D97706]/20"><b>{needsDetails}</b> {needsDetails === 1 ? "needs" : "need"} a coordinator</span>
-                    )}
-                    <div className="ml-auto hidden rounded-xl bg-white p-1 ring-1 ring-[#E3E8F0] md:flex" role="tablist" aria-label="View">
-                        {[["calendar", "Calendar", CalendarDays], ["list", "List", List]].map(([key, label, Icon]) => (
-                            <button
-                                key={key}
-                                type="button"
-                                role="tab"
-                                aria-selected={view === key}
-                                onClick={() => chooseView(key)}
-                                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${view === key ? "bg-[#0F3D91] text-white" : "text-[#5B6475] hover:text-[#0F172A]"}`}
-                            >
-                                <Icon size={15} />{label}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                {error && <div className="mb-4 rounded-xl border border-[#C2362F]/20 bg-[#C2362F]/[0.06] px-4 py-3 text-sm text-[#C2362F]">{error}</div>}
+            </div>
+            <Figures loading={loading} items={[
+                { label: "Departures", value: departures.length },
+                { label: "People going", value: totalPeople },
+                { label: "Need a coordinator", value: needsDetails, tone: needsDetails ? "text-[#B45309]" : undefined },
+            ]} />
 
                 {/* Month grid (tablet and up): one bar per trip, running across its days */}
                 {view === "calendar" && (
@@ -669,7 +651,7 @@ export default function TripsPage() {
                                             const inMonth = d.getMonth() === month.getMonth();
                                             return (
                                                 <div key={k} className="px-2 pt-2">
-                                                    <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm ${k === todayKey ? "bg-[#0F3D91] font-semibold text-white" : inMonth ? "font-medium text-[#0F172A]" : "text-[#A3ACBA]"}`}>{d.getDate()}</span>
+                                                    <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm ${k === todayKey ? "bg-[#0F3D91] font-semibold text-white" : inMonth ? "font-medium text-[#0F172A]" : "text-[#5B6475]/60"}`}>{d.getDate()}</span>
                                                 </div>
                                             );
                                         })}
@@ -714,7 +696,7 @@ export default function TripsPage() {
                 {/* Departure list (always on phones; on bigger screens when "List" is picked) */}
                 <section className={view === "calendar" ? "md:hidden" : ""}>
                     {!loading && departures.length === 0 && !error && (
-                        <div className="rounded-2xl border border-[#E3E8F0] bg-white px-5 py-10 text-center text-sm text-[#5B6475]">No trips scheduled in this month.</div>
+                        <Nothing title="No trips in this month">Add a date on an event's page and it shows here.</Nothing>
                     )}
                     {departures.length > 0 && (
                         <ul className={`divide-y divide-[#EBEFF5] overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white ${loading ? "opacity-60" : ""}`}>
@@ -741,14 +723,14 @@ export default function TripsPage() {
                                             <div className="hidden w-40 shrink-0 sm:block">
                                                 <p className="text-sm text-[#5B6475]"><b className="text-[#0F172A]">{t.people}</b>{capacity ? ` / ${capacity}` : ""} going</p>
                                                 {pct !== null && (
-                                                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EBEFF5]">
+                                                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EEF2F6]">
                                                         <div className="h-full rounded-full bg-[#1E4FB4]" style={{ width: `${pct}%` }} />
                                                     </div>
                                                 )}
                                                 {t.unpaid_people ? <p className="mt-1 text-[11px] text-[#5B6475]">{t.unpaid_people} unpaid</p> : null}
                                             </div>
                                             <div className="hidden w-44 shrink-0 justify-end sm:flex"><StatusPill trip={t} /></div>
-                                            <ChevronRight size={16} className="shrink-0 text-[#94A3B8]" />
+                                            <ChevronRight size={16} className="shrink-0 text-[#5B6475]" />
                                         </button>
                                     </li>
                                 );
@@ -756,11 +738,9 @@ export default function TripsPage() {
                         </ul>
                     )}
                 </section>
-            </main>
-
             <AnimatePresence>
                 {openId && <TripPanel key={openId} scheduleId={openId} onClose={() => setOpenId(null)} onChanged={load} />}
             </AnimatePresence>
-        </div>
+        </Page>
     );
 }

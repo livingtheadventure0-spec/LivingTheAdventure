@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Ban, Check, MessageCircle, Phone, RefreshCw, X } from "lucide-react";
+import { Ban, Check, MessageCircle, Phone, X } from "lucide-react";
 import API from "../api";
-import Navbar from "../components/Navbar/NavBar";
 import { Dialog } from "../components/AdminDialog";
 import { btn, errorText, inputStyle, labelStyle } from "../components/adminUi";
+import { whatsappLink } from "../components/contact";
+import { Button, Loading, Nothing, Page, Problem, Tabs, Tag } from "../components/page";
+import useLoad from "../hooks/useLoad";
 
 /**
  * Cancel requests customers send from their Profile (website → My Profile →
@@ -14,22 +16,13 @@ import { btn, errorText, inputStyle, labelStyle } from "../components/adminUi";
  * Backend: Backend/cancel_requests/api.py
  */
 
-const C = {
-  cream: "var(--bk-cream)", card: "var(--bk-card)", navy: "var(--bk-navy)", ink: "var(--bk-ink)",
-  border: "var(--bk-border)", muted: "var(--bk-muted)", soft: "var(--bk-soft)", track: "var(--bk-track)",
-  green: "var(--bk-green)", greenBg: "var(--bk-green-bg)", amber: "var(--bk-amber)", amberBg: "var(--bk-amber-bg)",
-  red: "var(--bk-red)", redBg: "var(--bk-red-bg)", redBorder: "var(--bk-red-border)", blue: "var(--bk-blue)", blueBg: "var(--bk-blue-bg)",
-};
+const C = { muted: "var(--bk-muted)", soft: "var(--bk-soft)", red: "var(--bk-red)", redBg: "var(--bk-red-bg)" };
+const TAGS = { PENDING: ["Waiting for you", "amber"], APPROVED: ["Cancelled", "red"], DECLINED: ["Booking kept", "green"] };
 
-const TABS = [["PENDING", "Waiting"], ["DONE", "Answered"]];
-const PILL = {
-  PENDING: { label: "Waiting", color: C.amber, bg: C.amberBg },
-  APPROVED: { label: "Cancelled", color: C.red, bg: C.redBg },
-  DECLINED: { label: "Kept", color: C.green, bg: C.greenBg },
-};
+const loadRequests = () => API.get("/cancel-requests/admin").then(({ data }) => ({ requests: Array.isArray(data?.requests) ? data.requests : [], counts: data?.counts || {} }));
 
 function money(value) {
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(Number(value || 0));
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(value || 0));
 }
 
 function day(value, withYear = false) {
@@ -37,103 +30,44 @@ function day(value, withYear = false) {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
 }
 
-const waNumber = (phone) => String(phone || "").replace(/\D/g, "").replace(/^0+/, "");
 const daysText = (n) => (n == null ? "" : n <= 0 ? "today" : n === 1 ? "1 day" : `${n} days`);
+const tripIn = (n) => (n == null ? "No date set" : n < 0 ? "Already gone" : n === 0 ? "Today" : `In ${daysText(n)}`);
 
 export default function CancelRequestsPage() {
-  const [data, setData] = useState({ requests: [], counts: {} });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { data, loading, error, reload } = useLoad(loadRequests, "Couldn't load cancel requests.");
+  const requests = data?.requests || [];
   // Opened from the notifications bell with ?request=...: show that one.
   const [searchParams] = useSearchParams();
   const focusId = searchParams.get("request");
-  const focused = focusId ? data.requests.find((r) => String(r.id) === focusId) : null;
-  const [pickedTab, setTab] = useState("");
-  const [seenFocus, setSeenFocus] = useState(focusId);
-  if (seenFocus !== focusId) {
-    setSeenFocus(focusId);
-    setTab("");
-  }
-  const tab = pickedTab || (focused && focused.status !== "PENDING" ? "DONE" : "PENDING");
-  const [reloadKey, setReloadKey] = useState(0);
+  const focused = focusId ? requests.find((r) => String(r.id) === focusId) : null;
+  const [picked, setPicked] = useState({ focusId, tab: "" }); // the tab chosen by hand, until another request is opened
+  const tab = (picked.focusId === focusId && picked.tab) || (focused && focused.status !== "PENDING" ? "DONE" : "PENDING");
+  const [said, setSaid] = useState(null); // what just happened
 
-  useEffect(() => {
-    let cancelled = false;
-    API.get("/cancel-requests/admin")
-      .then(({ data: d }) => {
-        if (cancelled) return;
-        // An unexpected answer must not blank the page.
-        setData({ ...(d && typeof d === "object" && !Array.isArray(d) ? d : {}), requests: Array.isArray(d?.requests) ? d.requests : [], counts: d?.counts || {} });
-        setError("");
-      })
-      .catch((err) => { if (!cancelled) setError(errorText(err, "Couldn't load cancel requests.")); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [reloadKey]);
-
-  const reload = () => { setLoading(true); setReloadKey((k) => k + 1); };
-  const shown = data.requests.filter((r) => (tab === "PENDING" ? r.status === "PENDING" : r.status !== "PENDING"));
+  const waiting = requests.filter((r) => r.status === "PENDING");
+  const shown = tab === "PENDING" ? waiting : requests.filter((r) => r.status !== "PENDING");
+  const done = (note) => { setSaid(note); reload(); };
 
   return (
-    <div style={{ background: C.cream, minHeight: "100vh", fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", color: C.ink }}>
-      <Navbar />
-      <main style={{ padding: "clamp(16px, 3vw, 42px)", maxWidth: 1000, margin: "0 auto" }}>
-        <style>{`
-          .cr-btn:active { transform: scale(.97) }
-          .cr-spin { animation: cr-spin 1s linear infinite }
-          @keyframes cr-spin { to { transform: rotate(360deg) } }
-          .cr-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 18px }
-          @media (max-width: 640px) {
-            .cr-facts { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-            .cr-actions { display: grid !important; grid-template-columns: 1fr 1fr }
-            .cr-actions > * { justify-content: center; padding: 11px 10px !important }
-            .cr-tabs { width: 100%; display: grid !important; grid-template-columns: 1fr 1fr }
-          }
-        `}</style>
+    <Page narrow title="Cancel requests" text="Customers asking to cancel from their Profile. Cancel and refund them, or keep the booking and tell them why." onRefresh={reload} loading={loading}>
+      <Problem>{error}</Problem>
+      {said && <p role="status" className={`mb-5 rounded-xl px-4 py-3 text-sm ${said.told ? "bg-[#E9F6EF] text-[#15803D]" : "bg-[#FEF4E6] text-[#B45309]"}`}>{said.text}</p>}
+      <Tabs className="mb-4" value={tab} onChange={(id) => setPicked({ focusId, tab: id })}
+        items={[{ id: "PENDING", label: "Waiting", count: data?.counts.PENDING ?? null }, { id: "DONE", label: "Answered", count: data?.counts.DONE ?? null }]} />
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 12, marginBottom: 18 }}>
-          <div style={{ minWidth: 0 }}>
-            <h1 style={{ fontSize: "clamp(26px,4vw,38px)", margin: 0, fontWeight: 600 }}>Cancel requests</h1>
-            <p style={{ color: C.muted, margin: "8px 0 0", fontSize: 13, lineHeight: 1.5, maxWidth: 640 }}>
-              Customers asking to cancel from their Profile. The suggested refund follows the refund policy
-              (80% back 15+ days before, 50% back 7–14 days, nothing under 7 days). You can change it.
-            </p>
-          </div>
-          <button className="cr-btn" onClick={reload} disabled={loading} style={btn()} aria-label="Refresh">
-            <RefreshCw size={15} className={loading ? "cr-spin" : undefined} />
-          </button>
-        </div>
-
-        {error && <div style={{ padding: 14, marginBottom: 16, background: C.redBg, border: `1px solid ${C.redBorder}`, borderRadius: 10, color: C.red, fontSize: 13 }}>{error}</div>}
-
-        <div role="tablist" className="cr-tabs" style={{ display: "flex", gap: 6, marginBottom: 16 }}>
-          {TABS.map(([id, label]) => (
-            <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-              style={{ border: `1px solid ${tab === id ? C.navy : C.border}`, background: tab === id ? "var(--bk-primary)" : C.card, color: tab === id ? C.cream : C.ink, borderRadius: 999, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
-              {label} {data.counts?.[id] || 0}
-            </button>
-          ))}
-        </div>
-
-        {loading && data.requests.length === 0 ? (
-          <Empty>Loading cancel requests…</Empty>
-        ) : shown.length === 0 ? (
-          <Empty>{tab === "PENDING" ? "Nothing waiting. When a customer asks to cancel, it shows up here and you get an email." : "No answered requests yet."}</Empty>
-        ) : (
-          <div style={{ display: "grid", gap: 14 }}>
-            {shown.map((r) => <RequestCard key={r.id} r={r} onDone={reload} highlight={r === focused} />)}
-          </div>
-        )}
-      </main>
-    </div>
+      {!data ? loading && <Loading rows={3} /> : shown.length === 0 ? (
+        <Nothing title={tab === "PENDING" ? "Nobody is waiting" : "No answered requests yet"}>{tab === "PENDING" ? "When a customer asks to cancel, it shows here and you get an email." : ""}</Nothing>
+      ) : <div className="space-y-4">{shown.map((r) => <RequestCard key={r.id} r={r} onDone={done} highlight={r === focused} />)}</div>}
+      <p className="mt-6 text-sm leading-relaxed text-[#5B6475]">Refund policy: 80% back when they ask 15 or more days before the trip, 50% for 7 to 14 days, nothing under 7 days. You can always choose another amount.</p>
+    </Page>
   );
 }
 
 function Fact({ label, children }) {
   return (
-    <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: 0.8, color: C.muted, marginBottom: 3 }}>{label}</div>
-      <div style={{ fontSize: 13, fontWeight: 600, overflowWrap: "anywhere" }}>{children}</div>
+    <div className="min-w-0">
+      <dt className="text-sm text-[#5B6475]">{label}</dt>
+      <dd className="mt-0.5 break-words text-sm font-semibold text-[#0F172A]">{children}</dd>
     </div>
   );
 }
@@ -144,59 +78,59 @@ function RequestCard({ r, onDone, highlight }) {
     if (highlight) card.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [highlight]);
   const [dialog, setDialog] = useState(null); // "approve" | "decline"
-  const pill = PILL[r.status] || PILL.PENDING;
-  const wa = waNumber(r.customer_phone);
+  const [label, tone] = TAGS[r.status] || TAGS.PENDING;
+  const first = (r.customer_name || "").split(" ")[0];
+  const finish = (answer, text) => {
+    setDialog(null);
+    onDone({ told: answer.customer_emailed, text: `${text} ${answer.customer_emailed ? "They got an email." : "The email didn't go out, so please tell them yourself."}` });
+  };
 
   return (
-    <article ref={card} style={{ background: C.card, border: `1px solid ${highlight ? C.blue : C.border}`, boxShadow: highlight ? `0 0 0 3px ${C.blueBg}` : undefined, borderRadius: 14, padding: 16, display: "grid", gap: 14 }}>
-      <div style={{ display: "flex", gap: 10, alignItems: "start", flexWrap: "wrap" }}>
-        <div style={{ minWidth: 0, flex: "1 1 260px" }}>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: pill.bg, color: pill.color }}>{pill.label}</span>
-            <span style={{ fontSize: 12, color: C.muted }}>asked {day(r.created_at)}{r.handled_at && r.status !== "PENDING" ? ` · answered ${day(r.handled_at)}${r.handled_by ? ` by ${r.handled_by}` : ""}` : ""}</span>
+    <article ref={card} className={`rounded-2xl border bg-white p-4 sm:p-5 ${highlight ? "border-[#1E4FB4]" : "border-[#E3E8F0]"}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-64">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <Link to={`/admin/users/${r.user_id}`} className="min-w-0 break-words text-base font-semibold text-[#0F172A] hover:underline">{r.customer_name || "Customer"}</Link>
+            <Tag tone={tone}>{label}</Tag>
           </div>
-          <div style={{ fontSize: 16, fontWeight: 700, color: C.navy, marginTop: 8, overflowWrap: "anywhere" }}>
-            {r.event_id ? <Link to={`/admin/events/${r.event_id}`} style={{ color: "inherit" }}>{r.event_title}</Link> : r.event_title}
-          </div>
-          <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>
-            Trip {day(r.start_datetime, true)} · <Link to={`/admin/users/${r.user_id}`} style={{ color: C.blue, fontWeight: 700 }}>{r.customer_name || "Customer"}</Link>
-            {" "}· {r.number_of_people} {r.number_of_people === 1 ? "person" : "people"}
-          </div>
+          <p className="mt-1 break-words text-sm text-[#0F172A]">{r.event_id ? <Link to={`/admin/events/${r.event_id}`} className="hover:underline">{r.event_title}</Link> : r.event_title || "Trip"}</p>
+          <p className="mt-0.5 text-sm text-[#5B6475]">{[day(r.start_datetime, true), r.number_of_people && `${r.number_of_people} ${r.number_of_people === 1 ? "person" : "people"}`, `asked on ${day(r.created_at)}`].filter(Boolean).join(" · ")}</p>
         </div>
-        <div style={{ display: "flex", gap: 6 }}>
-          {r.customer_phone && <a href={`tel:${r.customer_phone}`} style={{ ...btn(), textDecoration: "none" }} aria-label={`Call ${r.customer_phone}`}><Phone size={13} /> <span>{r.customer_phone}</span></a>}
-          {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" style={{ ...btn(), textDecoration: "none" }} aria-label="WhatsApp"><MessageCircle size={13} /></a>}
-        </div>
-      </div>
-
-      <div className="cr-facts" style={{ background: C.soft, borderRadius: 10, padding: "12px 14px" }}>
-        <Fact label="Asked">{daysText(r.days_before)} before</Fact>
-        <Fact label="Paid">{money(r.amount_paid)}</Fact>
-        <Fact label="Policy refund">{money(r.policy_refund)} <span style={{ color: C.muted, fontWeight: 500 }}>({r.policy_percent}%)</span></Fact>
-        {r.status === "APPROVED"
-          ? <Fact label="Refunded">{money(r.refund_amount)}</Fact>
-          : <Fact label="Trip in">{daysText(r.days_left_now)}</Fact>}
-      </div>
-
-      <div>
-        <div style={{ fontSize: 13 }}><strong>{r.reason}</strong></div>
-        {r.details && <p style={{ margin: "4px 0 0", fontSize: 13, lineHeight: 1.55, whiteSpace: "pre-line", overflowWrap: "anywhere", color: C.ink }}>“{r.details}”</p>}
-        {r.team_note && (
-          <div style={{ marginTop: 10, background: C.soft, borderLeft: `3px solid ${C.navy}`, borderRadius: 8, padding: "8px 12px", fontSize: 13, whiteSpace: "pre-line" }}>
-            <span style={{ fontSize: 11, color: C.muted }}>Your note to the customer</span><br />{r.team_note}
+        {r.customer_phone && (
+          <div className="flex gap-2">
+            <Button icon={Phone} href={`tel:${r.customer_phone}`}>Call</Button>
+            <Button kind="whatsapp" icon={MessageCircle} href={whatsappLink(r.customer_phone, `Hi${first ? ` ${first}` : ""}, this is Living The Adventure about your request to cancel ${r.event_title || "your trip"}.`)} target="_blank" rel="noreferrer">WhatsApp</Button>
           </div>
         )}
       </div>
 
+      <div className="mt-4 text-sm leading-relaxed text-[#0F172A]">
+        <p><span className="text-[#5B6475]">Why: </span>{r.reason}</p>
+        {r.details && <p className="mt-1 whitespace-pre-line break-words">{r.details}</p>}
+      </div>
+
+      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-[#F8FAFD] px-4 py-3 sm:grid-cols-4">
+        <Fact label="Paid">{money(r.amount_paid)}</Fact>
+        <Fact label="Refund by policy">{money(r.policy_refund)}{r.policy_percent != null ? ` (${r.policy_percent}%)` : ""}</Fact>
+        {r.days_before != null && <Fact label="Asked">{r.days_before <= 0 ? "On the trip day" : `${daysText(r.days_before)} before`}</Fact>}
+        {r.status === "APPROVED" ? <Fact label="Refunded">{money(r.refund_amount)}</Fact> : <Fact label="Trip">{tripIn(r.days_left_now)}</Fact>}
+      </dl>
+
+      {r.status !== "PENDING" && (
+        <p className="mt-3 whitespace-pre-line break-words text-sm leading-relaxed text-[#5B6475]">
+          Answered {day(r.handled_at)}{r.handled_by ? ` by ${r.handled_by}` : ""}{r.team_note ? `: ${r.team_note}` : ""}
+        </p>
+      )}
+
       {r.status === "PENDING" && (
-        <div className="cr-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-          <button className="cr-btn" onClick={() => setDialog("decline")} style={btn()}><X size={14} /> Keep booking</button>
-          <button className="cr-btn" onClick={() => setDialog("approve")} style={btn("dangerSolid")}><Ban size={14} /> Cancel &amp; refund</button>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+          <Button icon={X} onClick={() => setDialog("decline")}>Keep booking</Button>
+          <button type="button" className="inline-flex justify-center" onClick={() => setDialog("approve")} style={btn("dangerSolid")}><Ban size={15} /> Cancel booking</button>
         </div>
       )}
 
-      {dialog === "approve" && <ApproveDialog r={r} onClose={() => setDialog(null)} onDone={() => { setDialog(null); onDone(); }} />}
-      {dialog === "decline" && <DeclineDialog r={r} onClose={() => setDialog(null)} onDone={() => { setDialog(null); onDone(); }} />}
+      {dialog === "approve" && <ApproveDialog r={r} onClose={() => setDialog(null)} onDone={(a) => finish(a, `${r.customer_name || "The customer"}'s booking is cancelled${a.refund_amount > 0 ? ` and ${money(a.refund_amount)} is on its way back` : ""}.`)} />}
+      {dialog === "decline" && <DeclineDialog r={r} onClose={() => setDialog(null)} onDone={(a) => finish(a, `${r.customer_name || "The customer"}'s booking stays on.`)} />}
     </article>
   );
 }
@@ -217,8 +151,8 @@ function ApproveDialog({ r, onClose, onDone }) {
     setBusy(true);
     setError("");
     try {
-      await API.post(`/cancel-requests/admin/${r.id}/approve`, { refund_amount: refund, note: note.trim() || null });
-      onDone();
+      const { data } = await API.post(`/cancel-requests/admin/${r.id}/approve`, { refund_amount: refund, note: note.trim() || null });
+      onDone(data || {});
     } catch (err) {
       setError(errorText(err, "Couldn't cancel. Please try again."));
       setBusy(false);
@@ -233,7 +167,7 @@ function ApproveDialog({ r, onClose, onDone }) {
   ].filter(Boolean);
 
   return (
-    <Dialog title="Cancel and refund" onClose={onClose}>
+    <Dialog title="Cancel this booking" onClose={onClose}>
       <p style={{ margin: "0 0 14px", fontSize: 13, color: C.muted }}>
         {r.customer_name || "Customer"} · {r.event_title} · paid {money(r.amount_paid)}
       </p>
@@ -286,8 +220,8 @@ function DeclineDialog({ r, onClose, onDone }) {
     setBusy(true);
     setError("");
     try {
-      await API.post(`/cancel-requests/admin/${r.id}/decline`, { note: note.trim() });
-      onDone();
+      const { data } = await API.post(`/cancel-requests/admin/${r.id}/decline`, { note: note.trim() });
+      onDone(data || {});
     } catch (err) {
       setError(errorText(err, "Couldn't save. Please try again."));
       setBusy(false);
@@ -310,8 +244,4 @@ function DeclineDialog({ r, onClose, onDone }) {
       </div>
     </Dialog>
   );
-}
-
-function Empty({ children }) {
-  return <div style={{ padding: 40, textAlign: "center", color: C.muted, background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, fontSize: 13, lineHeight: 1.6 }}>{children}</div>;
 }
