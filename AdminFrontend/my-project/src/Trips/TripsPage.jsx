@@ -569,7 +569,7 @@ export default function TripsPage() {
     // What came back for which month; "loading" = the shown month hasn't arrived yet.
     const [result, setResult] = useState({ key: null, departures: [], error: "" });
     const [refreshTick, setRefreshTick] = useState(0);
-    const [openId, setOpenId] = useState(null);
+    const [openId, setOpenId] = useState(() => new URLSearchParams(window.location.search).get("trip")); // the Dashboard links to one trip
     const key = monthKey(month);
 
     useEffect(() => {
