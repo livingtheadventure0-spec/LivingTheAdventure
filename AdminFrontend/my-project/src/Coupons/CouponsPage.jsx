@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import {
-  Check, ChevronDown, Copy, Eye, EyeOff, Pause, Pencil, Play, Plus, RefreshCw, Search, Shuffle, TicketPercent, Trash2, Users, X,
-} from "lucide-react";
+import { Check, Copy, Pause, Pencil, Play, Plus, Search, Shuffle, Trash2, X } from "lucide-react";
 import API from "../api";
-import Navbar from "../components/Navbar/NavBar";
+import { plural, rupees } from "../Dashboard/numbers";
 import { Dialog, Field } from "../components/AdminDialog";
 import { btn, errorText, inputStyle } from "../components/adminUi";
+import { Button, Figures, Loading, Nothing, Page, Problem, SearchBox, Tabs, Tag } from "../components/page";
+import useLoad from "../hooks/useLoad";
 
 /**
  * Coupon codes customers type at checkout (e.g. MONSOON10).
@@ -22,13 +22,7 @@ const C = {
   red: "var(--bk-red)", redBg: "var(--bk-red-bg)", redBorder: "var(--bk-red-border)", blue: "var(--bk-blue)", blueBg: "var(--bk-blue-bg)",
 };
 
-const STATUS = {
-  active: { label: "Live", color: C.green, bg: C.greenBg },
-  scheduled: { label: "Starts later", color: C.blue, bg: C.blueBg },
-  paused: { label: "Paused", color: C.muted, bg: C.track },
-  expired: { label: "Ended", color: C.muted, bg: C.track },
-  used_up: { label: "All used", color: C.amber, bg: C.amberBg },
-};
+const STATUS = { active: ["Live", "green"], scheduled: ["Starts later", "blue"], paused: ["Paused", "grey"], expired: ["Ended", "grey"], used_up: ["All used", "amber"] };
 
 const TABS = [
   ["all", "All"],
@@ -53,7 +47,7 @@ const AUDIENCES = [
   ["selected", "Chosen customers", "Only the customers you add."],
 ];
 
-const rupees = (n) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
+const loadCoupons = () => API.get("/coupons").then(({ data }) => ({ coupons: data.coupons || [], trips: data.trips || [] }));
 
 function day(value) {
   if (!value) return "";
@@ -62,7 +56,7 @@ function day(value) {
 }
 
 function whenText(c) {
-  if (c.starts_on && c.ends_on) return `${day(c.starts_on)} – ${day(c.ends_on)}`;
+  if (c.starts_on && c.ends_on) return `${day(c.starts_on)} to ${day(c.ends_on)}`;
   if (c.ends_on) return `Until ${day(c.ends_on)}`;
   if (c.starts_on) return `From ${day(c.starts_on)}, no end date`;
   return "No end date";
@@ -71,16 +65,16 @@ function whenText(c) {
 function offerText(type, value, max) {
   const v = Number(value);
   if (!v) return "";
-  if (type === "percentage") return `${v}% off${Number(max) > 0 ? ` (up to ${rupees(max)})` : ""}`;
+  if (type === "percentage") return `${v}% off${Number(max) > 0 ? ` (up to ${rupees(Number(max))})` : ""}`;
   return `${rupees(v)} off`;
 }
 
 function rulesText(c) {
   const parts = [];
   parts.push(c.event_ids?.length ? (c.event_ids.length === 1 ? c.event_titles?.[0] || "1 trip" : `${c.event_ids.length} trips`) : "All trips");
-  if (c.min_people) parts.push(`${c.min_people}+ people`);
-  if (c.min_amount) parts.push(`Booking ${rupees(c.min_amount)}+`);
-  parts.push(c.per_customer ? (c.per_customer === 1 ? "Once per customer" : `${c.per_customer}× per customer`) : "No limit per customer");
+  if (c.min_people) parts.push(`${c.min_people} or more people`);
+  if (c.min_amount) parts.push(`booking of ${rupees(c.min_amount)} or more`);
+  parts.push(c.per_customer ? (c.per_customer === 1 ? "once per customer" : `${c.per_customer} times per customer`) : "no limit per customer");
   return parts;
 }
 
@@ -106,159 +100,43 @@ function randomCode() {
 }
 
 export default function CouponsPage() {
-  const [data, setData] = useState({ coupons: [], trips: [] });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
-  const [tab, setTab] = useState("all");
+  const { data, loading, error, reload, setData } = useLoad(loadCoupons, "Couldn't load coupon codes.");
   // Opened from the admin search with ?q=...: start with that search.
   const [searchParams] = useSearchParams();
   const urlQ = searchParams.get("q") || "";
-  const [seenQ, setSeenQ] = useState(urlQ);
-  const [search, setSearch] = useState(urlQ);
-
-  if (seenQ !== urlQ) {
-    setSeenQ(urlQ);
-    setSearch(urlQ);
-    if (urlQ) setTab("all");
-  }
+  const [saved, setView] = useState({ urlQ, tab: "all", search: urlQ });
+  const view = saved.urlQ === urlQ ? saved : { urlQ, tab: "all", search: urlQ };
+  const { tab, search } = view;
   const [editing, setEditing] = useState(null); // null = closed, {} = new, coupon = edit
+  const coupons = useMemo(() => data?.coupons || [], [data]);
 
-  useEffect(() => {
-    let cancelled = false;
-    API.get("/coupons")
-      .then(({ data: d }) => { if (!cancelled) { setData({ coupons: d.coupons || [], trips: d.trips || [] }); setError(""); } })
-      .catch((err) => { if (!cancelled) setError(errorText(err, "Couldn't load coupon codes.")); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [reloadKey]);
-
-  const reload = () => { setLoading(true); setReloadKey((k) => k + 1); };
-  const { coupons, trips } = data;
-
-  const counts = useMemo(() => {
-    const out = { all: coupons.length, live: 0, paused: 0, ended: 0 };
-    coupons.forEach((c) => { out[tabOf(c.status)] += 1; });
-    return out;
-  }, [coupons]);
-
-  const totals = useMemo(() => coupons.reduce((t, c) => ({
-    uses: t.uses + (c.uses || 0),
-    off: t.off + (c.discount_given || 0),
-    revenue: t.revenue + (c.revenue || 0),
-  }), { uses: 0, off: 0, revenue: 0 }), [coupons]);
-
-  const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return coupons
-      .filter((c) => tab === "all" || tabOf(c.status) === tab)
-      .filter((c) => !q || [c.code, c.description, ...(c.event_titles || [])].some((v) => String(v || "").toLowerCase().includes(q)));
-  }, [coupons, tab, search]);
-
+  const count = (id) => coupons.filter((c) => id === "all" || tabOf(c.status) === id).length;
+  const total = (key) => coupons.reduce((sum, c) => sum + (c[key] || 0), 0);
+  const q = search.trim().toLowerCase();
+  const shown = coupons.filter((c) => (tab === "all" || tabOf(c.status) === tab)
+    && (!q || [c.code, c.description, ...(c.event_titles || [])].some((v) => String(v || "").toLowerCase().includes(q))));
   const replace = (updated) => setData((d) => ({ ...d, coupons: d.coupons.map((c) => (c.id === updated.id ? updated : c)) }));
 
   return (
-    <div style={{ background: C.cream, minHeight: "100vh", fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", color: C.ink }}>
-      <Navbar />
-      <main style={{ padding: "clamp(16px, 3vw, 42px)", maxWidth: 1200, margin: "0 auto" }}>
-        <style>{`
-          .cp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px }
-          .cp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 14px }
-          .cp-btn:active { transform: scale(.97) }
-          .cp-spin { animation: cp-spin 1s linear infinite }
-          @keyframes cp-spin { to { transform: rotate(360deg) } }
-          @media (max-width: 760px) { .cp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-          @media (max-width: 640px) {
-            .cp-grid { grid-template-columns: minmax(0, 1fr) }
-            .cp-hide-sm { display: none }
-            .cp-actions { display: grid !important; grid-template-columns: 1fr 1fr }
-            .cp-actions > * { justify-content: center; padding: 11px 10px !important }
-            .cp-tabs { width: 100%; display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) }
-            .cp-tabs > button { padding: 9px 4px !important }
-          }
-        `}</style>
-
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 12, marginBottom: 18 }}>
-          <div style={{ minWidth: 0 }}>
-            <h1 style={{ fontSize: "clamp(26px,4vw,38px)", margin: 0, fontWeight: 600 }}>Coupon codes</h1>
-            <p style={{ color: C.muted, margin: "8px 0 0", fontSize: 13, lineHeight: 1.5, maxWidth: 620 }}>
-              Codes customers type at checkout for money off. A code counts as used once the booking is paid.
-            </p>
+    <Page narrow title="Coupon codes" text="Codes customers type at checkout for money off. A code counts as used once the booking is paid." onRefresh={reload} loading={loading}
+      actions={data && <Button kind="primary" icon={Plus} onClick={() => setEditing({})}>New code</Button>}>
+      <Problem>{error}</Problem>
+      {!data ? loading && <Loading /> : coupons.length === 0 ? (
+        <Nothing title="No coupon codes yet">Make a code like MONSOON10 for an offer, an influencer or a returning customer.</Nothing>
+      ) : (
+        <>
+          <Figures items={[{ label: "Live codes", value: count("live") }, { label: "Times used", value: total("uses") }, { label: "Money taken off", value: rupees(total("discount_given")) }, { label: "Paid with a code", value: rupees(total("revenue")) }]} />
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Tabs value={tab} onChange={(id) => setView({ ...view, tab: id })} items={TABS.map(([id, label]) => ({ id, label, count: count(id) }))} />
+            <SearchBox className="flex-1" label="Search coupon codes" value={search} onChange={(text) => setView({ ...view, search: text })} placeholder="Search code, note or trip" />
           </div>
-          <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
-            <button className="cp-btn" onClick={reload} disabled={loading} style={btn()} aria-label="Refresh">
-              <RefreshCw size={15} className={loading ? "cp-spin" : undefined} />
-            </button>
-            <button className="cp-btn" onClick={() => setEditing({})} style={{ ...btn("primary"), padding: "9px 14px" }}>
-              <Plus size={15} /> New<span className="cp-hide-sm">&nbsp;code</span>
-            </button>
-          </div>
-        </div>
-
-        {error && <div style={{ padding: 14, marginBottom: 16, background: C.redBg, border: `1px solid ${C.redBorder}`, borderRadius: 10, color: C.red, fontSize: 13 }}>{error}</div>}
-
-        {coupons.length > 0 && (
-          <div className="cp-stats">
-            <Stat label="Live codes" value={counts.live} />
-            <Stat label="Times used" value={totals.uses} />
-            <Stat label="Money taken off" value={rupees(totals.off)} />
-            <Stat label="Paid with a code" value={rupees(totals.revenue)} />
-          </div>
-        )}
-
-        {coupons.length > 0 && (
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 16 }}>
-            <div style={{ position: "relative", flex: "1 1 240px", minWidth: 0 }}>
-              <Search size={15} style={{ position: "absolute", left: 12, top: 13, color: C.muted }} />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search code, note or trip" aria-label="Search coupon codes" style={{ ...inputStyle, paddingLeft: 36, fontSize: 16 }} />
-            </div>
-            <div role="tablist" className="cp-tabs" style={{ display: "flex", gap: 6 }}>
-              {TABS.map(([id, label]) => (
-                <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-                  style={{ border: `1px solid ${tab === id ? C.navy : C.border}`, background: tab === id ? "var(--bk-primary)" : C.card, color: tab === id ? C.cream : C.ink, borderRadius: 999, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
-                  {label} {counts[id]}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {loading && coupons.length === 0 ? (
-          <Empty>Loading coupon codes…</Empty>
-        ) : coupons.length === 0 && !error ? (
-          <Empty>
-            <TicketPercent size={30} style={{ color: C.muted }} />
-            <div style={{ fontWeight: 700, color: C.ink, margin: "10px 0 4px" }}>No coupon codes yet</div>
-            <div style={{ maxWidth: 380, lineHeight: 1.5 }}>Make a code like MONSOON10 for an offer, an influencer or a returning customer.</div>
-            <button onClick={() => setEditing({})} style={{ ...btn("primary"), marginTop: 14 }}><Plus size={14} /> New code</button>
-          </Empty>
-        ) : shown.length === 0 ? (
-          <Empty>{search ? "No code matches your search." : "No codes here."}</Empty>
-        ) : (
-          <div className="cp-grid">
-            {shown.map((c) => <CouponCard key={c.id} coupon={c} onEdit={() => setEditing(c)} onChanged={replace} />)}
-          </div>
-        )}
-      </main>
-
-      {editing && (
-        <CouponForm
-          coupon={editing}
-          trips={trips}
-          onClose={() => setEditing(null)}
-          onSaved={() => { setEditing(null); reload(); }}
-        />
+          {shown.length === 0
+            ? <Nothing title={search ? "No code matches your search" : "No codes here"} />
+            : <div className="grid items-start gap-4 md:grid-cols-2">{shown.map((c) => <CouponCard key={c.id} coupon={c} onEdit={() => setEditing(c)} onChanged={replace} />)}</div>}
+        </>
       )}
-    </div>
-  );
-}
-
-function Stat({ label, value }) {
-  return (
-    <div style={{ minWidth: 0, background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: "14px 16px" }}>
-      <div style={{ fontSize: 12, color: C.muted }}>{label}</div>
-      <div style={{ fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 600, color: C.navy, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</div>
-    </div>
+      {editing && <CouponForm coupon={editing} trips={data.trips} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
+    </Page>
   );
 }
 
@@ -267,8 +145,7 @@ function CouponCard({ coupon: c, onEdit, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
-  const st = STATUS[c.status] || STATUS.active;
-  const dim = c.status === "paused" || c.status === "expired";
+  const [label, tone] = STATUS[c.status] || STATUS.active;
 
   const copy = async () => {
     try {
@@ -286,94 +163,60 @@ function CouponCard({ coupon: c, onEdit, onChanged }) {
       onChanged(data);
     } catch (err) {
       setError(errorText(err, "Couldn't change it."));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
 
-  const pct = c.max_uses ? Math.min(100, Math.round((c.uses / c.max_uses) * 100)) : 0;
+  const used = c.max_uses ? Math.min(100, Math.round((c.uses / c.max_uses) * 100)) : 0;
 
   return (
-    <article style={{ minWidth: 0, background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "flex", gap: 10, alignItems: "start" }}>
-        <div style={{ minWidth: 0, flex: 1, opacity: dim ? 0.65 : 1 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <button onClick={copy} title="Copy code" aria-label={`Copy ${c.code}`}
-              style={{ display: "inline-flex", alignItems: "center", gap: 8, maxWidth: "100%", border: `1.5px dashed ${C.navy}`, background: C.blueBg, color: C.navy, borderRadius: 8, padding: "5px 10px", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 16, fontWeight: 700, letterSpacing: ".04em", cursor: "pointer" }}>
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.code}</span>
-              {copied ? <Check size={14} /> : <Copy size={14} />}
-            </button>
-            <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: st.bg, color: st.color, whiteSpace: "nowrap" }}>{st.label}</span>
-          </div>
-          <div style={{ fontSize: 20, fontWeight: 600, color: C.ink, marginTop: 10 }}>{c.offer}</div>
-          {c.description && <div style={{ fontSize: 12, color: C.muted, marginTop: 3, overflowWrap: "anywhere" }}>{c.description}</div>}
-        </div>
-        {c.audience === "b2b"
-          ? <Link to="/admin/vendors" title="Change it on the Vendors & Partners page" aria-label={`Change ${c.code} on the Vendors & Partners page`} style={{ ...btn(), padding: 8 }}><Pencil size={14} /></Link>
-          : <button onClick={onEdit} aria-label={`Edit ${c.code}`} style={{ ...btn(), padding: 8 }}><Pencil size={14} /></button>}
+    <article className="min-w-0 rounded-2xl border border-[#E3E8F0] bg-white p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="min-w-0 break-all text-base font-semibold text-[#0F172A]">{c.code}</h2>
+        <Tag tone={tone}>{label}</Tag>
       </div>
+      <p className="mt-1 text-lg font-semibold tracking-tight text-[#1E4FB4]">{c.offer}</p>
+      {c.description && <p className="mt-0.5 break-words text-sm text-[#5B6475]">{c.description}</p>}
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-        {rulesText(c).map((r) => (
-          <span key={r} style={{ fontSize: 11, padding: "4px 8px", borderRadius: 7, background: C.soft, border: `1px solid ${C.border}`, color: C.ink, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r}</span>
+      <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+        {[["Works on", rulesText(c).join(", ")], ["Who", audienceText(c)], ["When", whenText(c)], ["On website", c.show_to_customers ? "Shown to them" : "Hidden, share the code yourself"]].map(([name, text]) => (
+          <div key={name} className="contents"><dt className="text-[#5B6475]">{name}</dt><dd className="break-words text-[#0F172A]">{text}</dd></div>
         ))}
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, fontSize: 12 }}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px", borderRadius: 7, background: C.blueBg, color: C.navy, fontWeight: 700, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          <Users size={12} /> {audienceText(c)}
-        </span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px", borderRadius: 7, background: c.show_to_customers ? C.greenBg : C.track, color: c.show_to_customers ? C.green : C.muted, fontWeight: 700, whiteSpace: "nowrap" }}>
-          {c.show_to_customers ? <><Eye size={12} /> Shown on website</> : <><EyeOff size={12} /> Hidden: share the code</>}
-        </span>
-      </div>
-      <div style={{ fontSize: 12, color: c.status === "expired" ? C.red : C.muted }}>{whenText(c)}</div>
+      </dl>
 
-      <div style={{ background: C.soft, borderRadius: 10, padding: "10px 12px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13 }}>
-          <strong style={{ color: C.ink }}>{c.max_uses ? `${c.uses} of ${c.max_uses} used` : c.uses ? `Used ${c.uses} ${c.uses === 1 ? "time" : "times"}` : "Not used yet"}</strong>
-          {c.uses > 0 && <span style={{ color: C.muted }}>{c.people} {c.people === 1 ? "person" : "people"}</span>}
-        </div>
-        {c.max_uses ? (
-          <div role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Uses" style={{ height: 6, background: C.track, borderRadius: 99, marginTop: 8, overflow: "hidden" }}>
-            <div style={{ width: `${Math.max(pct, c.uses ? 4 : 0)}%`, height: "100%", borderRadius: 99, background: pct >= 100 ? C.amber : C.navy }} />
-          </div>
-        ) : null}
-        {c.uses > 0 && (
-          <div style={{ fontSize: 12, color: C.muted, marginTop: 6 }}>
-            {rupees(c.discount_given)} taken off · {rupees(c.revenue)} paid
+      <div className="mt-4 rounded-xl bg-[#F8FAFD] px-4 py-3 text-sm">
+        <p className="font-semibold text-[#0F172A]">{c.max_uses ? `${c.uses} of ${c.max_uses} used` : c.uses ? `Used ${plural(c.uses, "time")}` : "Not used yet"}</p>
+        {c.max_uses > 0 && (
+          <div role="progressbar" aria-valuenow={used} aria-valuemin={0} aria-valuemax={100} aria-label="Uses" className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#EEF2F6]">
+            <div className="h-full rounded-full bg-[#1E4FB4]" style={{ width: `${Math.max(used, c.uses ? 4 : 0)}%` }} />
           </div>
         )}
+        {c.uses > 0 && <p className="mt-1 text-[#5B6475]">{plural(c.people, "person", "people")}, {rupees(c.discount_given)} taken off, {rupees(c.revenue)} paid</p>}
         {c.recent?.length > 0 && (
           <>
-            <button onClick={() => setOpen((v) => !v)} aria-expanded={open}
-              style={{ display: "inline-flex", alignItems: "center", gap: 4, border: 0, background: "transparent", color: C.blue, fontSize: 12, fontWeight: 700, cursor: "pointer", padding: "8px 0 0" }}>
-              <Users size={13} /> Who used it <ChevronDown size={13} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
-            </button>
+            <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="mt-1 font-medium text-[#1E4FB4] hover:underline">{open ? "Hide who used it" : "Who used it"}</button>
             {open && (
-              <ul style={{ listStyle: "none", margin: "6px 0 0", padding: 0, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6 }}>
+              <ul className="mt-2 space-y-1.5">
                 {c.recent.map((u) => (
-                  <li key={u.booking_id} style={{ minWidth: 0, fontSize: 12, display: "flex", justifyContent: "space-between", gap: 8 }}>
-                    <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      <Link to={`/admin/users/${u.user_id}`} style={{ color: C.navy, fontWeight: 700 }}>{u.name}</Link>
-                      <span style={{ color: C.muted }}> · {u.event_title}</span>
-                    </span>
-                    <span style={{ flexShrink: 0, color: C.muted }}>−{rupees(u.discount)}</span>
+                  <li key={u.booking_id} className="flex justify-between gap-3">
+                    <span className="min-w-0 truncate text-[#5B6475]"><Link to={`/admin/users/${u.user_id}`} className="font-medium text-[#0F172A] hover:underline">{u.name}</Link>, {u.event_title}</span>
+                    <span className="shrink-0 tabular-nums text-[#5B6475]">{rupees(u.discount)} off</span>
                   </li>
                 ))}
-                {c.uses > c.recent.length && <li style={{ fontSize: 11, color: C.muted }}>…and {c.uses - c.recent.length} more</li>}
+                {c.uses > c.recent.length && <li className="text-[#5B6475]">and {c.uses - c.recent.length} more</li>}
               </ul>
             )}
           </>
         )}
       </div>
 
-      {error && <div style={{ fontSize: 12, color: C.red }}>{error}</div>}
-
-      <div className="cp-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: "auto" }}>
-        <button className="cp-btn" onClick={copy} style={btn()}>{copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy code"}</button>
-        <button className="cp-btn" onClick={toggle} disabled={busy} style={btn()}>
-          {c.is_active ? <><Pause size={13} /> Pause</> : <><Play size={13} /> Turn on</>}
-        </button>
+      {error && <p role="alert" className="mt-3 text-sm text-[#B42318]">{error}</p>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button icon={copied ? Check : Copy} onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
+        <Button icon={c.is_active ? Pause : Play} disabled={busy} onClick={toggle}>{c.is_active ? "Pause" : "Turn on"}</Button>
+        {c.audience === "b2b"
+          ? <Link to="/admin/vendors" className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E3E8F0] bg-white px-3.5 text-sm font-medium text-[#334155] hover:bg-[#F8FAFD]"><Pencil size={16} aria-hidden="true" /> Edit in Vendors</Link>
+          : <Button icon={Pencil} onClick={onEdit}>Edit</Button>}
       </div>
     </article>
   );
@@ -491,7 +334,7 @@ function CouponForm({ coupon, trips, onClose, onSaved }) {
         </Field>
 
         <div style={{ gridColumn: "1 / -1" }}>
-          <span style={{ display: "block", fontSize: 11, color: C.muted, marginBottom: 6 }}>Discount</span>
+          <span style={{ display: "block", fontSize: 12, color: C.muted, marginBottom: 6 }}>Discount</span>
           <div style={{ display: "flex", gap: 8 }}>
             <button type="button" onClick={() => set("discount_type", "percentage")} style={segment(pct)} aria-pressed={pct}>% off</button>
             <button type="button" onClick={() => set("discount_type", "fixed")} style={segment(!pct)} aria-pressed={!pct}>₹ off</button>
@@ -538,7 +381,7 @@ function CouponForm({ coupon, trips, onClose, onSaved }) {
         </Field>
 
         <div style={{ gridColumn: "1 / -1" }}>
-          <span style={{ display: "block", fontSize: 11, color: C.muted, marginBottom: 6 }}>Works on</span>
+          <span style={{ display: "block", fontSize: 12, color: C.muted, marginBottom: 6 }}>Works on</span>
           <div style={{ display: "flex", gap: 8 }}>
             <button type="button" onClick={() => setAllTrips(true)} style={segment(allTrips)} aria-pressed={allTrips}>All trips</button>
             <button type="button" onClick={() => setAllTrips(false)} style={segment(!allTrips)} aria-pressed={!allTrips}>Only some trips</button>
@@ -782,8 +625,4 @@ function CustomerPicker({ ids, onChange }) {
       </div>
     </div>
   );
-}
-
-function Empty({ children }) {
-  return <div style={{ padding: 40, textAlign: "center", color: C.muted, background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, fontSize: 13, display: "flex", flexDirection: "column", alignItems: "center" }}>{children}</div>;
 }

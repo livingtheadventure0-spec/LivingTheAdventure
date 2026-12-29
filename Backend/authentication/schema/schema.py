@@ -45,10 +45,12 @@ class AdminUserOut(BaseModel):
     first_name: Optional[str]
     last_name: Optional[str]
     phone: str
-    email: Optional[EmailStr]
+    email: Optional[str] = None  # shown as saved: one odd address must not break the whole list
     is_active: bool
     is_verified: bool
     created_at: Optional[datetime]
+    trips: int = 0       # paid bookings that are still on
+    net_paid: float = 0  # paid minus refunded
 
     class Config:
         orm_mode = True

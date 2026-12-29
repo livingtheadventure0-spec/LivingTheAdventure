@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  AlertTriangle, Award, CalendarDays, CalendarPlus, MessageCircle, Pencil, Phone, Plus, RefreshCw, Search, Trash2, UserRound, X,
-} from "lucide-react";
+import { CalendarPlus, MessageCircle, Pencil, Phone, Plus, Trash2, X } from "lucide-react";
 import API from "../api";
-import Navbar from "../components/Navbar/NavBar";
+import { plural } from "../Dashboard/numbers";
 import { Dialog, Field } from "../components/AdminDialog";
 import { btn, errorText, inputStyle } from "../components/adminUi";
+import { whatsappLink } from "../components/contact";
+import { Button, Loading, Nothing, Page, Problem, SearchBox, Tabs, Tag } from "../components/page";
+import useLoad from "../hooks/useLoad";
 
 /**
  * Coordinators: the people who lead trips. Each coordinator shows the upcoming trips
@@ -30,165 +31,66 @@ function dateOnly(value) {
   return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
-function waNumber(phone) {
-  const digits = String(phone || "").replace(/\D/g, "");
-  return digits.length === 10 ? `91${digits}` : digits;
-}
+const loadGuides = () => API.get("/guides").then(({ data }) => ({ guides: data.guides || [], departures: data.departures || [] }));
+const FIRST = 5; // trips without a coordinator shown before "Show all"
 
 export default function GuidesPage() {
-  const [guides, setGuides] = useState([]);
-  const [departures, setDepartures] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
+  const { data, loading, error, reload } = useLoad(loadGuides, "Couldn't load coordinators.");
+  const guides = data?.guides || [];
+  const departures = data?.departures || [];
   const [search, setSearch] = useState("");
   const [show, setShow] = useState("active");
+  const [allTrips, setAllTrips] = useState(false);
   const [editing, setEditing] = useState(null); // null = closed, {} = new guide, guide = edit
   const [assigning, setAssigning] = useState(null); // { guide } or { departure }
 
-  useEffect(() => {
-    let cancelled = false;
-    API.get("/guides")
-      .then(({ data }) => {
-        if (cancelled) return;
-        setGuides(data.guides || []);
-        setDepartures(data.departures || []);
-        setError("");
-      })
-      .catch((err) => { if (!cancelled) setError(errorText(err, "Couldn't load coordinators.")); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [reloadKey]);
-
-  const reload = () => { setLoading(true); setReloadKey((k) => k + 1); };
-
-  const counts = useMemo(() => ({
-    active: guides.filter((g) => g.is_active).length,
-    off: guides.filter((g) => !g.is_active).length,
-  }), [guides]);
-
-  const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return guides
-      .filter((g) => (show === "active" ? g.is_active : !g.is_active))
-      .filter((g) => !q || [g.name, g.phone, g.role, g.certifications].some((v) => String(v || "").toLowerCase().includes(q)));
-  }, [guides, search, show]);
-
+  const q = search.trim().toLowerCase();
+  const inTab = (g, tab) => (tab === "active") === g.is_active;
+  const shown = guides.filter((g) => inTab(g, show) && (!q || [g.name, g.phone, g.role, g.certifications].some((v) => String(v || "").toLowerCase().includes(q))));
   const noLeader = departures.filter((d) => !d.has_leader);
-  const clashCount = guides.filter((g) => g.upcoming.some((u) => u.clash)).length;
+  const clashes = guides.filter((g) => g.upcoming.some((u) => u.clash)).length;
 
   return (
-    <div style={{ background: C.cream, minHeight: "100vh", fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", color: C.ink }}>
-      <Navbar />
-      <main style={{ padding: "clamp(16px, 3vw, 42px)", maxWidth: 1200, margin: "0 auto" }}>
-        <style>{`
-          .guides-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 14px }
-          .guide-btn:active { transform: scale(.97) }
-          .guides-spin { animation: guides-spin 1s linear infinite }
-          @keyframes guides-spin { to { transform: rotate(360deg) } }
-          @media (max-width: 640px) {
-            .guides-grid { grid-template-columns: 1fr }
-            .guides-hide-sm { display: none }
-            .guide-actions { display: grid !important; grid-template-columns: 1fr 1fr }
-            .guide-actions > * { justify-content: center; padding: 11px 10px !important }
-          }
-        `}</style>
+    <Page narrow title="Coordinators" text={<>The people who lead your trips. Put them on trips here or in the <Link to="/admin/trips" className="font-medium text-[#1E4FB4] hover:underline">Trip calendar</Link>.</>} onRefresh={reload} loading={loading}
+      actions={data && <Button kind="primary" icon={Plus} onClick={() => setEditing({})}>Add coordinator</Button>}>
+      <Problem>{error}</Problem>
+      {clashes > 0 && <Problem>{plural(clashes, "coordinator")} {clashes === 1 ? "is" : "are"} on two trips at the same time. Look for the red trips below.</Problem>}
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 12, marginBottom: 18 }}>
-          <div>
-            <h1 style={{ fontSize: "clamp(26px,4vw,38px)", margin: 0, fontWeight: 600 }}>Coordinators</h1>
-            <p style={{ color: C.muted, margin: "8px 0 0", fontSize: 13, lineHeight: 1.5, maxWidth: 620 }}>
-              Your trip coordinators and team. Put them on trips here or in the <Link to="/admin/trips" style={{ color: C.blue }}>Trip calendar</Link>.
-            </p>
-          </div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button className="guide-btn" onClick={reload} disabled={loading} style={btn()} aria-label="Refresh">
-              <RefreshCw size={15} className={loading ? "guides-spin" : undefined} />
-            </button>
-            <button className="guide-btn" onClick={() => setEditing({})} style={{ ...btn("primary"), padding: "9px 14px" }}>
-              <Plus size={15} /> Add<span className="guides-hide-sm">&nbsp;coordinator</span>
-            </button>
-          </div>
-        </div>
-
-        {error && <div style={{ padding: 14, marginBottom: 16, background: C.redBg, border: `1px solid ${C.redBorder}`, borderRadius: 10, color: C.red, fontSize: 13 }}>{error}</div>}
-
-        {!loading && (noLeader.length > 0 || clashCount > 0) && (
-          <section style={{ display: "grid", gap: 10, marginBottom: 18 }}>
-            {clashCount > 0 && (
-              <Notice tone="red" icon={AlertTriangle}>
-                {clashCount === 1 ? "1 coordinator is" : `${clashCount} coordinators are`} on two trips at the same time. Look for the red trips below.
-              </Notice>
-            )}
-            {noLeader.length > 0 && (
-              <Notice tone="amber" icon={CalendarDays}>
-                <div style={{ fontWeight: 700, marginBottom: 8 }}>
-                  {noLeader.length === 1 ? "1 upcoming trip has" : `${noLeader.length} upcoming trips have`} no coordinator yet
+      {noLeader.length > 0 && (
+        <section aria-labelledby="no-leader" className="mb-6 overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white">
+          <h2 id="no-leader" className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-4 text-base font-semibold text-[#0F172A]">Trips with no coordinator <Tag tone="amber">{noLeader.length} to fill</Tag></h2>
+          <ul className="divide-y divide-[#EBEFF5] border-t border-[#EBEFF5]">
+            {(allTrips ? noLeader : noLeader.slice(0, FIRST)).map((d) => (
+              <li key={d.schedule_id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                <div className="min-w-0 flex-1 basis-48">
+                  <p className="break-words text-sm font-semibold text-[#0F172A]">{d.event_title}</p>
+                  <p className="mt-0.5 text-sm text-[#5B6475]">{dateOnly(d.start_datetime)}</p>
                 </div>
-                <div style={{ display: "grid", gap: 6 }}>
-                  {noLeader.slice(0, 5).map((d) => (
-                    <div key={d.schedule_id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-                      <span style={{ fontSize: 13, minWidth: 0 }}>{d.event_title} · <strong>{dateOnly(d.start_datetime)}</strong></span>
-                      <button className="guide-btn" onClick={() => setAssigning({ departure: d })} style={btn()}>
-                        <CalendarPlus size={13} /> Choose coordinator
-                      </button>
-                    </div>
-                  ))}
-                  {noLeader.length > 5 && <span style={{ fontSize: 12 }}>…and {noLeader.length - 5} more in the Trip calendar.</span>}
-                </div>
-              </Notice>
-            )}
-          </section>
-        )}
-
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 16 }}>
-          <div style={{ position: "relative", flex: "1 1 240px" }}>
-            <Search size={15} style={{ position: "absolute", left: 12, top: 12, color: C.muted }} />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone, skill…" aria-label="Search coordinators" style={{ ...inputStyle, paddingLeft: 36, fontSize: 14 }} />
-          </div>
-          <div role="tablist" style={{ display: "flex", gap: 6 }}>
-            {[["active", `Active (${counts.active})`], ["off", `Turned off (${counts.off})`]].map(([id, label]) => (
-              <button key={id} role="tab" aria-selected={show === id} onClick={() => setShow(id)}
-                style={{ border: `1px solid ${show === id ? C.navy : C.border}`, background: show === id ? "var(--bk-primary)" : C.card, color: show === id ? C.cream : C.ink, borderRadius: 999, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
-                {label}
-              </button>
+                <Button icon={CalendarPlus} onClick={() => setAssigning({ departure: d })}>Choose coordinator</Button>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+          {noLeader.length > FIRST && <button type="button" onClick={() => setAllTrips((v) => !v)} className="w-full border-t border-[#EBEFF5] py-3.5 text-sm font-medium text-[#1E4FB4] hover:bg-[#F8FAFD]">{allTrips ? "Show fewer" : `Show all ${noLeader.length} trips`}</button>}
+        </section>
+      )}
 
-        {loading ? (
-          <Empty>Loading coordinators…</Empty>
-        ) : shown.length === 0 ? (
-          <Empty>
-            {guides.length === 0 ? (
-              <>
-                <UserRound size={28} style={{ color: C.muted }} />
-                <div style={{ fontWeight: 700, color: C.ink, margin: "10px 0 4px" }}>No coordinators yet</div>
-                <div>Add your coordinators so you can put them on trips.</div>
-                <button onClick={() => setEditing({})} style={{ ...btn("primary"), marginTop: 14 }}><Plus size={14} /> Add coordinator</button>
-              </>
-            ) : search ? "No coordinator matches your search." : show === "off" ? "No coordinators are turned off." : "No active coordinators."}
-          </Empty>
-        ) : (
-          <div className="guides-grid">
-            {shown.map((g) => (
-              <GuideCard key={g.id} guide={g} onEdit={() => setEditing(g)} onAssign={() => setAssigning({ guide: g })} onChanged={reload} />
-            ))}
+      {!data ? loading && <Loading /> : guides.length === 0 ? (
+        <Nothing title="No coordinators yet">Add your coordinators so you can put them on trips.</Nothing>
+      ) : (
+        <>
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Tabs value={show} onChange={setShow} items={[["active", "Active"], ["off", "Turned off"]].map(([id, label]) => ({ id, label, count: guides.filter((g) => inTab(g, id)).length }))} />
+            <SearchBox className="flex-1" label="Search coordinators" value={search} onChange={setSearch} placeholder="Search name, phone or skill" />
           </div>
-        )}
-      </main>
+          {shown.length === 0
+            ? <Nothing title={search ? "No coordinator matches your search" : show === "off" ? "Nobody is turned off" : "No active coordinators"} />
+            : <div className="grid items-start gap-4 md:grid-cols-2">{shown.map((g) => <GuideCard key={g.id} guide={g} onEdit={() => setEditing(g)} onAssign={() => setAssigning({ guide: g })} onChanged={reload} />)}</div>}
+        </>
+      )}
 
       {editing && <GuideForm guide={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
-      {assigning && (
-        <AssignDialog
-          guides={guides.filter((g) => g.is_active)}
-          departures={departures}
-          start={assigning}
-          onClose={() => setAssigning(null)}
-          onSaved={() => { setAssigning(null); reload(); }}
-        />
-      )}
-    </div>
+      {assigning && <AssignDialog guides={guides.filter((g) => g.is_active)} departures={departures} start={assigning} onClose={() => setAssigning(null)} onSaved={() => { setAssigning(null); reload(); }} />}
+    </Page>
   );
 }
 
@@ -204,68 +106,41 @@ function GuideCard({ guide: g, onEdit, onAssign, onChanged }) {
       onChanged();
     } catch (err) {
       setError(errorText(err, "Couldn't remove."));
-      setBusy("");
     }
+    setBusy("");
   };
 
   return (
-    <article style={{ minWidth: 0, background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16, display: "flex", flexDirection: "column", gap: 12, opacity: g.is_active ? 1 : 0.7 }}>
-      <div style={{ display: "flex", gap: 12, alignItems: "start" }}>
-        <div aria-hidden="true" style={{ width: 42, height: 42, borderRadius: 999, background: C.blueBg, color: C.blue, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, flexShrink: 0 }}>
-          {g.name.trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase()}
+    <article className="min-w-0 rounded-2xl border border-[#E3E8F0] bg-white p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="break-words text-base font-semibold text-[#0F172A]">{g.name}</h2>
+          <p className="mt-0.5 text-sm text-[#5B6475]">{[g.role, g.phone].filter(Boolean).join(" · ")}</p>
+          <p className="mt-0.5 text-sm text-[#5B6475]">{g.trips_led > 0 ? `${plural(g.trips_led, "trip")} led, last on ${dateOnly(g.last_trip)}` : "No past trips yet"}</p>
         </div>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <strong style={{ fontSize: 15, color: C.navy, overflowWrap: "anywhere" }}>{g.name}</strong>
-            {g.role && <Pill>{g.role}</Pill>}
-            {!g.is_active && <Pill tone="muted">Turned off</Pill>}
-          </div>
-          <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>{g.phone}</div>
-          <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>
-            {g.trips_led > 0 ? `${g.trips_led} trip${g.trips_led === 1 ? "" : "s"} led · last ${dateOnly(g.last_trip)}` : "No past trips yet"}
-          </div>
-        </div>
-        <button onClick={onEdit} aria-label={`Edit ${g.name}`} style={{ ...btn(), padding: 8 }}><Pencil size={14} /></button>
+        <Button icon={Pencil} onClick={onEdit} aria-label={`Edit ${g.name}`} />
       </div>
+      {g.certifications && <p className="mt-3 break-words text-sm text-[#0F172A]"><span className="text-[#5B6475]">Skills: </span>{g.certifications}</p>}
 
-      {g.certifications && (
-        <div style={{ display: "flex", gap: 6, alignItems: "start", fontSize: 12, color: C.ink, lineHeight: 1.45 }}>
-          <Award size={14} style={{ color: C.blue, flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-          <span>{g.certifications}</span>
-        </div>
+      {g.upcoming.length === 0 ? <p className="mt-3 text-sm text-[#5B6475]">Not on any upcoming trip.</p> : (
+        <ul aria-label="Upcoming trips" className="mt-4 space-y-2">
+          {g.upcoming.map((t) => (
+            <li key={t.schedule_id} className={`flex items-center gap-2 rounded-xl py-2 pl-4 pr-1.5 ${t.clash ? "bg-[#FDECEA]" : "bg-[#F8FAFD]"}`}>
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="break-words font-medium text-[#0F172A]">{t.event_title}</p>
+                <p className={t.clash ? "text-[#B42318]" : "text-[#5B6475]"}>{dateOnly(t.start_datetime)} · {t.slot === "main" ? "main coordinator" : "co-coordinator"}{t.clash ? " · same time as another trip" : ""}</p>
+              </div>
+              <button type="button" onClick={() => remove(t)} disabled={busy === t.schedule_id} aria-label={`Take ${g.name} off ${t.event_title}`} title="Take off this trip" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#5B6475] hover:text-[#B42318] disabled:opacity-50"><X size={16} aria-hidden="true" /></button>
+            </li>
+          ))}
+        </ul>
       )}
+      {error && <p role="alert" className="mt-2 text-sm text-[#B42318]">{error}</p>}
 
-      <div>
-        <div style={{ fontSize: 11, color: C.muted, marginBottom: 6 }}>Upcoming trips</div>
-        {g.upcoming.length === 0 ? (
-          <div style={{ fontSize: 12, color: C.muted }}>Not on any upcoming trip.</div>
-        ) : (
-          <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6 }}>
-            {g.upcoming.map((t) => (
-              <li key={t.schedule_id} style={{ minWidth: 0, display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 9, background: t.clash ? C.redBg : C.soft, border: `1px solid ${t.clash ? C.redBorder : "transparent"}` }}>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.event_title}</div>
-                  <div style={{ fontSize: 11, color: t.clash ? C.red : C.muted, marginTop: 2 }}>
-                    {dateOnly(t.start_datetime)} · {t.slot === "main" ? "Main coordinator" : "Co-coordinator"}{t.clash ? " · Same time as another trip" : ""}
-                  </div>
-                </div>
-                <button onClick={() => remove(t)} disabled={busy === t.schedule_id} aria-label={`Take ${g.name} off ${t.event_title}`} title="Take off this trip"
-                  style={{ border: 0, background: "transparent", color: C.muted, cursor: "pointer", padding: 6, borderRadius: 6 }}>
-                  <X size={15} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {error && <div style={{ fontSize: 12, color: C.red, marginTop: 6 }}>{error}</div>}
-      </div>
-
-      <div className="guide-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: "auto" }}>
-        <a className="guide-btn" href={`tel:${g.phone}`} style={{ ...btn(), textDecoration: "none" }}><Phone size={13} /> Call</a>
-        <a className="guide-btn" href={`https://wa.me/${waNumber(g.phone)}`} target="_blank" rel="noreferrer" style={{ ...btn(), textDecoration: "none", background: "#1f9d55", color: "#fff", border: 0 }}><MessageCircle size={13} /> WhatsApp</a>
-        {g.is_active && (
-          <button className="guide-btn" onClick={onAssign} style={{ ...btn(), gridColumn: "1 / -1" }}><CalendarPlus size={13} /> Put on a trip</button>
-        )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {g.is_active && <Button icon={CalendarPlus} onClick={onAssign}>Put on a trip</Button>}
+        <Button icon={Phone} href={`tel:${g.phone}`}>Call</Button>
+        <Button kind="whatsapp" icon={MessageCircle} href={whatsappLink(g.phone)} target="_blank" rel="noreferrer">WhatsApp</Button>
       </div>
     </article>
   );
@@ -407,7 +282,7 @@ function AssignDialog({ guides, departures, start, onClose, onSaved }) {
           </select>
         </Field>
         <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend style={{ fontSize: 11, color: C.muted, marginBottom: 6, padding: 0 }}>As</legend>
+          <legend style={{ fontSize: 12, color: C.muted, marginBottom: 6, padding: 0 }}>As</legend>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             {[["main", "Main coordinator"], ["second", "Co-coordinator"]].map(([value, label]) => (
               <label key={value} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, padding: "10px 12px", borderRadius: 9, cursor: "pointer", border: `1px solid ${slot === value ? C.blue : C.border}`, background: slot === value ? C.blueBg : "transparent" }}>
@@ -434,23 +309,4 @@ function sameDays(a, b) {
   const from = (x) => new Date(x.start_datetime).getTime();
   const to = (x) => new Date(x.end_datetime || x.start_datetime).getTime();
   return from(a) <= to(b) && from(b) <= to(a);
-}
-
-function Pill({ children, tone }) {
-  const muted = tone === "muted";
-  return <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", borderRadius: 999, background: muted ? C.track : C.blueBg, color: muted ? C.muted : C.blue, whiteSpace: "nowrap" }}>{children}</span>;
-}
-
-function Notice({ tone, icon: Icon, children }) {
-  const red = tone === "red";
-  return (
-    <div style={{ display: "flex", gap: 10, alignItems: "start", padding: 14, borderRadius: 12, background: red ? C.redBg : C.amberBg, color: red ? C.red : C.amber, border: `1px solid ${red ? C.redBorder : "transparent"}`, fontSize: 13 }}>
-      <Icon size={16} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-      <div style={{ minWidth: 0, flex: 1, color: C.ink }}>{children}</div>
-    </div>
-  );
-}
-
-function Empty({ children }) {
-  return <div style={{ padding: 40, textAlign: "center", color: C.muted, background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, fontSize: 13, display: "flex", flexDirection: "column", alignItems: "center" }}>{children}</div>;
 }

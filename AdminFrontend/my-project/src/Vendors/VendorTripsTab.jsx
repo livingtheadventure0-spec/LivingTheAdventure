@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { IndianRupee, MessageCircle, Pencil, Phone, Plus, UserRound } from "lucide-react";
 import API from "../api";
+import { plural } from "../Dashboard/numbers";
 import { btn, C, errorText, inputStyle } from "../components/adminUi";
+import { Figures, Loading, Nothing, Problem, Tabs } from "../components/page";
 import { parseDate, tripDates } from "../Trips/tripText";
 import SendTripDialog from "./SendTripDialog";
 import { CoordinatorDialog, PaymentsDialog, VendorTripDialog } from "./VendorTripDialogs";
@@ -21,7 +23,6 @@ const FILTERS = [
   ["over", "Finished", isOver],
   ["all", "All", () => true],
 ];
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export default function VendorTripsTab({ data, onChanged, onAddVendor, onEditVendor }) {
   const [trips, setTrips] = useState(null);
@@ -41,8 +42,8 @@ export default function VendorTripsTab({ data, onChanged, onAddVendor, onEditVen
   const people = useMemo(() => Object.fromEntries(data.vendors.map((v) => [v.id, v])), [data.vendors]);
   const vendors = data.vendors.filter((v) => v.kind === "vendor" && v.is_active);
 
-  if (error) return <Box>{error}</Box>;
-  if (!trips) return <Box>Loading vendor trips…</Box>;
+  if (error) return <Problem>{error}</Problem>;
+  if (!trips) return <Loading />;
 
   const mine = trips.filter((t) => !vendorId || t.vendor_id === Number(vendorId));
   const shown = mine.filter(FILTERS.find(([id]) => id === filter)[2]);
@@ -65,10 +66,9 @@ export default function VendorTripsTab({ data, onChanged, onAddVendor, onEditVen
 
   if (vendors.length === 0 && trips.length === 0) {
     return (
-      <Box>
-        <p style={{ margin: "0 0 14px" }}>First add the company that runs the trip as a vendor. Then set your rate here.</p>
-        <button type="button" onClick={onAddVendor} style={{ ...btn("primary"), padding: "10px 14px" }}><Plus size={15} /> Add vendor</button>
-      </Box>
+      <Nothing title="No vendor trips yet" action={<button type="button" onClick={onAddVendor} style={btn("primary")}><Plus size={15} /> Add vendor</button>}>
+        First add the company that runs the trip as a vendor. Then set your rate here.
+      </Nothing>
     );
   }
 
@@ -80,25 +80,18 @@ export default function VendorTripsTab({ data, onChanged, onAddVendor, onEditVen
       </div>
 
       {trips.length > 0 && (
-        <dl className="vt-totals" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, margin: "0 0 16px" }}>
-          {[
-            ["Left to pay vendors", money(mine.reduce((n, t) => n + Math.max(0, t.left), 0))],
-            ["People on coming trips", sum(coming, "people")],
-            ["Paid to vendors so far", money(sum(mine, "paid"))],
-          ].map(([label, value]) => (
-            <div key={label} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px" }}>
-              <dt style={{ fontSize: 12, color: C.muted }}>{label}</dt>
-              <dd style={{ margin: "3px 0 0", fontSize: 20, fontWeight: 700, color: C.navy }}>{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <Figures items={[
+          { label: "Left to pay vendors", value: money(mine.reduce((n, t) => n + Math.max(0, t.left), 0)) },
+          { label: "People on coming trips", value: sum(coming, "people") },
+          { label: "Paid to vendors so far", value: money(sum(mine, "paid")) },
+        ]} />
       )}
 
       {accounts.length > 0 && (
         <section aria-label="Pay vendors" style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: "4px 14px", marginBottom: 16 }}>
           {accounts.map(({ vendor: v, owed, left }, i) => (
             <div key={v.id} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "12px 0", borderTop: i ? `1px solid ${C.border}` : 0 }}>
-              <div style={{ flex: "1 1 240px", minWidth: 0, fontSize: 13, lineHeight: 1.5 }}>
+              <div style={{ flex: "1 1 240px", minWidth: 0, fontSize: 14, lineHeight: 1.5 }}>
                 <strong style={{ fontSize: 15, color: C.navy, overflowWrap: "anywhere" }}>{v.name}</strong>
                 <div style={{ color: C.muted }}>{owed.length ? <>{plural(sum(owed, "bookings"), "booking")} on {plural(owed.length, "trip")}, <strong style={{ color: "var(--bk-amber)" }}>{money(left)} left to pay</strong></> : "Nothing left to pay"}</div>
               </div>
@@ -117,15 +110,7 @@ export default function VendorTripsTab({ data, onChanged, onAddVendor, onEditVen
 
       {trips.length > 0 && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", margin: "6px 0 16px" }}>
-          {FILTERS.map(([id, label, test]) => {
-            const on = filter === id;
-            return (
-              <button key={id} type="button" aria-pressed={on} onClick={() => setFilter(id)}
-                style={{ border: `1px solid ${on ? C.navy : C.border}`, background: on ? "var(--bk-primary)" : C.card, color: on ? "var(--bk-cream)" : C.ink, borderRadius: 999, padding: "8px 14px", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-                {label} ({mine.filter(test).length})
-              </button>
-            );
-          })}
+          <Tabs label="Trips" value={filter} onChange={setFilter} items={FILTERS.map(([id, label, test]) => ({ id, label, count: mine.filter(test).length }))} />
           {used.length > 1 && (
             <select value={vendorId} onChange={(e) => setVendorId(e.target.value)} aria-label="Vendor" style={{ ...inputStyle, width: "auto", maxWidth: "100%" }}>
               <option value="">All vendors</option>
@@ -135,8 +120,8 @@ export default function VendorTripsTab({ data, onChanged, onAddVendor, onEditVen
         </div>
       )}
 
-      {trips.length === 0 ? <Box>No vendor trips yet. Click Add vendor trip, choose the event and dates, and enter your rate per person.</Box>
-        : shown.length === 0 ? <Box>{filter === "owe" ? "Nothing left to pay." : "No trips here."}</Box> : (
+      {trips.length === 0 ? <Nothing title="No vendor trips yet">Click Add vendor trip, choose the event and dates, and enter your rate per person.</Nothing>
+        : shown.length === 0 ? <Nothing title={filter === "owe" ? "Nothing left to pay" : "No trips here"} /> : (
           <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 12 }}>
             {shown.map((t) => <TripCard key={t.schedule_id} trip={t} vendor={people[t.vendor_id]} onOpen={(what) => setOpen({ what, id: t.schedule_id })} />)}
           </ul>
@@ -150,7 +135,7 @@ export default function VendorTripsTab({ data, onChanged, onAddVendor, onEditVen
         <SendTripDialog vendor={people[current.vendor_id]} scheduleId={current.schedule_id} vendorTrips={trips.filter((t) => t.vendor_id === current.vendor_id)}
           departures={data.departures.some((d) => d.schedule_id === current.schedule_id) ? data.departures : [current, ...data.departures]} onClose={close} />
       )}
-      <style>{"@media(max-width:560px){.vt-totals{grid-template-columns:1fr 1fr!important}.vt-totals>:first-child{grid-column:1/-1}.vt-numbers{grid-template-columns:1fr 1fr!important}}"}</style>
+      <style>{"@media(max-width:560px){.vt-numbers{grid-template-columns:1fr 1fr!important}}"}</style>
     </>
   );
 }
@@ -165,14 +150,14 @@ function TripCard({ trip: t, vendor, onOpen }) {
     t.left < 0 ? ["Paid ahead", money(-t.left), "more than booked so far"] : ["Left to pay", money(t.left), t.left === 0 && t.to_pay > 0 ? "all paid" : ""],
   ];
   return (
-    <li style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16, minWidth: 0 }}>
+    <li style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 20, minWidth: 0 }}>
       <div style={{ display: "flex", gap: 10, justifyContent: "space-between", alignItems: "start" }}>
         <div style={{ minWidth: 0 }}>
-          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: C.navy, overflowWrap: "anywhere" }}>{t.event_title}</h2>
-          <p style={{ margin: "3px 0 0", fontSize: 13, color: C.muted, overflowWrap: "anywhere" }}>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: C.ink, overflowWrap: "anywhere" }}>{t.event_title}</h2>
+          <p style={{ margin: "3px 0 0", fontSize: 14, color: C.muted, overflowWrap: "anywhere" }}>
             {t.start_datetime ? tripDates(t) : "Date deleted"} · run by <strong style={{ color: C.ink }}>{vendor?.name || "a removed vendor"}</strong>
           </p>
-          {t.date_removed && <p style={{ margin: "3px 0 0", fontSize: 13, color: C.red }}>This date is cancelled or deleted.</p>}
+          {t.date_removed && <p style={{ margin: "3px 0 0", fontSize: 14, color: C.red }}>This date is cancelled or deleted.</p>}
         </div>
         {!t.date_removed && <button type="button" onClick={() => onOpen("set")} style={{ ...btn(), flexShrink: 0, padding: "9px 12px" }}><Pencil size={14} /> Change rate</button>}
       </div>
@@ -181,13 +166,13 @@ function TripCard({ trip: t, vendor, onOpen }) {
         {numbers.map(([label, value, hint]) => (
           <div key={label}>
             <dt style={{ fontSize: 12, color: C.muted }}>{label}</dt>
-            <dd style={{ margin: "2px 0 0", fontSize: 17, fontWeight: 700, color: label === "Left to pay" && t.left > 0 ? "var(--bk-amber)" : C.ink }}>{value}</dd>
+            <dd style={{ margin: "2px 0 0", fontSize: 17, fontWeight: 600, color: label === "Left to pay" && t.left > 0 ? "var(--bk-amber)" : C.ink }}>{value}</dd>
             <dd style={{ margin: 0, fontSize: 12, color: C.muted }}>{hint}</dd>
           </div>
         ))}
       </dl>
 
-      <div style={{ display: "grid", gap: 6, fontSize: 13, lineHeight: 1.5 }}>
+      <div style={{ display: "grid", gap: 6, fontSize: 14, lineHeight: 1.5 }}>
         {t.people > 0 && (
           <p style={{ margin: 0 }}>
             Customers pay {money(t.sales)}. {keep >= 0 ? <>You keep <strong>{money(keep)}</strong> before other costs.</> : <strong style={{ color: C.red }}>You lose {money(-keep)} on this trip.</strong>}
@@ -209,8 +194,4 @@ function TripCard({ trip: t, vendor, onOpen }) {
       </div>
     </li>
   );
-}
-
-function Box({ children }) {
-  return <div style={{ padding: "44px 20px", textAlign: "center", background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, color: C.muted, fontSize: 14 }}>{children}</div>;
 }
