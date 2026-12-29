@@ -81,7 +81,6 @@ export function toPoster(raw, shape = "vertical") {
         imageUrl: photo(wide ? "poster_horizontal_1_url" : "cover_image_url"),
         // Tall cards show the vertical poster; the photo above is the fallback.
         posterUrl: photo("poster_vertical_3_url"),
-        description: raw.short_description,
     };
 }
 
