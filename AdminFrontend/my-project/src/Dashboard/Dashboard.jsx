@@ -5,14 +5,13 @@ import API from "../api";
 import { useAccess } from "../access";
 import { errorText } from "../components/adminUi";
 import Navbar from "../components/Navbar/NavBar";
-import { useAddedTabs } from "../Tabs/tabOptions";
+import { useTypeNames } from "../Tabs/tabOptions";
 import Departures from "./Departures";
 import MoneyPanel from "./MoneyPanel";
 import Waiting from "./Waiting";
 import { Card, Empty, Meter, Photo } from "./parts";
 import { PERIODS, ago, dayText, plural, rupees, summarise } from "./numbers";
 
-const PAGES = { trip: "Tours", trek: "Treks", adventure: "Adventure", peak: "Peaks", special_event: "Special events", best_of_the_year: "Best of the year" };
 let remembered = null; // the last answer, shown at once when coming back to this page
 
 function greeting() {
@@ -79,8 +78,7 @@ function Latest({ bookings, can }) {
 }
 
 function Website({ catalogue, customers, rating, can }) {
-    const added = useAddedTabs();
-    const names = { ...PAGES, ...Object.fromEntries(added.map((tab) => [tab.key, tab.name])) };
+    const names = useTypeNames();
     const events = can.path("/admin/home");
     return (
         <Card title="On your website" link={events && { to: "/admin/home", label: "Events" }}>

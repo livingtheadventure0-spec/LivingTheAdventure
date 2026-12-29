@@ -40,7 +40,7 @@ SOON_DAYS = 7          # a trip this close needs a coordinator
 IST = timedelta(hours=5, minutes=30)
 
 
-def _photo(event: Event) -> str | None:
+def small_photo(event: Event) -> str | None:
     """A small photo: a link, or a path on this server."""
     return (
         card_photo_path(event.id, "tall", event.poster_vertical_3_url)
@@ -107,7 +107,7 @@ def _departures(db: Session, dates: list[dict], events: dict) -> list[dict]:
             "event_id": str(schedule.event_id),
             "title": display_title(event.title) if event else "Deleted event",
             "location": event.location if event else None,
-            "photo": _photo(event) if event else None,
+            "photo": small_photo(event) if event else None,
             "leaves": d["leaves"].isoformat(),
             "start": d["start"].isoformat(),
             "end": d["end"].isoformat(),
@@ -196,7 +196,7 @@ def _catalogue(events: list[Event], departures: list[dict]) -> dict:
     }
 
 
-def _customers(db: Session) -> dict:
+def customers_overview(db: Session) -> dict:
     day = func.date(User.created_at.op("AT TIME ZONE")("Asia/Kolkata"))
     rows = db.query(day, func.count(User.id)).filter(day > today_ist() - timedelta(days=SALES_DAYS)).group_by(day).all()
     return {
@@ -215,12 +215,12 @@ def get_overview(db: Session, areas: set[str]) -> dict:
     return {
         "today": today_ist().isoformat(),
         "sales": sales,
-        "trips": {str(e.event_id): {"title": display_title(e.title), "photo": _photo(e)} for e in events if str(e.event_id) in sold},
+        "trips": {str(e.event_id): {"title": display_title(e.title), "photo": small_photo(e)} for e in events if str(e.event_id) in sold},
         "waiting": _waiting(db, areas, departures),
         "departures": departures[:DEPARTURES],
         "departures_total": len(departures),
         "latest": _latest(db),
         "catalogue": _catalogue(events, departures),
-        "customers": _customers(db),
+        "customers": customers_overview(db),
         "rating": {"count": rating[0], "average": round(float(rating[1]), 1) if rating[0] else None},
     }

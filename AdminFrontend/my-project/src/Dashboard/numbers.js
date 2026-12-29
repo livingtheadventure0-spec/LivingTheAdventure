@@ -2,10 +2,10 @@
 const DAY = 86400000;
 const toMs = (day) => Date.parse(`${day}T00:00:00Z`);
 const toDay = (ms) => new Date(ms).toISOString().slice(0, 10);
-const addDays = (day, n) => toDay(toMs(day) + n * DAY);
-const addMonths = (day, n) => { const d = new Date(toMs(day)); return toDay(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1)); };
-const text = (day, options) => new Date(toMs(day)).toLocaleDateString("en-IN", { timeZone: "UTC", ...options });
-const short = (day) => text(day, { day: "numeric", month: "short" });
+export const addDays = (day, n) => toDay(toMs(day) + n * DAY);
+export const addMonths = (day, n) => { const d = new Date(toMs(day)); return toDay(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1)); };
+export const dayWords = (day, options) => new Date(toMs(day)).toLocaleDateString("en-IN", { timeZone: "UTC", ...options });
+const short = (day) => dayWords(day, { day: "numeric", month: "short" });
 
 export const PERIODS = [
     { key: "7", label: "7 days", before: "the 7 days before", days: 7, step: 1 },
@@ -14,28 +14,30 @@ export const PERIODS = [
     { key: "year", label: "12 months", before: "the year before" },
 ];
 
+/** One column per month, starting with the month of `from`. */
+export const months = (from, count) => Array.from({ length: count }, (_, i) => {
+    const start = addMonths(from, i);
+    return { from: start, to: addDays(addMonths(start, 1), -1), label: dayWords(start, { month: "long", year: "numeric" }), tick: dayWords(start, { month: "short" }) };
+});
+
 /** The columns of a period ({ from, to, label, tick }), and the same length of time before it. */
-function frame(period, today) {
+export function frame(period, today) {
     if (period.key === "year") {
         const from = addMonths(today, -11);
-        const columns = Array.from({ length: 12 }, (_, i) => {
-            const start = addMonths(from, i);
-            return { from: start, to: addDays(addMonths(start, 1), -1), label: text(start, { month: "long", year: "numeric" }), tick: text(start, { month: "short" }) };
-        });
         const lastYear = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`.replace("-02-29", "-02-28");
-        return { columns, from, before: { from: addMonths(from, -12), to: lastYear } };
+        return { columns: months(from, 12), from, before: { from: addMonths(from, -12), to: lastYear } };
     }
     const from = addDays(today, 1 - period.days);
     const columns = Array.from({ length: period.days / period.step }, (_, i) => {
         const start = addDays(from, i * period.step);
         const end = addDays(start, period.step - 1);
-        return { from: start, to: end, label: period.step > 1 ? `${short(start)} to ${short(end)}` : text(start, { weekday: "short", day: "numeric", month: "short" }), tick: short(start) };
+        return { from: start, to: end, label: period.step > 1 ? `${short(start)} to ${short(end)}` : dayWords(start, { weekday: "short", day: "numeric", month: "short" }), tick: short(start) };
     });
     return { columns, from, before: { from: addDays(from, -period.days), to: addDays(from, -1) } };
 }
 
 const total = (rows) => rows.reduce((sum, r) => ({ money: sum.money + r.money, bookings: sum.bookings + r.bookings, people: sum.people + r.people }), { money: 0, bookings: 0, people: 0 });
-const between = (rows, from, to) => rows.filter((r) => r.day >= from && r.day <= to);
+export const between = (rows, from, to) => rows.filter((r) => r.day >= from && r.day <= to);
 const newPeople = (rows, from, to) => between(rows, from, to).reduce((sum, r) => sum + r.count, 0);
 
 export function summarise(data, period) {
@@ -67,10 +69,10 @@ export const shortRupees = (value) => {
 };
 export const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-IN")} ${n === 1 ? one : many}`;
 
-/** The top of the chart's scale: 1, 2, 2.5 or 5 times a power of ten. */
+/** The top of the chart's scale: 1, 2, 3, 4, 6 or 8 times a power of ten. */
 export function niceTop(max) {
     const power = 10 ** Math.floor(Math.log10(max));
-    return [1, 2, 2.5, 5, 10].map((n) => n * power).find((n) => n >= max);
+    return [1, 2, 3, 4, 6, 8, 10].map((n) => n * power).find((n) => n >= max);
 }
 
 export const dayText = (iso) => new Date(iso).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
