@@ -1,7 +1,7 @@
 import API from "../api";
 
 /*
- * Lists that several admin pages show (events, heroes). The last copy is kept
+ * Lists that several admin pages show (events). The last copy is kept
  * in memory, so going back to a page shows it at once while a fresh copy loads
  * behind it. Pages that change these lists call forget...() after saving.
  */
@@ -40,6 +40,3 @@ export const forgetEvents = () => {
     store.delete("events");
     store.delete("all-events");
 };
-
-export const rememberedHeroes = () => remembered("heroes");
-export const loadHeroes = () => refresh("heroes", "/heroes/", { skip: 0, limit: 200 });

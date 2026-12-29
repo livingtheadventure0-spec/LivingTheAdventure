@@ -18,7 +18,7 @@ const pageFiles = {
   AdminsPage: () => import("./Admins/AdminsPage"),
   UsersListPage: () => import("./Users/UsersListPage"),
   CustomerDetailPage: () => import("./Users/CustomerDetailPage"),
-  HeroManagementPage: () => import("./Heroes/HeroManagementPage"),
+  BannersPage: () => import("./Tabs/BannersPage"),
   BookingsPage: () => import("./Booking/BookingsPage"),
   UnpaidBookingsPage: () => import("./Booking/UnpaidBookingsPage"),
   LogsPage: () => import("./Logs/LogsPage"),
@@ -49,7 +49,7 @@ const ForgotPassword = lazy(pageFiles.ForgotPassword);
 const AdminsPage = lazy(pageFiles.AdminsPage);
 const UsersListPage = lazy(pageFiles.UsersListPage);
 const CustomerDetailPage = lazy(pageFiles.CustomerDetailPage);
-const HeroManagementPage = lazy(pageFiles.HeroManagementPage);
+const BannersPage = lazy(pageFiles.BannersPage);
 const BookingsPage = lazy(pageFiles.BookingsPage);
 const UnpaidBookingsPage = lazy(pageFiles.UnpaidBookingsPage);
 const LogsPage = lazy(pageFiles.LogsPage);
@@ -268,7 +268,7 @@ function App() {
         />
         <Route path="/admin/heroes" element={
           <ProtectedRoute>
-            <HeroManagementPage />
+            <BannersPage />
           </ProtectedRoute>
         }
         />

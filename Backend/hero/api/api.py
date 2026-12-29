@@ -14,11 +14,12 @@ from hero.service.service import (
     create_hero,
     update_hero,
     delete_hero,
+    order_heroes,
     get_heroes_by_type,
     serialize_hero_media,
 )
 
-from hero.schema.schema import HeroOut, HeroCreate, HeroUpdate
+from hero.schema.schema import HeroOut, HeroCreate, HeroOrder, HeroUpdate
 from admin.service.access import require_area
 from upload.phone_photo import phone_photo_response
 
@@ -117,6 +118,22 @@ def create_new_hero(
         )
 
         raise
+
+
+@router.put("/order", status_code=status.HTTP_204_NO_CONTENT)
+def set_hero_order(
+    payload: HeroOrder,
+    db: Session = Depends(get_db),
+    admin_id: str = Depends(require_area("heroes")),
+):
+    order_heroes(db, payload.ids)
+    create_user_action_log(
+        db=db,
+        user_id=admin_id,
+        action="HERO_ORDER",
+        entity="HERO",
+        description="Changed the order of the banners",
+    )
 
 
 @router.put("/{hero_id}", response_model=HeroOut)

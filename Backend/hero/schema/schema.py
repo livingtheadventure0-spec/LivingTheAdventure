@@ -24,7 +24,12 @@ class HeroCreate(HeroBase):
     event_id: UUID
 
 
+class HeroOrder(BaseModel):
+    ids: List[int]  # the banners of one page, in their new order
+
+
 class HeroUpdate(BaseModel):
+    event_id: Optional[UUID] = None
     title: Optional[str] = None
     rank: Optional[int] = None
     video_url: Optional[AnyUrl] = None
