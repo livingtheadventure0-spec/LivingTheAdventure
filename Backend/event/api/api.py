@@ -24,6 +24,7 @@ from website_tabs.api import added_tabs
 from event.general_note import general_note_out
 from event.title_art import title_art_out
 from upload.card_photo import CARD_FIELDS, card_photo_response
+from upload.banner_photo import banner_photo_response
 from upload.phone_photo import phone_photo_response
 from upload.s3 import bucket, client, key_from_url
 
@@ -272,6 +273,12 @@ def event_phone_photo(event_id: int, db: Session = Depends(get_db)):
     """The trip page's main photo, cropped and sized for phones (100 KB instead of 600)."""
     event = _published_event_or_404(db, event_id)
     return phone_photo_response(event.poster_horizontal_1_url or event.cover_image_url)
+
+
+@router.get("/{event_id}/banner/{shape}.webp", include_in_schema=False)
+def event_banner_photo(event_id: int, shape: Literal["wide", "tall"], db: Session = Depends(get_db)):
+    """The photo behind the title: another one than on the poster, when the trip has one."""
+    return banner_photo_response(_published_event_or_404(db, event_id), shape)
 
 
 @router.get("/{event_id}/card/{which}.webp", include_in_schema=False)

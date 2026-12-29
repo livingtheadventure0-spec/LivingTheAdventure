@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { GoPlus, GoCheck } from "react-icons/go";
 import { useNavigate } from "react-router-dom";
+import Photo from "../Photo.jsx";
 import { useTitleArt } from "../useTitleArt.js";
 
 // After this long with no mouse, touch, key or scroll, the text fades so the video can be watched.
@@ -143,7 +144,7 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
             <section className="relative h-[max(70vh,34rem)] sm:h-[80vh] lg:h-screen w-full sm:pl-10 md:pl-0 overflow-hidden">
 
                 {/* Small photo first: it shows almost instantly on every screen. */}
-                <img
+                <Photo
                     src={bannerPhoto}
                     onError={() => setPhoneFailed(true)}
                     alt=""
@@ -299,7 +300,7 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                                                 : "opacity-60 hover:opacity-100"}
                     `}
                                     >
-                                        <img
+                                        <Photo
                                             src={hero.thumbnailSmall || hero.thumbnail}
                                             alt={hero.title}
                                             width="96"

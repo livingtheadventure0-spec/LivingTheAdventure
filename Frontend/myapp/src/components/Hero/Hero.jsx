@@ -7,6 +7,8 @@ import { useAuth } from "../../context/AuthContext";
 import { fetchFavourites, toggleFavourite } from "../../api/favourites";
 import { getApiErrorMessage } from "../../api/errors.js";
 import fetchEvents from "../Common/Event/FetchEvent";
+import { preferWebp } from "../Common/webp.js";
+import { apiUrl } from "../../api/config.js";
 import { fetchScheduleSummary, formatDuration } from "../Common/EventCard/eventCardData.js";
 import { groupEvents } from "../../tabs/groups.js";
 
@@ -28,7 +30,8 @@ async function bannersFor(heroType, group) {
             title: trip.title,
             titleArt: trip.title_art || null,
             video: trip.promo_video_url || null,
-            thumbnail: trip.poster_horizontal_1_url || trip.cover_image_url,
+            thumbnail: preferWebp(trip.poster_horizontal_1_url || trip.cover_image_url, trip.banner_url ? apiUrl(trip.banner_url) : null),
+            photoPhone: trip.photo_phone_url ? apiUrl(trip.photo_phone_url) : null,
             description: trip.short_description,
             details: [formatDuration(trip.duration_days, trip.duration_nights), trip.location].filter(Boolean),
             genres: [],

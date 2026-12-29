@@ -47,6 +47,8 @@ class HeroOut(HeroBase):
     # Small copies made by scripts/make_mobile_media.py (None until they exist).
     video_mobile_url: Optional[str] = None
     thumbnail_small_url: Optional[str] = None
+    # The trip's banner photo, when this banner uses one of the trip's own photos (upload/banner_photo.py).
+    banner_url: Optional[str] = None
     # Link to, or address on this server of, the banner cropped and sized for phones.
     photo_phone_url: Optional[str] = None
     title_art: Optional[TitleArt] = None  # the event's name as a picture, chosen on the event
