@@ -1,29 +1,8 @@
-import axios from "axios";
-import { apiUrl } from "../../api/config.js";
-import { ApiError } from "../../api/errors.js";
+import fetchEvents from "../Common/Event/FetchEvent";
 
-const fetchEventsByType = async (event_type, state = "") => {
-    let response;
-    try {
-        response = await axios.get(apiUrl(`/events/by-type/${event_type}`));
-    } catch (err) {
-        if (err?.response?.status === 404) return [];
-        const detail = err?.response?.data?.detail || err?.response?.data?.message || "";
-        throw new ApiError(detail || "Failed to load events", {
-            status: err?.response?.status,
-            detail,
-        });
-    }
-
-    let events = Array.isArray(response.data) ? response.data : [];
-
-    // ✅ filter only if state is not empty
-    if (state && state.trim() !== "") {
-        events = events.filter(
-            event => event.state?.toLowerCase() === state.toLowerCase()
-        );
-    }
-
+/** Every event of a type, in the shape the View all page uses. Shares its answer with the menu pages. */
+const fetchEventsByType = async (event_type) => {
+    const events = await fetchEvents(event_type);
     return events.map(event => ({
         id: event.id,
         // Used for favourites + stable identifiers across lists/details

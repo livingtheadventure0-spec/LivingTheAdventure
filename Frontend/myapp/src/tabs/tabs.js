@@ -88,6 +88,10 @@ const clean = (value) => String(value || "").trim().toLowerCase();
 const keyOfType = (type) => (clean(type) === "peek" ? "peak" : clean(type).replace(/\s+/g, "_"));
 const keyOfRow = Object.fromEntries(Object.entries(BUILTIN).flatMap(([key, own]) => own.rows.map((row) => [row, key])));
 
+/** Rows that hold trips of any type: a trip belongs to one by its "Home page row". */
+export const isRowOnly = (key) => key === "special_event" || key === "best_of_the_year";
+export const inRow = (event, key) => keyOfType(event.event_type) === key || keyOfRow[clean(event.label)] === key;
+
 /**
  * The home page rows, in the Tab manager's order: [{ tab, title, events }].
  * An event sits in the row named on it ("Home page row" in the admin). Other row names,

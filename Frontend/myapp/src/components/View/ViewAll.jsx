@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigationType, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { FaChevronRight, FaWater, FaParachuteBox, FaHiking, FaThLarge } from "react-icons/fa";
 import { LuListFilter, LuChevronDown, LuMapPin, LuMountain, LuTag, LuCalendarCheck, LuSignalHigh, LuClock, LuIndianRupee } from "react-icons/lu";
@@ -9,6 +9,9 @@ import EventCard from "../Common/EventCard/EventCard.jsx";
 import { STATUS, displayTitle, fetchScheduleSummary, formatDuration, statusKey, toPoster } from "../Common/EventCard/eventCardData.js";
 import fetchEventsByType from "./FetchEvent";
 import Footer from "../Footer/Footer";
+import NavBar from "../Nav/NavBar";
+import Hero from "../Hero/Hero";
+import AuthButton from "../../Authentication/authButton";
 import { getApiErrorMessage } from "../../api/errors.js";
 import { useAuth } from "../../context/AuthContext";
 import { fetchFavourites, toggleFavourite } from "../../api/favourites";
@@ -149,7 +152,17 @@ function ViewAll({ event_type, state, tab }) {
     const [panelOpen, setPanelOpen] = useState(false);
 
     const { user } = useAuth();
+    const navigation = useNavigationType();
+    const barStart = useRef(null); // just above the filter bar
+    const [stuck, setStuck] = useState(false); // the filter bar is held at the top of the screen
+    const shownFilters = useRef(filters);
     const pageTitle = tab?.name || PAGE_TITLES[event_type] || "All Events";
+
+    // Opened from a link: start at the banner, like the menu pages.
+    useEffect(() => {
+        if (navigation !== "POP") window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the page itself changes
+    }, [event_type, state]);
 
     // A new page type starts from its own URL.
     useEffect(() => {
@@ -301,6 +314,22 @@ function ViewAll({ event_type, state, tab }) {
         return { ...view, options };
     }).filter((view) => view.options.length > 0);
 
+    const hasBar = !loading && !error && cards.length > 0;
+    useEffect(() => {
+        if (!hasBar) return undefined;
+        const watcher = new IntersectionObserver(([entry]) => setStuck(!entry.isIntersecting && entry.boundingClientRect.top < 0));
+        watcher.observe(barStart.current);
+        return () => watcher.disconnect();
+    }, [hasBar]);
+
+    // Filters changed from far down the list: go back to its first result.
+    useEffect(() => {
+        if (shownFilters.current === filters) return;
+        shownFilters.current = filters;
+        const start = barStart.current?.getBoundingClientRect().top;
+        if (start < 0) window.scrollBy({ top: start + 4, behavior: "instant" }); // a little past it, so the bar stays held
+    }, [filters]);
+
     const activeFilters = filters.filter((f) => f.values.length).length;
     const clearFilters = () => setFilters([]);
 
@@ -335,32 +364,38 @@ function ViewAll({ event_type, state, tab }) {
     };
 
     return (
-        <div className="min-h-screen bg-neutral-950">
-            {/* Page header */}
-            <header className="border-b border-white/10 bg-black px-4 py-10 sm:py-12 sm:pl-24 sm:pr-6">
+        <div className="relative min-h-screen bg-black">
+            {/* The same top as the menu pages: menu, sign-in buttons and banner. */}
+            <div className="sticky top-0 z-50"><NavBar /></div>
+            {!user && <AuthButton />}
+            <Hero heroType={event_type === "peak" ? "peek" : event_type} tab={tab} bannerOnly fallback={<div className="h-16" />} />
+
+            <main className="relative min-h-screen px-4 pb-16 pt-8 sm:pl-24 sm:pr-6">
                 <div className="mx-auto max-w-7xl">
-                    <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-2 text-xs text-gray-500">
+                    <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-2 text-xs text-gray-500">
                         <Link to="/" className="transition-colors hover:text-white">Home</Link>
                         <FaChevronRight className="text-[10px]" aria-hidden="true" />
                         <span className="text-gray-300">{pageTitle}</span>
                     </nav>
-                    <h1 className="font-bebas text-4xl uppercase tracking-widest text-white sm:text-5xl">
-                        {pageTitle}
-                    </h1>
-                    <p className="mt-2 text-sm text-gray-400">
+                    <h1 className="text-2xl font-bold text-white sm:text-3xl">{pageTitle}</h1>
+                    <p className="mt-1.5 text-sm text-gray-400">
                         {loading
                             ? "Finding the best experiences for you…"
                             : `${cards.length} ${cards.length === 1 ? "experience" : "experiences"} · pick one and book your spot online`}
                     </p>
                 </div>
-            </header>
 
-            <main className="px-4 pb-16 pt-6 sm:pl-24 sm:pr-6">
-                <div className="mx-auto max-w-7xl">
-                    {/* Filter bar: chosen filters as chips, then rows of choices. */}
-                    {!loading && !error && cards.length > 0 && (
-                        <section aria-label="Filters" className={`mb-8 ${panelOpen ? "space-y-3" : ""}`}>
-                            <div className="flex min-h-9 flex-wrap items-center gap-2">
+                <div ref={barStart} className="h-px" aria-hidden="true" />
+
+                {/* Filter bar: stays at the top of the screen while the list scrolls under it. */}
+                {hasBar && (
+                    <section
+                        aria-label="Filters"
+                        className={`sticky top-0 z-30 -mx-4 mb-6 px-4 py-3 transition-colors duration-200 sm:-ml-24 sm:-mr-6 sm:pl-24 sm:pr-6 ${stuck ? "border-b border-white/10 bg-black/90 backdrop-blur-md" : "border-b border-transparent"}`}
+                    >
+                        <div className="mx-auto max-w-7xl">
+                            {/* While it is held at the top, it leaves room for the back button. */}
+                            <div className={`flex min-h-9 flex-wrap items-center gap-2 transition-[padding] duration-200 ${stuck ? "pl-12 min-[1500px]:pl-0" : ""}`}>
                                 <button
                                     type="button"
                                     onClick={() => setPanelOpen((open) => !open)}
@@ -386,16 +421,18 @@ function ViewAll({ event_type, state, tab }) {
                                 </p>
                             </div>
                             {/* Pill rows slide open under the Filters button. */}
-                            <div id="filter-panel" className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${panelOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`} inert={!panelOpen}>
+                            <div id="filter-panel" className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out ${panelOpen ? "mt-3 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`} inert={!panelOpen}>
                                 <div className="overflow-hidden">
                                     <FilterPills views={views} filters={filters} setFilters={setFilters} />
                                 </div>
                             </div>
-                        </section>
-                    )}
+                        </div>
+                    </section>
+                )}
 
+                <div className="mx-auto max-w-7xl">
                     {loading ? (
-                        <div className={`${GRID} pt-14`}>
+                        <div className={`${GRID} pt-16`}>
                             {Array.from({ length: 10 }, (_, index) => <CardSkeleton key={index} />)}
                         </div>
                     ) : error ? (
