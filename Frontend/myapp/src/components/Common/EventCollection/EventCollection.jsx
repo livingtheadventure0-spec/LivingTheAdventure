@@ -1,30 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import CategoryRoller from "../../Common/Roller/CategoryRoller";
-import { fetchScheduleSummary, peekScheduleSummary, toCardEvent } from "../EventCard/eventCardData.js";
-import { preferWebp } from "../webp.js";
-import { homeRows } from "../../../tabs/tabs.js";
+import { fetchScheduleSummary, peekScheduleSummary, toCardEvent, toPoster } from "../EventCard/eventCardData.js";
+import { homeRows, tabOfType } from "../../../tabs/tabs.js";
 
 const bySoonest = (a, b) => (a.next?.getTime() ?? Infinity) - (b.next?.getTime() ?? Infinity);
 
-/** A poster on the home page. */
-const toPoster = (item, tab) => {
-    const photo = (field) => preferWebp(item[field], item.webp_urls?.[field]);
-    const wide = tab?.poster_shape === "horizontal" && item.poster_horizontal_1_url;
-    return {
-        id: item.id,
-        event_uuid: item.event_id,
-        name: item.title,
-        titleArt: item.title_art || null,
-        imageUrl: photo(wide ? "poster_horizontal_1_url" : "cover_image_url"),
-        // Tall cards show the vertical poster; the cover is the fallback.
-        posterUrl: photo("poster_vertical_3_url"),
-        description: item.short_description,
-    };
-};
-
 /**
  * Rows of events. Home page: one row of posters per tab. Other pages: one row per
- * state (Upcoming, Launched Now!…) with the same cards as "View all".
+ * state (Upcoming, Launched Now!…). The posters are the same everywhere.
  * `tab`: the added tab this page belongs to; `tabs`: every tab, for the home page.
  */
 const EventCollection = ({ heroType, tab, tabs, data = [], favourites, onToggleFavourite }) => {
@@ -39,10 +22,17 @@ const EventCollection = ({ heroType, tab, tabs, data = [], favourites, onToggleF
         return () => { mounted = false; };
     }, []);
 
+    // Status, place, price and next date, shown on the posters.
+    const cardById = useMemo(
+        () => new Map(data.map((item) => [item.id, toCardEvent(item, scheduleSummary)])),
+        [data, scheduleSummary],
+    );
+
     const rows = useMemo(() => {
         if (isHome) {
-            return homeRows(data, tabs).map((row) => ({ ...row, items: row.events.map((item) => toPoster(item, row.tab)) }));
+            return homeRows(data, tabs).map((row) => ({ ...row, items: row.events.map((item) => toPoster(item, row.tab?.poster_shape)) }));
         }
+        const ownTab = tab || tabOfType(data[0]?.event_type, tabs || undefined);
         const byState = new Map();
         for (const item of data) {
             const state = item.state || "Upcoming";
@@ -52,18 +42,13 @@ const EventCollection = ({ heroType, tab, tabs, data = [], favourites, onToggleF
         return [...byState].map(([state, items]) => ({
             id: state,
             title: state,
-            tab,
+            tab: ownTab,
             type: items[0].event_type,
-            items,
-            cards: items.map((item) => toCardEvent(item, scheduleSummary)).sort(bySoonest),
+            items: [...items]
+                .sort((a, b) => bySoonest(cardById.get(a.id), cardById.get(b.id)))
+                .map((item) => toPoster(item, ownTab?.poster_shape)),
         }));
-    }, [data, tab, tabs, isHome, scheduleSummary]);
-
-    // Card details (status, place, price, next date) for the home page posters.
-    const cardById = useMemo(
-        () => new Map(isHome ? data.map((item) => [item.id, toCardEvent(item, scheduleSummary)]) : []),
-        [data, isHome, scheduleSummary],
-    );
+    }, [data, tab, tabs, isHome, cardById]);
 
     if (!data.length) return null;
 
@@ -77,7 +62,6 @@ const EventCollection = ({ heroType, tab, tabs, data = [], favourites, onToggleF
                         tab={row.tab}
                         type={row.type}
                         items={row.items}
-                        cards={row.cards}
                         cardById={cardById}
                         favourites={favourites}
                         onToggleFavourite={onToggleFavourite}

@@ -27,11 +27,42 @@ export function adjustStyles(spot, row, column) {
     };
 }
 
-/** Would a name at the top of a vertical poster run under the button in its top right corner? */
-export function reachesTopRight(art) {
+/** Would a name at the top of a vertical poster run under the button in its top right corner (from `edge` of the width)? */
+export function reachesTopRight(art, edge = 0.8) {
     const [row, column] = placeOf(art, "vertical");
     const { size, scale, x } = { ...ADJUST, size: "medium", ...art.vertical };
     const width = ({ small: 0.55, medium: 0.78, large: 1 }[size] * scale) / 100;
     const end = { left: width, center: 0.5 + width / 2, right: 1 }[column] + x / 100;
-    return row === "top" && end > 0.8;
+    return row === "top" && end > edge;
 }
+
+/** Where an element sits inside the poster once nothing on it is moving. */
+function placeIn(poster, element) {
+    let left = 0, top = 0;
+    for (let el = element; el && el !== poster; el = el.offsetParent) { left += el.offsetLeft; top += el.offsetTop; }
+    return { left, top, width: element.offsetWidth, height: element.offsetHeight };
+}
+
+/**
+ * Works out how the name picture gets from its place on the poster to `target`, its place
+ * above the details, and leaves the answer on the poster for the GLIDE classes below.
+ */
+export function aimName(poster, picture, target, spot) {
+    if (!poster || !picture?.offsetWidth || !target?.offsetWidth) return;
+    const { scale, x, y } = { ...ADJUST, ...spot };
+    const from = placeIn(poster, picture);
+    const to = placeIn(poster, target);
+    const [originX, originY] = getComputedStyle(picture).transformOrigin.split(" ").map(parseFloat);
+    // The picture shrinks around its own origin, so the origin's distance to the corner shrinks too.
+    const size = to.width / from.width;
+    const right = to.left - from.left - originX + size * originX - (x / 100) * poster.offsetWidth;
+    const down = to.top - from.top - originY + size * originY - (y / 100) * poster.offsetHeight;
+    poster.style.setProperty("--name-x", `${right}px`);
+    poster.style.setProperty("--name-y", `${down}px`);
+    poster.style.setProperty("--name-size", size / (scale / 100));
+}
+
+/** Classes for the name picture: how it moves, and where to (when the card is hovered / when `true`). */
+export const GLIDE = "transition-[translate,scale] duration-500 ease-in-out motion-reduce:transition-none";
+export const GLIDE_ON_HOVER = `${GLIDE} lg:group-hover/card:[scale:var(--name-size)] lg:group-hover/card:[translate:var(--name-x)_var(--name-y)]`;
+export const GLIDED = `${GLIDE} lg:[scale:var(--name-size)] lg:[translate:var(--name-x)_var(--name-y)]`;

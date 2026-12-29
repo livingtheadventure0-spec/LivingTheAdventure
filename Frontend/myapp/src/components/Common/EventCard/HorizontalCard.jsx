@@ -1,13 +1,14 @@
-import { useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import Spinner from "../../Spinner/Spinner";
 import useHoverDetails from "./useHoverDetails";
 import { GoPlus, GoCheck } from "react-icons/go";
+import Photo from "../Photo.jsx";
 import TitleArt from "../TitleArt.jsx";
-import { useTitleArt } from "../useTitleArt.js";
+import { GLIDE, GLIDED, aimName, useTitleArt } from "../useTitleArt.js";
 
-const WIDTHS = { small: "w-44 sm:w-72", medium: "w-52 sm:w-96", large: "w-[80vw] max-w-80 sm:w-[32rem] sm:max-w-none" };
+const WIDTHS = { small: "w-44 sm:w-72", medium: "w-52 sm:w-96", large: "w-[80vw] max-w-80 sm:w-[32rem] sm:max-w-none", fill: "w-full" };
 
-const HorizontalEventCard = ({ item, card, size = "medium", isFavourite, onToggleFavourite }) => {
+const HorizontalEventCard = ({ item, card, size = "medium", isFavourite, onToggleFavourite, saveOnPhone }) => {
     const cardRef = useRef(null);
     const title = card?.title || item.name;
     const [art, artFailed] = useTitleArt(item.titleArt);
@@ -19,6 +20,17 @@ const HorizontalEventCard = ({ item, card, size = "medium", isFavourite, onToggl
         handleMouseEnter,
         handleMouseLeave,
     } = useHoverDetails(item);
+
+    // The name glides down to its place above the details once they are there.
+    const posterRef = useRef(null);
+    const nameRef = useRef(null);
+    const namePlaceRef = useRef(null);
+    const showDetails = isHovered && !isLoading;
+    const spot = art?.horizontal;
+    const aim = useCallback(() => aimName(posterRef.current, nameRef.current, namePlaceRef.current, spot), [spot]);
+    useLayoutEffect(() => {
+        if (showDetails) aim();
+    }, [showDetails, details, aim]);
 
     const handleFavouriteClick = (e) => {
         e.preventDefault();
@@ -37,6 +49,7 @@ const HorizontalEventCard = ({ item, card, size = "medium", isFavourite, onToggl
         >
             <a href={`/eventDetails/${item.id}`} className="block">
                 <div
+                    ref={posterRef}
                     className={`
             relative aspect-[5/3]
             rounded-lg overflow-hidden bg-gray-800
@@ -47,7 +60,7 @@ const HorizontalEventCard = ({ item, card, size = "medium", isFavourite, onToggl
           `}
                 >
                     {/* Image */}
-                    <img
+                    <Photo
                         src={item.imageUrl}
                         alt={title}
                         loading="lazy"
@@ -74,14 +87,34 @@ const HorizontalEventCard = ({ item, card, size = "medium", isFavourite, onToggl
 
                     {/* Name on the photo (desktop; phones show it below) */}
                     {art && (
-                        <div className={isHovered ? "lg:hidden" : ""}>
-                            <TitleArt art={art} shape="horizontal" onError={artFailed} className="p-3 lg:p-4" />
-                        </div>
+                        <TitleArt
+                            art={art}
+                            shape="horizontal"
+                            onError={artFailed}
+                            className="p-3 lg:p-4"
+                            pictureRef={nameRef}
+                            onLoad={aim}
+                            pictureClass={showDetails ? GLIDED : GLIDE}
+                            shadeClass={`transition-opacity duration-500 ${showDetails ? "lg:opacity-0" : ""}`}
+                        />
                     )}
                     {!art && !isHovered && (
                         <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden bg-gradient-to-t from-black/85 to-transparent px-4 pb-3 pt-12 lg:block">
                             <h3 className="truncate text-base font-semibold text-white">{title}</h3>
                         </div>
+                    )}
+
+                    {/* Save (phones and tablets; on desktop it is with the details) */}
+                    {saveOnPhone && (
+                        <button
+                            type="button"
+                            onClick={handleFavouriteClick}
+                            aria-pressed={isFavourite}
+                            aria-label={isFavourite ? `Remove ${title} from favourites` : `Save ${title} to favourites`}
+                            className={`absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-sm lg:hidden ${isFavourite ? "bg-white text-black" : "bg-black/60 text-white"}`}
+                        >
+                            {isFavourite ? <GoCheck className="text-base" /> : <GoPlus className="text-base" />}
+                        </button>
                     )}
 
                     {/* Loader (desktop hover only) */}
@@ -92,10 +125,10 @@ const HorizontalEventCard = ({ item, card, size = "medium", isFavourite, onToggl
                     )}
 
                     {/* Hover Content (desktop only) */}
-                    {isHovered && !isLoading && (
+                    {showDetails && (
                         <div className="absolute inset-0 hidden lg:flex flex-col justify-end p-3 z-20">
                             {art ? (
-                                <img src={art.url} alt={title} onError={artFailed} className="mb-1.5 max-h-14 max-w-[60%] self-start object-contain object-left" />
+                                <img ref={namePlaceRef} src={art.url} alt="" onLoad={aim} className="invisible mb-1.5 max-h-14 max-w-[60%] self-start object-contain object-left" />
                             ) : (
                                 <h3 className="text-sm font-semibold text-white truncate mb-0.5">
                                     {title}

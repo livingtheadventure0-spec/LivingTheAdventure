@@ -13,6 +13,8 @@ import { API_BASE_URL, apiUrl } from "../../api/config.js";
 import { getApiErrorMessage, getStatus } from "../../api/errors.js";
 import { fetchMe, updateProfile } from "./Profileapi.js";
 import { fetchFavourites } from "../../api/favourites.js";
+import EventCard from "../Common/EventCard/EventCard.jsx";
+import { fetchScheduleSummary, toCardEvent, toPoster } from "../Common/EventCard/eventCardData.js";
 import ReviewButton from "../Reviews/ReviewButton.jsx";
 import CancelRequest from "../CancelRequest/CancelRequest.jsx";
 import BalancePanel from "../PartPayment/BalancePanel.jsx";
@@ -578,19 +580,21 @@ function EmptyState({ icon, title, text, showExplore }) {
 
 /* ── Tab Components ── */
 
+const FAVOURITES_GRID = "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4";
+
 function FavouritesTab({ loading, favourites }) {
+    // Prices and next dates are a bonus: the posters show without them.
+    const [schedules, setSchedules] = useState(null);
+    useEffect(() => {
+        let active = true;
+        fetchScheduleSummary().then((summary) => { if (active) setSchedules(summary); }).catch(() => {});
+        return () => { active = false; };
+    }, []);
+
     if (loading) {
         return (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3" aria-label="Loading favourites">
-                {[0, 1, 2].map((key) => (
-                    <div key={key} className="overflow-hidden rounded-xl border border-white/10">
-                        <div className="aspect-[16/10] animate-pulse bg-white/[0.06]" />
-                        <div className="space-y-2 p-4">
-                            <div className="h-4 w-3/4 animate-pulse rounded bg-white/10" />
-                            <div className="h-3 w-1/2 animate-pulse rounded bg-white/[0.06]" />
-                        </div>
-                    </div>
-                ))}
+            <div className={FAVOURITES_GRID} aria-label="Loading favourites">
+                {[0, 1, 2].map((key) => <div key={key} className="aspect-[2/3] animate-pulse rounded-2xl bg-white/[0.06]" />)}
             </div>
         );
     }
@@ -607,44 +611,9 @@ function FavouritesTab({ loading, favourites }) {
     }
 
     return (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+        <div className={FAVOURITES_GRID}>
             {favourites.map((ev) => (
-                <Link
-                    key={ev.event_uuid ?? ev.id}
-                    to={`/eventDetails/${ev.id}`}
-                    className="group block overflow-hidden rounded-xl border border-white/10 bg-neutral-950 transition-colors hover:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-                >
-                    <div className="relative aspect-[16/10] overflow-hidden bg-neutral-900">
-                        {ev.cover_image_url ? (
-                            <img
-                                src={ev.cover_image_url}
-                                alt={ev.title}
-                                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                                loading="lazy"
-                            />
-                        ) : (
-                            <div className="flex h-full items-center justify-center text-xs text-gray-600">Photo coming soon</div>
-                        )}
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-                        <span className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white text-black shadow" aria-label="Saved">
-                            <FaHeart className="text-xs" />
-                        </span>
-                    </div>
-                    <div className="p-4">
-                        <p className="line-clamp-1 text-sm font-semibold text-white">{ev.title}</p>
-                        {ev.location ? (
-                            <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-400">
-                                <FaMapMarkerAlt className="shrink-0 text-[10px] text-gray-500" />
-                                <span className="line-clamp-1">{ev.location}</span>
-                            </p>
-                        ) : ev.short_description && (
-                            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-gray-500">{ev.short_description}</p>
-                        )}
-                        <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-gray-300 group-hover:text-white">
-                            View details <FaArrowRight className="text-[10px] transition-transform group-hover:translate-x-0.5" />
-                        </span>
-                    </div>
-                </Link>
+                <EventCard key={ev.event_id ?? ev.id} item={toPoster(ev)} card={toCardEvent(ev, schedules)} size="fill" />
             ))}
         </div>
     );

@@ -5,8 +5,9 @@ import { FaChevronRight, FaWater, FaParachuteBox, FaHiking, FaThLarge } from "re
 import { LuListFilter, LuChevronDown, LuMapPin, LuMountain, LuTag, LuCalendarCheck, LuSignalHigh, LuClock, LuIndianRupee } from "react-icons/lu";
 import Filters, { FilterPills } from "../ui/filters.jsx";
 import { apiUrl } from "../../api/config.js";
-import EventGridCard from "../Common/EventCard/EventGridCard.jsx";
-import { STATUS, displayTitle, fetchScheduleSummary, formatDuration, statusKey } from "../Common/EventCard/eventCardData.js";
+import EventCard from "../Common/EventCard/EventCard.jsx";
+import { tabOfType, useTabs } from "../../tabs/tabs.js";
+import { STATUS, displayTitle, fetchScheduleSummary, formatDuration, statusKey, toPoster } from "../Common/EventCard/eventCardData.js";
 import fetchEventsByType from "./FetchEvent";
 import Footer from "../Footer/Footer";
 import { getApiErrorMessage } from "../../api/errors.js";
@@ -119,10 +120,16 @@ function writeFilters(filters) {
         .join(",");
 }
 
-function CardSkeleton() {
+// Posters follow the direction chosen for the tab in the admin's Tab manager.
+const GRID = {
+    vertical: "grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 xl:grid-cols-5",
+    horizontal: "grid grid-cols-1 gap-x-4 gap-y-8 sm:grid-cols-2 sm:gap-x-5 lg:grid-cols-3",
+};
+
+function CardSkeleton({ shape }) {
     return (
         <div className="animate-pulse" aria-hidden="true">
-            <div className="aspect-[4/5] rounded-2xl bg-white/[0.06]" />
+            <div className={`rounded-2xl bg-white/[0.06] ${shape === "horizontal" ? "aspect-[5/3]" : "aspect-[2/3]"}`} />
             <div className="mt-3 h-4 w-4/5 rounded bg-white/[0.06]" />
             <div className="mt-2 h-3 w-3/5 rounded bg-white/[0.06]" />
             <div className="mt-3 flex gap-1.5">
@@ -146,6 +153,8 @@ function ViewAll({ event_type, state, tab }) {
     const [panelOpen, setPanelOpen] = useState(false);
 
     const { user } = useAuth();
+    const { tabs, status: tabsStatus } = useTabs();
+    const shape = (tab || tabOfType(event_type, tabs))?.poster_shape === "horizontal" ? "horizontal" : "vertical";
     const pageTitle = tab?.name || PAGE_TITLES[event_type] || "All Events";
 
     // A new page type starts from its own URL.
@@ -221,10 +230,7 @@ function ViewAll({ event_type, state, tab }) {
                 id: event.id,
                 uuid: event.event_uuid ?? event.id,
                 title: displayTitle(event.title),
-                titleArt: raw.title_art || null,
-                // Cards are tall: use the vertical poster, falling back to the cover.
-                image: raw.poster_vertical_3_url || event.imageUrl || raw.poster_horizontal_1_url,
-                fallbackImage: event.imageUrl || raw.poster_horizontal_1_url || "",
+                poster: toPoster(raw, shape),
                 location: String(event.location || "").trim().replace(/\.$/, ""),
                 duration: formatDuration(event.durationDays, event.durationNights),
                 difficulty: String(event.difficulty || raw.trek_difficulty_level || raw.peak_difficulty_level || "").trim(),
@@ -232,7 +238,7 @@ function ViewAll({ event_type, state, tab }) {
             };
         })
         .sort((a, b) => STATUS[a.status].rank - STATUS[b.status].rank
-            || (a.next?.getTime() ?? Infinity) - (b.next?.getTime() ?? Infinity)), [events, schedules, event_type]);
+            || (a.next?.getTime() ?? Infinity) - (b.next?.getTime() ?? Infinity)), [events, schedules, event_type, shape]);
 
 
     // Everything a visitor can filter by. Each one knows how to test a card.
@@ -394,9 +400,9 @@ function ViewAll({ event_type, state, tab }) {
                         </section>
                     )}
 
-                    {loading ? (
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-8 pt-14 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 xl:grid-cols-5">
-                            {Array.from({ length: 10 }, (_, index) => <CardSkeleton key={index} />)}
+                    {loading || tabsStatus === "loading" ? (
+                        <div className={`${GRID[shape]} pt-14`}>
+                            {Array.from({ length: 10 }, (_, index) => <CardSkeleton key={index} shape={shape} />)}
                         </div>
                     ) : error ? (
                         <div className="mx-auto max-w-md rounded-2xl border border-white/10 p-8 text-center">
@@ -437,12 +443,16 @@ function ViewAll({ event_type, state, tab }) {
                             </div>
                         </div>
                     ) : (
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 xl:grid-cols-5">
+                        <div className={GRID[shape]}>
                             {visible.map((event) => (
-                                <EventGridCard
+                                <EventCard
                                     key={event.id}
-                                    event={event}
-                                    isFavourite={favourites.has(event.uuid)}
+                                    item={event.poster}
+                                    card={event}
+                                    shape={shape}
+                                    size="fill"
+                                    saveOnPhone
+                                    favourites={favourites}
                                     onToggleFavourite={handleToggleFavourite}
                                 />
                             ))}

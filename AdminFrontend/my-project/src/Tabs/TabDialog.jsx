@@ -82,7 +82,7 @@ export default function TabDialog({ tab, onClose, onSaved }) {
                 )}
 
                 {!tab?.menu_only && (
-                    <Part title="Poster direction" hint="Only for its row on the home page. Every event's own poster is used, and you can change this any time.">
+                    <Part title="Poster direction" hint="For its row on the home page and for its own pages. Every event's own poster is used, and you can change this any time.">
                         <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Poster direction">
                             {Object.entries(SHAPES).map(([shape, label]) => (
                                 <button key={shape} type="button" role="radio" aria-checked={form.poster_shape === shape} onClick={() => set("poster_shape")(shape)}
@@ -102,7 +102,7 @@ export default function TabDialog({ tab, onClose, onSaved }) {
                 )}
 
                 {!tab?.menu_only && (
-                    <Part title="Poster size on the home page">
+                    <Part title="Poster size in rows">
                         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Poster size">
                             {SIZES.map(([size, label]) => (
                                 <button key={size} type="button" role="radio" aria-checked={form.poster_size === size} onClick={() => set("poster_size")(size)}
