@@ -25,7 +25,7 @@ const SETTINGS_LINK = { label: "Settings", keywords: "password account profile e
 // Only pages this admin may open.
 function visibleGroups(can) {
     return NAV_GROUPS
-        .map((group) => ({ ...group, links: group.links.filter((link) => can.path(link.to)) }))
+        .map((group) => ({ ...group, links: group.links.filter((link) => can.path(link.to) && !(link.within && can.path(link.within))) }))
         .filter((group) => group.links.length > 0);
 }
 

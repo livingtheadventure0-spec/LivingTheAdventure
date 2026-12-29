@@ -56,6 +56,8 @@ def create_hero(db: Session, hero_in: HeroCreate) -> Hero:
 
 def update_hero(db: Session, db_obj: Hero, hero_in: HeroUpdate) -> Hero:
     update_data = hero_in.model_dump(exclude_unset=True)
+    if update_data.get("event_id") is None:  # a banner always belongs to an event
+        update_data.pop("event_id", None)
 
     # Handle URL conversion for updates as well
     if "video_url" in update_data and update_data["video_url"] is not None:
@@ -74,6 +76,14 @@ def update_hero(db: Session, db_obj: Hero, hero_in: HeroUpdate) -> Hero:
     db.commit()
     db.refresh(db_obj)
     return db_obj
+
+def order_heroes(db: Session, ids: List[int]) -> None:
+    """Rank 1, 2, 3… in this order. Banners deleted meanwhile are skipped."""
+    heroes = {hero.id: hero for hero in db.query(Hero).filter(Hero.id.in_(ids)).all()}
+    for rank, hero_id in enumerate((i for i in dict.fromkeys(ids) if i in heroes), start=1):
+        heroes[hero_id].rank = rank
+    db.commit()
+
 
 def delete_hero(db: Session, db_obj: Hero):
     db.delete(db_obj)

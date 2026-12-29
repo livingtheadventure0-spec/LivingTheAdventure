@@ -21,7 +21,7 @@ export default function GroupsPicker({ eventId, changes, onChange }) {
 
     if (failed) return <p className="text-sm text-[#5B6475]">Your groups couldn't be loaded. You can still save the event.</p>;
     if (!groups) return <div className="h-10 animate-pulse rounded-2xl bg-[#F3F6FB]" />;
-    const manager = <Link to="/admin/tabs" className="font-medium text-[#1E4FB4] hover:underline">Tab manager</Link>;
+    const manager = <Link to="/admin/tabs" className="font-medium text-[#1E4FB4] hover:underline">Tabs & banners</Link>;
     if (!groups.length) return <p className="text-sm text-[#5B6475]">No groups yet. Make one, such as Near Pune, in {manager}.</p>;
 
     return (

@@ -1,12 +1,15 @@
 import { createElement, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Reorder, useDragControls } from "framer-motion";
-import { ArrowDown, ArrowUp, CalendarClock, Eye, EyeOff, GripVertical, House, MapPinned, Pencil } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarClock, Eye, EyeOff, GripVertical, House, MapPinned, Pencil, Plus } from "lucide-react";
 import API from "../api";
+import { useAccess } from "../access";
 import { errorText } from "../components/adminUi";
+import BannerStrip from "./BannerStrip";
+import { pageOfType } from "./banners";
 import { counted, iconOf } from "./tabOptions";
 
 const LINE = "line"; // everything below it in the list is hidden on this page
-const typeKey = (type) => { const key = String(type || "").trim().toLowerCase().replace(/\s+/g, "_"); return key === "peek" ? "peak" : key; };
 const photoOf = (event) => (event.photo && !/^https?:/.test(event.photo) ? `${API.defaults.baseURL}/${event.photo}` : event.photo);
 const inGroup = (group, event) => (group.kind === "dates" ? event.dated : group.event_ids.includes(event.id));
 
@@ -26,7 +29,7 @@ function homeRows(tabs, groups, live) {
 
 /** The groups inside a page such as Treks. The same rule as pagePlace in Frontend/myapp/src/tabs/groups.js */
 function pageRows(tab, groups, live) {
-    const here = live.filter((event) => typeKey(event.event_type) === tab.key || event.row === tab.key);
+    const here = live.filter((event) => pageOfType(event.event_type) === tab.key || event.row === tab.key);
     return groups
         .map((group) => {
             const set = group.pages?.[tab.key];
@@ -90,7 +93,7 @@ const layoutOf = (rows) => [...rows.filter((row) => row.on).map((row) => row.id)
 /** What a layout means: the order of the shown rows, and which ones are hidden. */
 const meaningOf = (list) => { const cut = list.indexOf(LINE); return `${list.slice(0, cut).join()}|${list.slice(cut + 1).sort().join()}`; };
 
-/** One page, drawn small. Its rows are dragged into order; below the line they are hidden. */
+/** The rows of one page. They are dragged into order; below the line they are hidden. */
 function Picture({ page, rows, missing, idle, onSave, onEdit }) {
     const [list, setList] = useState(() => layoutOf(rows));
     const latest = useRef(list);
@@ -130,13 +133,7 @@ function Picture({ page, rows, missing, idle, onSave, onEdit }) {
     const shown = list.slice(0, line).map((id) => byId.get(id)).filter((row) => row?.trips.length);
 
     return (
-        <div className="mt-4 overflow-hidden rounded-2xl border border-[#E3E8F0]" style={{ background: "#000" }}>
-            <div className="flex items-center gap-1.5 px-3 py-2.5 text-xs" style={{ background: "#1f1f1f", color: "#9CA3AF" }}>
-                {[1, 2, 3].map((dot) => <span key={dot} className="h-2 w-2 rounded-full" style={{ background: "#4B5563" }} />)}
-                <span className="ml-2 truncate">livingtheadventure.in{page ? `, ${page.name}` : ", Home"}</span>
-            </div>
-            <div className="flex h-16 items-end px-4 pb-2 text-sm font-semibold" style={{ background: "linear-gradient(#374151,#000)", color: "#fff" }}>Banner</div>
-
+        <>
             {page && shown.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 px-3 pt-3" aria-label="Buttons on this page">
                     {["All", ...shown.map((row) => row.item.name)].map((name, index) => (
@@ -158,21 +155,30 @@ function Picture({ page, rows, missing, idle, onSave, onEdit }) {
             </Reorder.Group>
             {page && !shown.length && <p className="px-4 pb-4 text-xs" style={{ color: "#9CA3AF" }}>No groups shown here, so visitors see its trips by status: Upcoming, Launched Now…</p>}
             {missing.length > 0 && <p className="px-4 pb-4 text-xs" style={{ color: "#9CA3AF" }}>Not listed, because they have no live trips in {page.name}: {missing.join(", ")}.</p>}
-        </div>
+        </>
     );
 }
 
 /**
- * A picture of the home page and of each page (Treks, Tours…), to arrange the team's groups by dragging.
- * Backend: PUT /groups/home and PUT /groups/page/{tab key}.
+ * A picture of the home page and of each page (Treks, Tours…): its banners on top, then its rows, both arranged by dragging.
+ * Without `groups` only the banners. The address keeps the page: ?page=trek, and &banner=new opens the form for a new banner.
+ * Backend: /heroes, PUT /groups/home and PUT /groups/page/{tab key}.
  */
-export default function PageBoard({ tabs, groups, events, onGroups, onTabsMoved, onEdit }) {
-    const [key, setKey] = useState("home");
+export default function PageBoard({ tabs, groups, events = [], onGroups, onTabsMoved, onEdit, onAddGroup }) {
+    const [params, setParams] = useSearchParams();
+    const { can } = useAccess();
+    const key = params.get("page") || "home";
+    const open = (next) => setParams((now) => {
+        const all = new URLSearchParams(now);
+        all.delete("banner");
+        if (next === "home") all.delete("page"); else all.set("page", next);
+        return all;
+    }, { replace: true });
     const [notice, setNotice] = useState(null);
     const [pending, setPending] = useState(0); // saves on their way
     const saving = useRef(Promise.resolve());
     const live = events.filter((event) => event.live);
-    const shownGroups = groups.filter((group) => group.visible);
+    const shownGroups = (groups || []).filter((group) => group.visible);
     const pages = tabs.filter((tab) => tab.visible && !tab.menu_only);
     const page = pages.find((tab) => tab.key === key);
     const rows = page ? pageRows(page, shownGroups, live) : homeRows(tabs, shownGroups, live);
@@ -198,22 +204,40 @@ export default function PageBoard({ tabs, groups, events, onGroups, onTabsMoved,
     // Drawn from scratch for another page, and when a row is added or removed.
     const version = `${page?.key || "home"}|${rows.map((row) => row.id).sort().join()}`;
 
+    const choices = [{ key: "home", name: "Home page", Icon: House }, ...pages.map((tab) => ({ key: tab.key, name: tab.name, Icon: iconOf(tab) }))];
+    const here = page?.key || "home";
+
     return (
         <div className="mt-6">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Page to arrange">
-                {[{ key: "home", name: "Home page", Icon: House }, ...pages.map((tab) => ({ key: tab.key, name: tab.name, Icon: iconOf(tab) }))].map((item) => {
-                    const on = item.key === (page?.key || "home");
+                {choices.map((item) => {
+                    const on = item.key === here;
                     return (
-                        <button key={item.key} type="button" aria-pressed={on} onClick={() => { setKey(item.key); setNotice(null); }}
+                        <button key={item.key} type="button" aria-pressed={on} onClick={() => { open(item.key); setNotice(null); }}
                             className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm transition-colors ${on ? "border-[#1E4FB4] bg-[#EAF0FB] font-medium text-[#0F3D91]" : "border-[#E3E8F0] bg-white text-[#334155] hover:border-[#1E4FB4]"}`}>
                             {createElement(item.Icon, { size: 15, "aria-hidden": true })}{item.name}
                         </button>
                     );
                 })}
             </div>
-            <Picture key={version} page={page} rows={rows} missing={missing} idle={!pending} onSave={save} onEdit={onEdit} />
+            <div className="mt-4 overflow-hidden rounded-2xl border border-[#E3E8F0]" style={{ background: "#000" }}>
+                <div className="flex items-center gap-1.5 px-3 py-2.5 text-xs" style={{ background: "#1f1f1f", color: "#9CA3AF" }}>
+                    {[1, 2, 3].map((dot) => <span key={dot} className="h-2 w-2 rounded-full" style={{ background: "#4B5563" }} />)}
+                    <span className="ml-2 truncate">livingtheadventure.in, {page ? page.name : "Home"}</span>
+                </div>
+                <BannerStrip key={`banners:${here}`} page={here} pages={choices} canEdit={can.path("/admin/heroes")} adding={params.get("banner") === "new"} onAdded={() => open(here)} onNotice={setNotice} />
+                {groups && (
+                    <>
+                        <div className="flex items-center justify-between gap-3 px-3 pt-4">
+                            <h3 className="text-sm font-semibold" style={{ color: "#fff" }}>{page ? "Groups below them" : "Rows below them"}</h3>
+                            <button type="button" onClick={onAddGroup} className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold" style={{ background: "#fff", color: "#000" }}><Plus size={14} />Add a group</button>
+                        </div>
+                        <Picture key={version} page={page} rows={rows} missing={missing} idle={!pending} onSave={save} onEdit={onEdit} />
+                    </>
+                )}
+            </div>
             <p role={notice && !notice.ok ? "alert" : "status"} className={`mt-3 min-h-5 text-sm ${!notice ? "text-[#5B6475]" : notice.ok ? "text-[#15803D]" : "text-[#C2362F]"}`}>
-                {notice?.text || (page ? `Drag the groups into the order you want inside ${page.name}. Other pages keep their own order.` : "Yellow rows are your groups, the others are your tabs. Moving a tab here also moves it in the menu.")}
+                {notice?.text || (!groups ? "" : page ? `Drag the groups into the order you want inside ${page.name}. Other pages keep their own order.` : "Yellow rows are your groups, the others are your tabs. Moving a tab here also moves it in the menu.")}
             </p>
         </div>
     );

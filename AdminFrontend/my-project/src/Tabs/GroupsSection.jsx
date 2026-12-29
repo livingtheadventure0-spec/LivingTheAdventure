@@ -34,10 +34,11 @@ function GroupRow({ group, live, onEdit, onDelete }) {
 
 /**
  * Groups of trips the team makes itself: Near Pune, Sahyadri, Upcoming events…
+ * `view`: "pages" shows them in the picture of each page, "groups" as a list, "tabs" nothing.
  * Each is a row on the home page, a button inside the pages (Treks, Tours…), or both.
  * Backend: /groups (GET /all, POST, PUT /{id}, DELETE /{id}).
  */
-export default function GroupsSection({ tabs, onTabsMoved }) {
+export default function GroupsSection({ view, tabs, onTabsMoved }) {
     const [groups, setGroups] = useState(null);
     const [events, setEvents] = useState([]);
     const [dialog, setDialog] = useState(null); // { group } to edit, {} to add
@@ -65,40 +66,32 @@ export default function GroupsSection({ tabs, onTabsMoved }) {
 
     const live = new Set(events.filter((event) => event.live).map((event) => event.id));
 
+    if (view === "tabs") return null;
+    const pages = view !== "groups";
     return (
-        <section aria-labelledby="groups-title" className="mt-12 border-t border-[#E3E8F0] pt-8">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-                <div>
-                    <h2 id="groups-title" className="font-serif text-2xl text-[#0F172A]">Your groups</h2>
-                    <p className="mt-1 max-w-xl text-sm text-[#5B6475]">
-                        Make any group you like, such as Near Pune, Sahyadri or Himalayas, and tick its trips. Then choose a page below and drag the group to its place.
-                    </p>
-                </div>
-                <button type="button" onClick={() => setDialog({})} disabled={!groups} className="inline-flex items-center gap-2 rounded-xl bg-[#0F3D91] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1E4FB4] disabled:opacity-50">
-                    <Plus size={16} />Add a group
-                </button>
-            </div>
-
+        <section aria-label={pages ? "Pages" : "Your groups"}>
             {notice && (
                 <p role={notice.ok ? "status" : "alert"} className={`mt-5 rounded-xl border px-4 py-3 text-sm ${notice.ok ? "border-[#15803D]/20 bg-[#15803D]/[0.06] text-[#15803D]" : "border-[#C2362F]/20 bg-[#C2362F]/[0.06] text-[#C2362F]"}`}>{notice.text}</p>
             )}
 
-            {groups && <PageBoard tabs={tabs} groups={groups} events={events} onGroups={setGroups} onTabsMoved={onTabsMoved} onEdit={(group) => setDialog({ group })} />}
+            {pages && groups && <PageBoard tabs={tabs} groups={groups} events={events} onGroups={setGroups} onTabsMoved={onTabsMoved} onEdit={(group) => setDialog({ group })} onAddGroup={() => setDialog({})} />}
 
-            {groups?.length > 0 && <h3 className="mt-8 font-semibold text-[#0F172A]">All your groups</h3>}
-            {groups?.length > 0 && (
-                <ul className="mt-3 space-y-2.5">
-                    {groups.map((group) => (
-                        <GroupRow key={group.id} group={group} live={group.event_ids.filter((id) => live.has(id)).length}
-                             onEdit={(item) => setDialog({ group: item })} onDelete={remove} />
-                    ))}
-                </ul>
+            {!pages && groups && (
+                <>
+                    <button type="button" onClick={() => setDialog({})} className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#0F3D91] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1E4FB4]">
+                        <Plus size={16} />Add a group
+                    </button>
+                    {groups.length > 0 ? (
+                        <ul className="mt-4 space-y-2.5">
+                            {groups.map((group) => (
+                                <GroupRow key={group.id} group={group} live={group.event_ids.filter((id) => live.has(id)).length} onEdit={(item) => setDialog({ group: item })} onDelete={remove} />
+                            ))}
+                        </ul>
+                    ) : <p className="mt-4 rounded-2xl border border-dashed border-[#CBD5E1] px-4 py-6 text-center text-sm text-[#5B6475]">No groups yet, such as Near Pune, Sahyadri or Himalayas.</p>}
+                    {groups.length > 0 && <p className="mt-4 text-xs leading-5 text-[#5B6475]">A group with no live trips stays hidden from visitors until you add one.</p>}
+                </>
             )}
-            {groups?.length === 0 && (
-                <p className="mt-6 rounded-2xl border border-dashed border-[#CBD5E1] px-4 py-6 text-center text-sm text-[#5B6475]">No groups yet. Click Add a group, and it appears in the picture above.</p>
-            )}
-            {!groups && !notice && <div className="mt-6 h-40 animate-pulse rounded-3xl bg-white" />}
-            {groups?.length > 0 && <p className="mt-4 text-xs leading-5 text-[#5B6475]">A group with no live trips stays hidden from visitors until you add one.</p>}
+            {!groups && !notice && <div className="mt-6 h-96 animate-pulse rounded-3xl bg-white" />}
 
             {dialog && <GroupDialog key={dialog.group?.id || "new"} group={dialog.group} events={events} onClose={() => setDialog(null)} onSaved={saved} />}
         </section>

@@ -329,7 +329,7 @@ export default function CreateEventPage() {
 
             const savedId = saved?.id ?? eventRecordId;
             const ticks = await Promise.allSettled(Object.entries(groupChanges).map(([id, inside]) => API.put(`/groups/${id}/events/${savedId}`, { inside })));
-            if (ticks.some((tick) => tick.status === "rejected")) window.alert("The event is saved, but its groups couldn't be changed. Please tick them again in the Tab manager.");
+            if (ticks.some((tick) => tick.status === "rejected")) window.alert("The event is saved, but its groups couldn't be changed. Please tick them again in the Tabs & banners.");
 
             navigate(
                 saved?.event_id
