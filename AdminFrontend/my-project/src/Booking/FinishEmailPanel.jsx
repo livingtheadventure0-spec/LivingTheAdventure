@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Eye, MailCheck } from "lucide-react";
+import { Eye } from "lucide-react";
 import API from "../api";
 import { Dialog } from "../components/AdminDialog";
-import { btn, errorText } from "../components/adminUi";
+import { errorText } from "../components/adminUi";
+import { Button, Switch } from "../components/page";
 
 /**
  * Top of Unpaid follow-up: the "Finish your booking" email switch.
@@ -10,10 +11,7 @@ import { btn, errorText } from "../components/adminUi";
  * (checked every 15 minutes). Backend: Backend/finish_booking/api.py
  */
 
-const C = {
-  card: "var(--bk-card)", ink: "var(--bk-ink)", border: "var(--bk-border)", muted: "var(--bk-muted)",
-  track: "var(--bk-track)", green: "var(--bk-green)", red: "var(--bk-red)", blue: "var(--bk-blue)", blueBg: "var(--bk-blue-bg)",
-};
+const C = { ink: "var(--bk-ink)", border: "var(--bk-border)", muted: "var(--bk-muted)", red: "var(--bk-red)" };
 
 const WAITS = [[30, "30 minutes"], [60, "1 hour"], [120, "2 hours"], [180, "3 hours"], [360, "6 hours"]];
 const waitText = (m) => (WAITS.find(([v]) => v === m)?.[1] || `${m} minutes`);
@@ -53,53 +51,26 @@ export default function FinishEmailPanel({ reloadKey }) {
   };
 
   return (
-    <section aria-labelledby="fb-title" style={{ background: C.card, border: `1px solid ${on ? C.blue : C.border}`, borderRadius: 14, padding: 16, marginBottom: 18 }}>
-      <style>{`
-        .fb-switch { position: relative; width: 52px; height: 30px; border-radius: 999px; border: 0; cursor: pointer; padding: 0; flex-shrink: 0; transition: background .2s }
-        .fb-switch span { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s }
-        .fb-switch[aria-checked="true"] span { transform: translateX(22px) }
-        .fb-switch:focus-visible { outline: 3px solid #1E4FB4; outline-offset: 2px }
-      `}</style>
-      <div style={{ display: "flex", gap: 14, alignItems: "center", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", gap: 12, alignItems: "center", minWidth: 0 }}>
-          <span style={{ width: 40, height: 40, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", background: on ? C.blueBg : C.track, color: on ? C.blue : C.muted, flexShrink: 0 }}>
-            <MailCheck size={20} />
-          </span>
-          <div style={{ minWidth: 0 }}>
-            <h2 id="fb-title" style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>"Finish your booking" email</h2>
-            <div style={{ fontSize: 12, color: on ? C.green : C.muted, fontWeight: 600, marginTop: 2, lineHeight: 1.45 }}>
-              {on ? `On: sent about ${waitText(settings.wait_minutes)} after someone stops paying` : "Off: follow up by hand below"}
-            </div>
-          </div>
+    <section aria-labelledby="fb-title" className="mb-5 rounded-2xl border border-[#E3E8F0] bg-white p-5">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 id="fb-title" className="text-base font-semibold text-[#0F172A]">"Finish your booking" email</h2>
+          <p className="mt-0.5 text-sm text-[#5B6475]">{on
+            ? `On: people get one email about ${waitText(settings.wait_minutes)} after they stop paying, with a link back to their trip.`
+            : "Off. Turn on to email people by itself, once each, with a link back to their trip."}</p>
         </div>
-        <button type="button" role="switch" aria-checked={on} aria-labelledby="fb-title" disabled={busy} className="fb-switch"
-          onClick={() => save({ enabled: !on }, (s) => (s.enabled ? "Turned on." : "Turned off."))}
-          style={{ background: on ? "#0F3D91" : "#B8C2D3", opacity: busy ? 0.6 : 1 }}>
-          <span />
-        </button>
+        <Switch on={on} aria-labelledby="fb-title" disabled={busy} onClick={() => save({ enabled: !on }, (s) => (s.enabled ? "Turned on." : "Turned off."))} />
       </div>
-
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 14 }}>
-        <label htmlFor="fb-wait" style={{ fontSize: 12, color: C.muted }}>Wait</label>
-        <select id="fb-wait" value={settings.wait_minutes} disabled={busy}
-          onChange={(e) => save({ wait_minutes: Number(e.target.value) }, () => "Saved.")}
-          style={{ border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 10px", background: C.card, color: C.ink, fontSize: 16 }}>
+      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[#5B6475]">
+        <label htmlFor="fb-wait">Send after</label>
+        <select id="fb-wait" value={settings.wait_minutes} disabled={busy} onChange={(e) => save({ wait_minutes: Number(e.target.value) }, () => "Saved.")}
+          className="h-10 rounded-xl border border-[#E3E8F0] bg-white px-3 text-base text-[#0F172A] sm:text-sm">
           {WAITS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
         </select>
-        {sample && (
-          <button onClick={() => setPreview(sample)} style={btn()}>
-            <Eye size={14} /> See the email
-          </button>
-        )}
+        {sample && <Button icon={Eye} onClick={() => setPreview(sample)}>See the email</Button>}
+        <span>This week: {data.totals?.emailed || 0} emailed, {data.totals?.paid_after_email || 0} booked after it</span>
+        {note?.text && <span role="status" className={`font-medium ${note.ok ? "text-[#15803D]" : "text-[#B42318]"}`}>{note.text}</span>}
       </div>
-
-      <p style={{ margin: "12px 0 0", fontSize: 12, color: C.muted, lineHeight: 1.6 }}>
-        This week: <strong style={{ color: C.ink }}>{data.totals?.emailed || 0}</strong> emailed ·{" "}
-        <strong style={{ color: C.green }}>{data.totals?.paid_after_email || 0}</strong> booked after the email.
-        {" "}Each person gets it once per trip date, with a link back to that date. Nobody is emailed if they paid since, the trip is full or has started.
-      </p>
-      {note?.text && <p role="status" style={{ margin: "8px 0 0", fontSize: 12, fontWeight: 600, color: note.ok ? C.green : C.red }}>{note.text}</p>}
-
       {preview && <PreviewDialog bookingId={preview.booking_id} onClose={() => setPreview(null)} />}
     </section>
   );

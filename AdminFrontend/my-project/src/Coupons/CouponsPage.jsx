@@ -215,7 +215,7 @@ export default function CouponsPage() {
             <div role="tablist" className="cp-tabs" style={{ display: "flex", gap: 6 }}>
               {TABS.map(([id, label]) => (
                 <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-                  style={{ border: `1px solid ${tab === id ? C.navy : C.border}`, background: tab === id ? C.navy : C.card, color: tab === id ? C.cream : C.ink, borderRadius: 999, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
+                  style={{ border: `1px solid ${tab === id ? C.navy : C.border}`, background: tab === id ? "var(--bk-primary)" : C.card, color: tab === id ? C.cream : C.ink, borderRadius: 999, padding: "8px 14px", fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
                   {label} {counts[id]}
                 </button>
               ))}

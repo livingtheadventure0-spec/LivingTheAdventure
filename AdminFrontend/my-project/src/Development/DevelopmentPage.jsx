@@ -81,7 +81,7 @@ export default function DevelopmentPage() {
         <div role="tablist" aria-label="What to edit" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 16 }}>
           {[["services", "Services"], ["attractions", "Park attractions"], ["page", "Top of the page"]].map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setParams(id === "services" ? {} : { tab: id }, { replace: true })}
-              style={{ border: `1px solid ${tab === id ? C.navy : C.border}`, background: tab === id ? C.navy : C.card, color: tab === id ? "var(--bk-cream)" : C.ink, borderRadius: 999, padding: "9px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+              style={{ border: `1px solid ${tab === id ? C.navy : C.border}`, background: tab === id ? "var(--bk-primary)" : C.card, color: tab === id ? "var(--bk-cream)" : C.ink, borderRadius: 999, padding: "9px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
               {label}{data && id !== "page" ? ` (${data[id].length})` : ""}
             </button>
           ))}

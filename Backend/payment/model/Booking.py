@@ -127,6 +127,10 @@ class Booking(Base):
     review_requested_at = Column(DateTime(timezone=False), nullable=True)
     # "Finish your booking" email (see finish_booking/): when it went out
     finish_reminded_at = Column(DateTime(timezone=False), nullable=True)
+    # Unpaid follow-up page: "CONTACTED" / "HIDDEN", when and by whom
+    followup_status = Column(String, nullable=True)
+    followup_at = Column(DateTime(timezone=False), nullable=True)
+    followup_by = Column(String, nullable=True)
     # WhatsApp confirmation (see whatsapp/): when tried, and "SENT" or the problem
     whatsapp_sent_at = Column(DateTime(timezone=False), nullable=True)
     whatsapp_status = Column(String, nullable=True)

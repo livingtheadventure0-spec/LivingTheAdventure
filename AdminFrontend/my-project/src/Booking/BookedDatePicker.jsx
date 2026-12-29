@@ -4,7 +4,7 @@ import { addDays, bookedDay, dayText, todayIST } from "./bookingFilters";
 
 const css = `
 .bf-booked{position:relative}
-.bf-booked>.bf-open{box-sizing:border-box;width:100%;min-width:0;height:44px;border:1px solid var(--bk-border);border-radius:10px;background:var(--bk-card);color:var(--bk-ink);font:inherit;font-size:14px;text-align:left;padding:0 34px 0 38px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bf-booked>.bf-open{box-sizing:border-box;width:100%;min-width:0;height:44px;border:1px solid var(--bk-border);border-radius:12px;background:var(--bk-card);color:var(--bk-ink);font:inherit;font-size:14px;text-align:left;padding:0 34px 0 38px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bf-booked.is-on>.bf-open{border-color:var(--bk-blue);background:var(--bk-blue-bg);font-weight:600}
 .bf-pop{position:absolute;z-index:30;scroll-margin:12px;top:calc(100% + 6px);left:0;width:max(100%,340px);max-width:calc(100vw - 32px);box-sizing:border-box;padding:14px;border:1px solid var(--bk-border);border-radius:14px;background:var(--bk-card);color:var(--bk-ink);box-shadow:0 18px 44px rgba(15,23,42,.22)}
 .bf-quick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding-bottom:12px;margin-bottom:10px;border-bottom:1px solid var(--bk-border)}
@@ -21,9 +21,9 @@ const css = `
 .bf-day.is-empty{color:var(--bk-muted)}
 .bf-day.is-today{box-shadow:inset 0 0 0 1px var(--bk-blue)}
 .bf-day.is-between{background:var(--bk-blue-bg);border-radius:0}
-.bf-day.is-end,.bf-day.is-end small{background:#1E4FB4;color:#fff;font-weight:700}
+.bf-day.is-end,.bf-day.is-end small{background:var(--bk-primary);color:#fff;font-weight:700}
 .bf-help{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:13px;color:var(--bk-muted)}
-.bf-done{flex:none;min-height:40px;padding:0 18px;border:0;border-radius:999px;background:#1E4FB4;color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.bf-done{flex:none;min-height:40px;padding:0 18px;border:0;border-radius:12px;background:var(--bk-primary);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 @media(max-width:700px){.bf-booked{flex-basis:100%}.bf-pop{width:100%}}
 `;
 

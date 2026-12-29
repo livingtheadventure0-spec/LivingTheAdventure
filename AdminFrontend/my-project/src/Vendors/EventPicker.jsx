@@ -62,7 +62,7 @@ export default function EventPicker({ events, chosen, clientName, open, onOpen, 
           const on = filter === id;
           return (
             <button key={id} type="button" aria-pressed={on} onClick={() => setFilter(id)}
-              style={{ border: `1px solid ${on ? C.navy : C.border}`, background: on ? C.navy : C.card, color: on ? "var(--bk-cream)" : C.ink, borderRadius: 999, padding: "8px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
+              style={{ border: `1px solid ${on ? C.navy : C.border}`, background: on ? "var(--bk-primary)" : C.card, color: on ? "var(--bk-cream)" : C.ink, borderRadius: 999, padding: "8px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
               {label} ({found.filter(test).length})
             </button>
           );

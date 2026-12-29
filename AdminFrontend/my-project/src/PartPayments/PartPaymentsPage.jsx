@@ -1,33 +1,27 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Check, CircleDollarSign, Clock, Mail, MessageCircle, Phone, RefreshCw, Search, Send, SlidersHorizontal, Wallet } from "lucide-react";
+import { Check, Mail, MessageCircle, Phone, SlidersHorizontal } from "lucide-react";
 import API from "../api";
-import Navbar from "../components/Navbar/NavBar";
 import { Dialog } from "../components/AdminDialog";
 import { btn, errorText, inputStyle, labelStyle } from "../components/adminUi";
+import { whatsappLink } from "../components/contact";
+import { Button, Figures, Loading, Nothing, Page, Problem, SearchBox, Switch, Tabs, Tag } from "../components/page";
+import { Meter } from "../Dashboard/parts";
+import useLoad from "../hooks/useLoad";
 
 /**
  * Pay part now, rest later.
- * Top: the on/off switch, the advance per person, and when the rest is due.
- * Below: customers who still owe the balance (call, WhatsApp, email a
- * reminder, or mark it paid if they paid by cash / UPI).
+ * First the customers who still owe the balance (WhatsApp, call, email a
+ * reminder, or mark it paid if they paid by cash / UPI), then the website
+ * switch with its amounts, then the same choice for single events.
  * Backend: Backend/part_payment/api.py
  */
 
-const C = {
-  cream: "var(--bk-cream)", card: "var(--bk-card)", navy: "var(--bk-navy)", ink: "var(--bk-ink)",
-  border: "var(--bk-border)", muted: "var(--bk-muted)", soft: "var(--bk-soft)", track: "var(--bk-track)",
-  green: "var(--bk-green)", greenBg: "var(--bk-green-bg)", amber: "var(--bk-amber)", amberBg: "var(--bk-amber-bg)",
-  red: "var(--bk-red)", redBg: "var(--bk-red-bg)", redBorder: "var(--bk-red-border)", blue: "var(--bk-blue)", blueBg: "var(--bk-blue-bg)",
-};
-
+const C = { ink: "var(--bk-ink)", border: "var(--bk-border)", muted: "var(--bk-muted)", navy: "var(--bk-navy)", card: "var(--bk-card)", red: "var(--bk-red)", blueBg: "var(--bk-blue-bg)" };
 const money = (v) => `₹${Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 const people = (n) => `${n} ${n === 1 ? "person" : "people"}`;
-const waNumber = (phone) => {
-  const d = String(phone || "").replace(/\D/g, "").replace(/^0+/, "");
-  return d.length === 10 ? `91${d}` : d;
-};
 const METHODS = [["UPI", "UPI"], ["CASH", "Cash"], ["BANK_TRANSFER", "Bank transfer"], ["OTHER", "Other"]];
+const loadDue = () => API.get("/part-payment/admin/due").then((r) => r.data);
 
 function day(value, opts = { weekday: "short", day: "numeric", month: "short" }) {
   if (!value) return "";
@@ -41,143 +35,77 @@ function daysUntil(isoDate, today) {
 }
 
 function dueLabel(item, today) {
-  if (!item.balance_due_by) return { text: "No due date", color: C.muted, bg: C.track };
+  if (!item.balance_due_by) return { text: "No due date", tone: "grey" };
   const n = daysUntil(item.balance_due_by, today);
-  if (n < 0) return { text: `Overdue ${-n} ${-n === 1 ? "day" : "days"}`, color: C.red, bg: C.redBg };
-  if (n === 0) return { text: "Due today", color: C.red, bg: C.redBg };
-  if (n <= 3) return { text: `Due in ${n} ${n === 1 ? "day" : "days"}`, color: C.amber, bg: C.amberBg };
-  return { text: `Due ${day(item.balance_due_by)}`, color: C.blue, bg: C.blueBg };
+  if (n < 0) return { text: `Overdue ${-n} ${-n === 1 ? "day" : "days"}`, tone: "red" };
+  if (n === 0) return { text: "Due today", tone: "red" };
+  if (n <= 3) return { text: `Due in ${n} ${n === 1 ? "day" : "days"}`, tone: "amber" };
+  return { text: `Due ${day(item.balance_due_by)}`, tone: "blue" };
 }
 
+const BOX = "rounded-2xl border border-[#E3E8F0] bg-white";
+const H2 = "text-base font-semibold text-[#0F172A]";
+
 export default function PartPaymentsPage() {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
+  const { data, loading, error, reload, setData } = useLoad(loadDue, "Couldn't load part payments.");
   const [paying, setPaying] = useState(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    API.get("/part-payment/admin/due")
-      .then(({ data: d }) => { if (!cancelled) { setData(d); setError(""); } })
-      .catch((err) => { if (!cancelled) setError(errorText(err, "Couldn't load part payments.")); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [reloadKey]);
-
-  const reload = () => { setLoading(true); setReloadKey((k) => k + 1); };
-  const due = data?.due || [];
-  const paid = data?.paid || [];
   const counts = data?.counts || {};
 
   return (
-    <div style={{ background: C.cream, minHeight: "100vh", fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", color: C.ink }}>
-      <Navbar />
-      <main style={{ padding: "clamp(16px, 3vw, 42px)", maxWidth: 1100, margin: "0 auto" }}>
-        <style>{`
-          .pp-btn:active { transform: scale(.97) }
-          .pp-spin { animation: pp-spin 1s linear infinite }
-          @keyframes pp-spin { to { transform: rotate(360deg) } }
-          .pp-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 12px; align-items: end }
-          .pp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
-          .pp-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; gap: 14px; align-items: center }
-          @media (max-width: 760px) {
-            .pp-fields { grid-template-columns: 1fr 1fr }
-            .pp-fields > .pp-save { grid-column: 1 / -1 }
-            .pp-row { grid-template-columns: 1fr }
-            .pp-actions { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) }
-            .pp-actions > * { justify-content: center }
-          }
-          .pp-ev-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center }
-          .pp-ev-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center }
-          .pp-seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--bk-track); gap: 2px }
-          .pp-seg button { border: 0; background: transparent; color: var(--bk-muted); font-size: 12px; font-weight: 700; padding: 7px 11px; border-radius: 8px; cursor: pointer; white-space: nowrap }
-          .pp-seg button[aria-selected="true"], .pp-seg button[aria-checked="true"] { background: var(--bk-card); color: var(--bk-navy); box-shadow: 0 1px 2px rgba(15,23,42,.12) }
-          .pp-seg button[aria-checked="true"]:nth-child(2) { color: var(--bk-green) }
-          .pp-seg button:focus-visible { outline: 2px solid #1E4FB4; outline-offset: 1px }
-          .pp-seg button:disabled { cursor: wait }
-          .pp-seg-sm button { padding: 6px 10px }
-          @media (max-width: 760px) {
-            .pp-ev-tools { grid-template-columns: 1fr }
-            .pp-ev-tools .pp-seg { overflow-x: auto }
-            .pp-ev-row { grid-template-columns: 1fr; gap: 8px }
-            .pp-ev-row > :last-child { justify-content: flex-start !important }
-            .pp-price { text-align: left !important }
-          }
-          .pp-switch { position: relative; width: 52px; height: 30px; border-radius: 999px; border: 0; cursor: pointer; padding: 0; flex-shrink: 0; transition: background .2s }
-          .pp-switch span { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s }
-          .pp-switch[aria-checked="true"] span { transform: translateX(22px) }
-          .pp-switch:focus-visible { outline: 3px solid #1E4FB4; outline-offset: 2px }
-        `}</style>
+    <Page narrow title="Part payments" text="Customers can book with an advance and pay the rest before the trip. Their seats are confirmed once the advance is paid." onRefresh={reload} loading={loading}>
+      <Problem>{error}</Problem>
+      <Figures loading={!data} items={[
+        { label: "Still to collect", value: money(counts.outstanding) },
+        { label: "Customers who owe", value: counts.due || 0 },
+        { label: "Overdue", value: counts.overdue || 0, tone: counts.overdue ? "text-[#B42318]" : undefined },
+      ]} />
+      {!data ? loading && <Loading rows={3} /> : (
+        <div className="space-y-5">
+          <section aria-label="Balance still to pay">
+            <h2 className={`mb-3 ${H2}`}>Balance still to pay</h2>
+            {data.due.length === 0 ? (
+              <Nothing title="Nobody owes a balance">{data.settings.enabled ? "Customers who pay an advance show here until they pay the rest." : "Turn on part payment below to let customers book with an advance."}</Nothing>
+            ) : <ul className={`divide-y divide-[#E3E8F0] ${BOX}`}>{data.due.map((item) => <DueRow key={item.booking_id} item={item} today={data.today} onMarkPaid={() => setPaying(item)} onReminded={reload} />)}</ul>}
+          </section>
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 12, marginBottom: 18 }}>
-          <div style={{ minWidth: 0 }}>
-            <h1 style={{ fontSize: "clamp(26px,4vw,38px)", margin: 0, fontWeight: 600 }}>Part payments</h1>
-            <p style={{ color: C.muted, margin: "8px 0 0", fontSize: 13, lineHeight: 1.5, maxWidth: 640 }}>
-              Let customers book with a small advance and pay the rest before the trip. Their seats are confirmed as soon as the advance is paid.
-            </p>
-          </div>
-          <button className="pp-btn" onClick={reload} disabled={loading} style={btn()} aria-label="Refresh">
-            <RefreshCw size={15} className={loading ? "pp-spin" : undefined} />
-          </button>
-        </div>
+          <SettingsCard initial={data.settings} onSaved={(settings) => setData((d) => ({ ...d, settings }))} />
+          <EventOverrides siteKey={JSON.stringify(data.settings)} />
 
-        {error && <div style={{ padding: 14, marginBottom: 16, background: C.redBg, border: `1px solid ${C.redBorder}`, borderRadius: 10, color: C.red, fontSize: 13 }}>{error}</div>}
-
-        {data && <SettingsCard initial={data.settings} onSaved={(settings) => setData((d) => ({ ...d, settings }))} />}
-
-        {data && <EventOverrides siteKey={JSON.stringify(data.settings)} />}
-
-        {data && (
-          <>
-            <div className="pp-stats" style={{ margin: "18px 0 16px" }}>
-              <Stat icon={Clock} label="Waiting to pay" value={counts.due || 0} />
-              <Stat icon={AlertTriangle} label="Overdue" value={counts.overdue || 0} tone={counts.overdue ? C.red : undefined} />
-              <Stat icon={CircleDollarSign} label="To collect" value={money(counts.outstanding)} />
-            </div>
-
-            <h2 style={{ fontSize: 16, margin: "0 0 10px", fontWeight: 700 }}>Balance still to pay</h2>
-            {due.length === 0 ? (
-              <Empty>
-                {data.settings.enabled
-                  ? "Nobody owes a balance right now. Customers who pay part now will show up here until they pay the rest."
-                  : "Nobody owes a balance. Turn on part payment above to let customers book with an advance."}
-              </Empty>
-            ) : (
-              <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, overflow: "hidden" }}>
-                {due.map((item, i) => (
-                  <DueRow key={item.booking_id} item={item} today={data.today} first={i === 0} onMarkPaid={() => setPaying(item)} onReminded={reload} />
+          {data.paid.length > 0 && (
+            <section aria-label="Paid in full recently">
+              <h2 className={`mb-3 ${H2}`}>Paid in full recently</h2>
+              <ul className={`divide-y divide-[#E3E8F0] ${BOX}`}>
+                {data.paid.map((item) => (
+                  <li key={item.booking_id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm sm:px-5">
+                    <span className="min-w-0">
+                      <Link to={`/admin/users/${item.user_id}`} className="font-semibold text-[#0F172A] hover:underline">{item.name || item.phone || "Customer"}</Link>
+                      <span className="block text-[#5B6475]">{item.event_title} · {day(item.start_datetime)}</span>
+                    </span>
+                    <span className="text-[#5B6475]"><span className="font-medium text-[#15803D]">{money(item.balance_amount)} paid</span> · {item.balance_method === "ONLINE" ? "online" : (METHODS.find(([k]) => k === item.balance_method)?.[1] || "offline").toLowerCase()} · {day(item.balance_paid_at)}</span>
+                  </li>
                 ))}
-              </div>
-            )}
-
-            {paid.length > 0 && (
-              <>
-                <h2 style={{ fontSize: 16, margin: "26px 0 10px", fontWeight: 700 }}>Paid in full recently</h2>
-                <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, overflow: "hidden" }}>
-                  {paid.map((item, i) => (
-                    <div key={item.booking_id} style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", padding: "12px 16px", borderTop: i ? `1px solid ${C.border}` : 0 }}>
-                      <div style={{ minWidth: 0 }}>
-                        <Link to={`/admin/users/${item.user_id}`} style={{ color: C.blue, fontWeight: 700, fontSize: 14 }}>{item.name || item.phone || "Customer"}</Link>
-                        <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{item.event_title} · {day(item.start_datetime)}</div>
-                      </div>
-                      <div style={{ fontSize: 12, color: C.muted, textAlign: "right" }}>
-                        <span style={{ fontWeight: 700, color: C.green }}>{money(item.balance_amount)} paid</span>
-                        {" "}· {item.balance_method === "ONLINE" ? "online" : (METHODS.find(([k]) => k === item.balance_method)?.[1] || "offline").toLowerCase()} · {day(item.balance_paid_at)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </>
-        )}
-
-        {loading && !data && <Empty>Loading…</Empty>}
-        {paying && <MarkPaidDialog item={paying} onClose={() => setPaying(null)} onDone={() => { setPaying(null); reload(); }} />}
-      </main>
-    </div>
+              </ul>
+            </section>
+          )}
+        </div>
+      )}
+      {paying && <MarkPaidDialog item={paying} onClose={() => setPaying(null)} onDone={() => { setPaying(null); reload(); }} />}
+    </Page>
   );
+}
+
+function Amount({ id, label, value, onChange, ...rest }) {
+  return (
+    <label htmlFor={id} className="block min-w-0">
+      <span className="mb-1.5 block text-sm text-[#5B6475]">{label}</span>
+      <input id={id} type="number" inputMode="numeric" value={value} onChange={(e) => onChange(e.target.value)} {...rest}
+        className="h-11 w-full rounded-xl border border-[#E3E8F0] bg-white px-3 text-base text-[#0F172A] outline-none focus:border-[#1E4FB4]" />
+    </label>
+  );
+}
+
+function Note({ note }) {
+  return note?.text ? <p role="status" className={`mt-2 text-sm font-medium ${note.ok ? "text-[#15803D]" : "text-[#B42318]"}`}>{note.text}</p> : null;
 }
 
 function SettingsCard({ initial, onSaved }) {
@@ -211,51 +139,24 @@ function SettingsCard({ initial, onSaved }) {
   const ex = Number(advance) > 0 ? Number(advance) * 2 : 0;
 
   return (
-    <section style={{ background: C.card, border: `1px solid ${enabled ? C.blue : C.border}`, borderRadius: 14, padding: 18 }} aria-labelledby="pp-switch-label">
-      <div style={{ display: "flex", gap: 14, alignItems: "center", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", gap: 12, alignItems: "center", minWidth: 0 }}>
-          <span style={{ width: 40, height: 40, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", background: enabled ? C.blueBg : C.track, color: enabled ? C.blue : C.muted, flexShrink: 0 }}>
-            <Wallet size={20} />
-          </span>
-          <div style={{ minWidth: 0 }}>
-            <div id="pp-switch-label" style={{ fontSize: 15, fontWeight: 700 }}>Pay part now, rest later</div>
-            <div style={{ fontSize: 12, color: enabled ? C.green : C.muted, fontWeight: 600, marginTop: 2 }}>
-              {enabled ? "On: customers can choose at checkout" : "Off: everyone pays in full"}
-            </div>
-          </div>
+    <section className={`p-5 ${BOX}`} aria-labelledby="pp-switch-label">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 id="pp-switch-label" className={H2}>Pay part now, rest later</h2>
+          <p className="mt-0.5 text-sm text-[#5B6475]">{enabled ? "On: customers can choose it at checkout." : "Off: everyone pays in full."}</p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
-          aria-labelledby="pp-switch-label"
-          disabled={busy}
-          onClick={() => save({ enabled: !enabled })}
-          className="pp-switch"
-          style={{ background: enabled ? "#0F3D91" : "#B8C2D3", opacity: busy ? 0.6 : 1 }}
-        >
-          <span />
-        </button>
+        <Switch on={enabled} aria-labelledby="pp-switch-label" disabled={busy} onClick={() => save({ enabled: !enabled })} />
       </div>
-
-      <div className="pp-fields" style={{ marginTop: 18, paddingTop: 16, borderTop: `1px solid ${C.border}` }}>
-        <div>
-          <label style={labelStyle} htmlFor="pp-advance">Advance per person (₹)</label>
-          <input id="pp-advance" type="number" inputMode="numeric" min={100} step={100} value={advance} onChange={(e) => { setAdvance(e.target.value); setNote(null); }} style={{ ...inputStyle, fontSize: 16 }} />
-        </div>
-        <div>
-          <label style={labelStyle} htmlFor="pp-days">Rest due (days before trip)</label>
-          <input id="pp-days" type="number" inputMode="numeric" min={1} max={60} value={days} onChange={(e) => { setDays(e.target.value); setNote(null); }} style={{ ...inputStyle, fontSize: 16 }} />
-        </div>
-        <button className="pp-btn pp-save" onClick={() => save()} disabled={busy || !changed} style={{ ...btn(changed ? "primary" : undefined), padding: "11px 16px", justifyContent: "center", opacity: changed ? 1 : 0.6 }}>
-          <Check size={14} /> {busy ? "Saving…" : "Save"}
-        </button>
+      <div className="mt-4 grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+        <Amount id="pp-advance" label="Advance per person (₹)" min={100} step={100} value={advance} onChange={(v) => { setAdvance(v); setNote(null); }} />
+        <Amount id="pp-days" label="Rest due, days before trip" min={1} max={60} value={days} onChange={(v) => { setDays(v); setNote(null); }} />
+        <Button kind="primary" icon={Check} className="col-span-2 h-11 sm:col-span-1" onClick={() => save()} disabled={busy || !changed}>{busy ? "Saving…" : "Save"}</Button>
       </div>
-      <p style={{ margin: "12px 0 0", fontSize: 12, color: C.muted, lineHeight: 1.6 }}>
-        Example: 2 people pay {money(ex)} when they book, and the rest by {Number(days) || "?"} days before the trip.
+      <p className="mt-3 text-sm leading-relaxed text-[#5B6475]">
+        Example: 2 people pay {money(ex)} when they book, and the rest {Number(days) || "?"} days before the trip.
         It isn't offered when the trip is too close for that, or when the advance would be almost the full price.
       </p>
-      {note?.text && <p role="status" style={{ margin: "10px 0 0", fontSize: 12, fontWeight: 600, color: note.ok ? C.green : C.red }}>{note.text}</p>}
+      <Note note={note} />
     </section>
   );
 }
@@ -268,7 +169,7 @@ const EVENT_FILTERS = [
   ["custom", "Own setting"],
 ];
 const MODE_OPTIONS = [
-  ["default", "Website"],
+  ["default", "Same as website"],
   ["on", "On"],
   ["off", "Off"],
 ];
@@ -310,63 +211,18 @@ function EventOverrides({ siteKey }) {
   const visible = showAll || q ? shown : shown.slice(0, PAGE);
 
   return (
-    <section style={{ marginTop: 12, background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 18 }} aria-labelledby="pp-events-title">
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "baseline", justifyContent: "space-between" }}>
-        <div>
-          <div id="pp-events-title" style={{ fontSize: 15, fontWeight: 700 }}>Part payment by event</div>
-          <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>
-            “Website” follows the switch above. Pick On or Off to change it for one event only.
-          </div>
-        </div>
-        {rows && (
-          <div style={{ fontSize: 12, color: C.muted }}>
-            <b style={{ color: C.green }}>{counts.on} on</b> · {counts.off} off · {counts.custom} with own setting
-          </div>
-        )}
-      </div>
+    <section className={`p-5 ${BOX}`} aria-labelledby="pp-events-title">
+      <h2 id="pp-events-title" className={H2}>Part payment for one event</h2>
+      <p className="mt-0.5 text-sm text-[#5B6475]">"Same as website" follows the switch above. Pick On or Off to change it for one event only.</p>
+      <SearchBox className="mt-4" value={query} onChange={setQuery} placeholder="Search events" label="Search events" />
+      <Tabs className="mt-3" value={filter} onChange={(key) => { setFilter(key); setShowAll(false); }} items={EVENT_FILTERS.map(([id, label]) => ({ id, label, count: rows ? counts[id] : null }))} />
+      {error && <p role="alert" className="mt-3 text-sm text-[#B42318]">{error}</p>}
 
-      <div className="pp-ev-tools" style={{ marginTop: 14 }}>
-        <div style={{ position: "relative" }}>
-          <Search size={15} style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", color: C.muted }} aria-hidden="true" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search events"
-            aria-label="Search events"
-            style={{ ...inputStyle, paddingLeft: 32, fontSize: 14 }}
-          />
-        </div>
-        <div className="pp-seg" role="tablist" aria-label="Show">
-          {EVENT_FILTERS.map(([key, label]) => (
-            <button key={key} type="button" role="tab" aria-selected={filter === key} onClick={() => { setFilter(key); setShowAll(false); }}>
-              {label} <span style={{ opacity: 0.65 }}>{counts[key] ?? ""}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      {rows === null ? <div className="mt-4"><Loading rows={3} /></div> : shown.length === 0 ? (
+        <p className="mt-4 rounded-xl bg-[#F8FAFD] px-4 py-6 text-center text-sm text-[#5B6475]">{all.length === 0 ? "No events yet." : "No events match."}</p>
+      ) : <ul className="mt-3 divide-y divide-[#E3E8F0]">{visible.map((row) => <EventPayRow key={row.event_id} row={row} site={site} onSaved={replace} />)}</ul>}
 
-      {error && <div style={{ marginTop: 12, fontSize: 12, color: C.red }}>{error}</div>}
-
-      {rows === null ? (
-        <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
-          {[0, 1, 2].map((i) => <div key={i} style={{ height: 58, borderRadius: 10, background: C.track, opacity: 0.6 }} />)}
-        </div>
-      ) : shown.length === 0 ? (
-        <div style={{ marginTop: 14, padding: "18px 12px", textAlign: "center", fontSize: 13, color: C.muted, border: `1px dashed ${C.border}`, borderRadius: 10 }}>
-          {all.length === 0 ? "No events yet." : "No events match."}
-        </div>
-      ) : (
-        <ul style={{ listStyle: "none", margin: "12px 0 0", padding: 0, display: "grid", gap: 8 }}>
-          {visible.map((row) => <EventPayRow key={row.event_id} row={row} site={site} onSaved={replace} />)}
-        </ul>
-      )}
-
-      {!q && shown.length > PAGE && (
-        <button type="button" className="pp-btn" onClick={() => setShowAll((v) => !v)} style={{ ...btn(), marginTop: 10 }}>
-          {showAll ? "Show fewer" : `Show all ${shown.length} events`}
-        </button>
-      )}
+      {!q && shown.length > PAGE && <Button className="mt-3" onClick={() => setShowAll((v) => !v)}>{showAll ? "Show fewer" : `Show all ${shown.length} events`}</Button>}
     </section>
   );
 }
@@ -382,25 +238,16 @@ function PriceSplit({ row, advance, days, enabled, inline }) {
   const later = from ? from - advance : 0;
 
   if (inline) {
-    if (tooHigh) return <b style={{ color: C.amber }}>advance is almost the full price, so customers pay in full</b>;
-    return <b style={{ color: C.ink }}>{money(advance)} now + {money(later)}{from !== to ? "+" : ""} later ({days} days before)</b>;
+    if (tooHigh) return <b className="font-medium text-[#B45309]">the advance is almost the full price, so customers pay in full</b>;
+    return <b className="font-medium text-[#0F172A]">{money(advance)} now + {money(later)}{from !== to ? "+" : ""} later ({days} days before)</b>;
   }
-
   return (
-    <div style={{ textAlign: "right", whiteSpace: "nowrap", lineHeight: 1.35 }} className="pp-price">
-      <div style={{ fontSize: 13, fontWeight: 700, color: C.ink }}>
-        {price ? <>{price}<span style={{ fontSize: 11, fontWeight: 600, color: C.muted }}> /person</span></> : <span style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>No price yet</span>}
-      </div>
-      <div style={{ fontSize: 12, fontWeight: 700, color: !enabled ? C.muted : tooHigh ? C.amber : C.green }}>
-        {!enabled
-          ? "Pays in full"
-          : tooHigh
-            ? "Advance too high: pays in full"
-            : from
-              ? `${money(advance)} now · ${money(later)}${from !== to ? "+" : ""} later`
-              : `${money(advance)} now · rest ${days}d before`}
-      </div>
-    </div>
+    <p className="text-sm text-[#5B6475] sm:text-right">
+      <span className="block font-medium tabular-nums text-[#0F172A]">{price ? `${price} per person` : "No price yet"}</span>
+      <span className={!enabled ? "" : tooHigh ? "text-[#B45309]" : "text-[#15803D]"}>
+        {!enabled ? "Pays in full" : tooHigh ? "Advance too high: pays in full" : from ? `${money(advance)} now, ${money(later)}${from !== to ? "+" : ""} later` : `${money(advance)} now, rest ${days} days before`}
+      </span>
+    </p>
   );
 }
 
@@ -454,81 +301,44 @@ function EventPayRow({ row, site, onSaved }) {
   ].filter(Boolean).join(" · ");
 
   return (
-    <li style={{ border: `1px solid ${eff.enabled ? C.blue : C.border}`, borderRadius: 12, padding: "10px 12px", background: eff.enabled ? C.blueBg : C.card, opacity: busy ? 0.7 : 1, transition: "background .15s, border-color .15s" }}>
-      <div className="pp-ev-row">
-        <div style={{ minWidth: 0 }}>
-          <Link to={`/admin/events/${row.event_id}`} style={{ color: "inherit", fontSize: 14, fontWeight: 700, textDecoration: "none", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={row.title}>
-            {row.title}
-          </Link>
-          <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{meta}</div>
+    <li className={`py-3.5 ${busy ? "opacity-60" : ""}`}>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center lg:grid-cols-[minmax(0,1fr)_auto_auto]">
+        <div className="min-w-0">
+          <Link to={`/admin/events/${row.event_id}`} className="block break-words text-sm font-semibold text-[#0F172A] hover:underline">{row.title}</Link>
+          <p className="mt-0.5 text-sm text-[#5B6475]">{meta}</p>
         </div>
-
         <PriceSplit row={row} advance={eff.advance_per_person} days={eff.due_days_before} enabled={eff.enabled} />
-
-        <div style={{ display: "flex", gap: 6, alignItems: "center", justifyContent: "flex-end" }}>
-          <div className="pp-seg pp-seg-sm" role="radiogroup" aria-label={`Part payment for ${row.title}`}>
+        <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-1">
+          <div role="radiogroup" aria-label={`Part payment for ${row.title}`} className="inline-flex rounded-xl bg-[#EEF2F6] p-1">
             {MODE_OPTIONS.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="radio"
-                aria-checked={row.mode === key}
-                disabled={busy}
+              <button key={key} type="button" role="radio" aria-checked={row.mode === key} disabled={busy}
                 onClick={() => row.mode !== key && send({ mode: key }, key === "default" ? "Following the website switch." : key === "on" ? "On for this event." : "Off for this event.")}
-              >
-                {label}
-              </button>
+                className={`h-9 whitespace-nowrap rounded-lg px-3 text-sm font-medium ${row.mode === key ? "bg-white text-[#0F3D91]" : "text-[#5B6475] hover:text-[#0F172A]"}`}>{label}</button>
             ))}
           </div>
-          <button
-            type="button"
-            className="pp-btn"
-            onClick={() => { setOpen((v) => !v); setNote(null); }}
-            aria-expanded={open}
-            aria-label={`Change amounts for ${row.title}`}
-            title="Change advance and due days"
-            style={{ ...btn(), padding: 8, opacity: row.mode === "off" ? 0.4 : 1 }}
-            disabled={row.mode === "off"}
-          >
-            <SlidersHorizontal size={14} />
-          </button>
+          <Button icon={SlidersHorizontal} aria-expanded={open} aria-label={`Change amounts for ${row.title}`} title="Change advance and due days" disabled={row.mode === "off"} onClick={() => { setOpen((v) => !v); setNote(null); }} />
         </div>
       </div>
-
       {open && row.mode !== "off" && (
-        <div className="pp-fields" style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${C.border}` }}>
-          <div>
-            <label style={labelStyle} htmlFor={`pp-adv-${row.event_id}`}>Advance per person (₹)</label>
-            <input id={`pp-adv-${row.event_id}`} type="number" inputMode="numeric" min={100} step={100} value={advance} placeholder="Website amount" onChange={(e) => setAdvance(e.target.value)} style={{ ...inputStyle, fontSize: 16 }} />
+        <div className="mt-3 rounded-xl bg-[#F8FAFD] p-4">
+          <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+            <Amount id={`pp-adv-${row.event_id}`} label="Advance per person (₹)" min={100} step={100} value={advance} placeholder={`Website: ${site?.advance_per_person ?? ""}`} onChange={setAdvance} />
+            <Amount id={`pp-days-${row.event_id}`} label="Rest due, days before" min={1} max={60} value={days} placeholder={`Website: ${site?.due_days_before ?? ""}`} onChange={setDays} />
+            <Button kind="primary" icon={Check} className="col-span-2 h-11 sm:col-span-1" onClick={saveAmounts} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
           </div>
-          <div>
-            <label style={labelStyle} htmlFor={`pp-days-${row.event_id}`}>Rest due (days before)</label>
-            <input id={`pp-days-${row.event_id}`} type="number" inputMode="numeric" min={1} max={60} value={days} placeholder="Website days" onChange={(e) => setDays(e.target.value)} style={{ ...inputStyle, fontSize: 16 }} />
-          </div>
-          <button type="button" className="pp-btn pp-save" onClick={saveAmounts} disabled={busy} style={{ ...btn("primary"), padding: "11px 16px", justifyContent: "center" }}>
-            <Check size={14} /> {busy ? "Saving…" : "Save"}
-          </button>
+          {row.price_from && <p className="mt-3 text-sm text-[#5B6475]">With these amounts: <PriceSplit row={row} advance={Number(advance) || site?.advance_per_person || eff.advance_per_person} days={Number(days) || site?.due_days_before || eff.due_days_before} enabled inline /></p>}
         </div>
       )}
-
-      {open && row.mode !== "off" && row.price_from && (
-        <div style={{ marginTop: 8, fontSize: 12, color: C.muted }}>
-          With these amounts: <PriceSplit row={row} advance={Number(advance) || site?.advance_per_person || eff.advance_per_person} days={Number(days) || site?.due_days_before || eff.due_days_before} enabled inline />
-        </div>
-      )}
-
-      {note?.text && <div role="status" style={{ marginTop: 6, fontSize: 12, fontWeight: 600, color: note.ok ? C.green : C.red }}>{note.text}</div>}
+      <Note note={note} />
     </li>
   );
 }
 
-function DueRow({ item, today, first, onMarkPaid, onReminded }) {
+function DueRow({ item, today, onMarkPaid, onReminded }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
   const label = dueLabel(item, today);
-  const wa = waNumber(item.phone);
-  const waText = encodeURIComponent(`Hi ${(item.name || "").split(" ")[0] || "there"}, a reminder from Living The Adventure: the balance of ${money(item.balance_due)} for ${item.event_title} is due by ${day(item.balance_due_by)}. You can pay it from your profile at https://www.livingtheadventure.in/profile`);
-  const paidShare = Math.min(100, Math.round((Number(item.amount_paid || 0) / Number(item.final_amount || 1)) * 100));
+  const reminder = `Hi ${(item.name || "").split(" ")[0] || "there"}, a reminder from Living The Adventure: the balance of ${money(item.balance_due)} for ${item.event_title} is due by ${day(item.balance_due_by)}. You can pay it from your profile at https://www.livingtheadventure.in/profile`;
 
   const remind = async () => {
     setBusy(true);
@@ -545,36 +355,31 @@ function DueRow({ item, today, first, onMarkPaid, onReminded }) {
   };
 
   return (
-    <div className="pp-row" style={{ padding: "14px 16px", borderTop: first ? 0 : `1px solid ${C.border}` }}>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <Link to={`/admin/users/${item.user_id}`} style={{ color: C.blue, fontWeight: 700, fontSize: 14, overflowWrap: "anywhere" }}>{item.name || item.phone || "Customer"}</Link>
-          <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: label.bg, color: label.color }}>{label.text}</span>
+    <li className="p-4 sm:p-5">
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_14rem]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to={`/admin/users/${item.user_id}`} className="min-w-0 break-words font-semibold text-[#0F172A] hover:underline">{item.name || item.phone || "Customer"}</Link>
+            <Tag tone={label.tone}>{label.text}</Tag>
+          </div>
+          <p className="mt-1 break-words text-sm text-[#0F172A]">{item.event_title}</p>
+          <p className="mt-0.5 text-sm text-[#5B6475]">{day(item.start_datetime)} · {people(item.people)} · booking #{item.short_id}</p>
+          {item.reminded_at && <p className="mt-0.5 text-sm text-[#5B6475]">Reminder emailed {day(item.reminded_at, { day: "numeric", month: "short" })}</p>}
         </div>
-        <div style={{ fontSize: 12, color: C.muted, marginTop: 4, overflowWrap: "anywhere" }}>
-          {item.event_title} · {day(item.start_datetime)} · {people(item.people)} · #{item.short_id}
+        <div>
+          <p className="mb-2 text-base font-semibold tabular-nums text-[#0F172A]">{money(item.balance_due)} <span className="text-sm font-normal text-[#5B6475]">to pay</span></p>
+          <Meter part={Number(item.amount_paid || 0) / Number(item.final_amount || 1)} />
+          <p className="mt-1.5 text-sm text-[#5B6475]">Paid {money(item.amount_paid)} of {money(item.final_amount)}</p>
         </div>
-        {item.reminded_at && <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>Reminder emailed {day(item.reminded_at, { day: "numeric", month: "short" })}</div>}
       </div>
-
-      <div style={{ minWidth: 0 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12, color: C.muted }}>
-          <span>Paid {money(item.amount_paid)} of {money(item.final_amount)}</span>
-        </div>
-        <div style={{ height: 6, background: C.track, borderRadius: 99, overflow: "hidden", margin: "6px 0" }} aria-hidden="true">
-          <div style={{ width: `${paidShare}%`, height: "100%", background: "#0F3D91", borderRadius: 99 }} />
-        </div>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>{money(item.balance_due)} <span style={{ fontSize: 12, fontWeight: 500, color: C.muted }}>to pay</span></div>
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {item.phone && <Button kind="whatsapp" icon={MessageCircle} href={whatsappLink(item.phone, reminder)} target="_blank" rel="noreferrer">WhatsApp</Button>}
+        {item.phone && <Button icon={Phone} href={`tel:${item.phone}`}>Call</Button>}
+        {item.email && <Button icon={Mail} onClick={remind} disabled={busy} title={item.email}>{busy ? "Sending…" : "Email reminder"}</Button>}
+        <Button icon={Check} onClick={onMarkPaid}>Mark paid</Button>
       </div>
-
-      <div className="pp-actions" style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
-        {item.phone && <a href={`tel:${item.phone}`} className="pp-btn" style={{ ...btn(), textDecoration: "none" }} aria-label={`Call ${item.name || item.phone}`}><Phone size={14} /> Call</a>}
-        {wa && <a href={`https://wa.me/${wa}?text=${waText}`} target="_blank" rel="noreferrer" className="pp-btn" style={{ ...btn(), textDecoration: "none" }}><MessageCircle size={14} /> WhatsApp</a>}
-        {item.email && <button className="pp-btn" onClick={remind} disabled={busy} style={btn()} title={item.email}><Mail size={14} /> {busy ? "Sending…" : "Email"}</button>}
-        <button className="pp-btn" onClick={onMarkPaid} style={btn("primary")}><Check size={14} /> Mark paid</button>
-        {note && <p role="status" style={{ flexBasis: "100%", gridColumn: "1 / -1", margin: 0, fontSize: 12, fontWeight: 600, color: note.ok ? C.green : C.red, textAlign: "right" }}>{note.text}</p>}
-      </div>
-    </div>
+      <Note note={note} />
+    </li>
   );
 }
 
@@ -605,7 +410,7 @@ function MarkPaidDialog({ item, onClose, onDone }) {
       <div role="radiogroup" aria-label="How did they pay?" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginBottom: 14 }}>
         {METHODS.map(([key, text]) => (
           <button key={key} type="button" role="radio" aria-checked={method === key} onClick={() => setMethod(key)}
-            style={{ ...btn(), justifyContent: "center", padding: "10px 12px", fontSize: 13, borderColor: method === key ? "#0F3D91" : C.border, background: method === key ? C.blueBg : C.card, color: method === key ? C.navy : C.ink }}>
+            style={{ ...btn(), justifyContent: "center", borderColor: method === key ? "var(--bk-primary)" : C.border, background: method === key ? C.blueBg : C.card, color: method === key ? C.navy : C.ink }}>
             {text}
           </button>
         ))}
@@ -616,21 +421,8 @@ function MarkPaidDialog({ item, onClose, onDone }) {
       {error && <p style={{ fontSize: 12, color: C.red, margin: "12px 0 0" }}>{error}</p>}
       <div className="bk-dialog-footer" style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 8 }}>
         <button onClick={onClose} style={btn()}>Back</button>
-        <button onClick={submit} disabled={busy} style={btn("primary")}><Send size={14} /> {busy ? "Saving…" : `Mark ${money(item.balance_due)} paid`}</button>
+        <button onClick={submit} disabled={busy} style={btn("primary")}>{busy ? "Saving…" : `Mark ${money(item.balance_due)} paid`}</button>
       </div>
     </Dialog>
   );
-}
-
-function Stat({ icon: Icon, label, value, tone }) {
-  return (
-    <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: "12px 14px", minWidth: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, color: C.muted, fontSize: 12, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><Icon size={14} style={{ flexShrink: 0 }} /> {label}</div>
-      <div style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 700, marginTop: 4, fontVariantNumeric: "tabular-nums", color: tone, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</div>
-    </div>
-  );
-}
-
-function Empty({ children }) {
-  return <div style={{ padding: 32, textAlign: "center", color: C.muted, background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, fontSize: 13, lineHeight: 1.6 }}>{children}</div>;
 }

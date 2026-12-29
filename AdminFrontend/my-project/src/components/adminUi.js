@@ -11,13 +11,13 @@ export function errorText(err, fallback) {
   return detail || err?.message || fallback;
 }
 
-export const labelStyle = { display: "block", fontSize: 11, color: C.muted, marginBottom: 6, padding: 0 };
-export const inputStyle = { boxSizing: "border-box", width: "100%", border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 11px", background: C.card, color: C.ink, fontSize: 13 };
+export const labelStyle = { display: "block", fontSize: 12, color: C.muted, marginBottom: 6, padding: 0 };
+export const inputStyle = { boxSizing: "border-box", width: "100%", border: `1px solid ${C.border}`, borderRadius: 12, padding: "11px 12px", background: C.card, color: C.ink, fontSize: 13 };
 
 export function btn(kind) {
-  const base = { display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 12px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer", border: `1px solid ${C.border}`, background: C.card, color: C.navy };
+  const base = { display: "inline-flex", alignItems: "center", gap: 6, minHeight: 40, padding: "8px 14px", borderRadius: 12, fontSize: 13, fontWeight: 600, cursor: "pointer", border: `1px solid ${C.border}`, background: C.card, color: C.navy };
   if (kind === "danger") return { ...base, color: C.red, borderColor: C.redBorder, background: C.redBg };
   if (kind === "dangerSolid") return { ...base, color: "#fff", border: 0, background: "#c0392b" };
-  if (kind === "primary") return { ...base, color: "#fff", border: 0, background: "#0F3D91" };
+  if (kind === "primary") return { ...base, color: "#fff", border: 0, background: "var(--bk-primary)" };
   return base;
 }

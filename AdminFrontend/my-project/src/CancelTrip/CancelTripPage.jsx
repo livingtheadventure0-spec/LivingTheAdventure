@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowLeft, Ban, CalendarDays, Check, HandCoins, MessageCircle, Phone, RefreshCw } from "lucide-react";
+import { ArrowLeft, Ban, CalendarDays, Check, ChevronRight, HandCoins, MessageCircle, Phone } from "lucide-react";
 import API from "../api";
-import Navbar from "../components/Navbar/NavBar";
 import { Dialog } from "../components/AdminDialog";
 import { btn, errorText, inputStyle, labelStyle } from "../components/adminUi";
+import { whatsappLink } from "../components/contact";
+import { Button, Loading, Nothing, Page, Problem, SearchBox, Tabs, Tag } from "../components/page";
+import useLoad from "../hooks/useLoad";
 
 /**
  * Cancel a trip date (weather, too few people...). Step 1 asks why and stops new bookings.
@@ -15,12 +17,7 @@ import { btn, errorText, inputStyle, labelStyle } from "../components/adminUi";
  * Backend: Backend/trip_cancel/api.py
  */
 
-const C = {
-  cream: "var(--bk-cream)", card: "var(--bk-card)", navy: "var(--bk-navy)", ink: "var(--bk-ink)",
-  border: "var(--bk-border)", muted: "var(--bk-muted)", soft: "var(--bk-soft)",
-  green: "var(--bk-green)", greenBg: "var(--bk-green-bg)", amber: "var(--bk-amber)", amberBg: "var(--bk-amber-bg)",
-  red: "var(--bk-red)", redBg: "var(--bk-red-bg)", redBorder: "var(--bk-red-border)",
-};
+const C = { red: "var(--bk-red)" };
 
 const money = (value) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(Number(value || 0));
 const peopleText = (n) => `${n} ${n === 1 ? "person" : "people"}`;
@@ -38,170 +35,153 @@ const dateLabel = (d) => when(d.start_datetime) || (d.deleted ? "Deleted date" :
 const REASONS = ["Bad weather", "Too few people", "Guide not available", "No permission from the authorities"];
 const todayIST = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
-function Pill({ tone, children }) {
-  const [color, bg] = { red: [C.red, C.redBg], green: [C.green, C.greenBg], amber: [C.amber, C.amberBg] }[tone];
-  return <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: bg, color, whiteSpace: "nowrap" }}>{children}</span>;
+const TONES = { red: "bg-[#FDECEA] text-[#B42318]", green: "bg-[#E9F6EF] text-[#15803D]", amber: "bg-[#FEF4E6] text-[#B45309]" };
+function Notice({ tone = "red", children }) {
+  return <div role="status" className={`mb-5 rounded-xl px-4 py-3 text-sm leading-relaxed ${TONES[tone]}`}>{children}</div>;
 }
 
-function Notice({ tone = "red", children }) {
-  const [color, bg] = tone === "green" ? [C.green, C.greenBg] : tone === "amber" ? [C.amber, C.amberBg] : [C.red, C.redBg];
-  return <div role="status" style={{ padding: 14, margin: "0 0 16px", background: bg, borderRadius: 10, color, fontSize: 13, lineHeight: 1.5 }}>{children}</div>;
-}
+const CARD = "rounded-2xl border border-[#E3E8F0] bg-white";
+const DANGER = "inline-flex items-center justify-center gap-1.5";
+const LIST_STEP = 20;
+
+const loadDates = () => API.get("/trip-cancel").then((r) => r.data);
 
 export default function CancelTripPage() {
   const [params, setParams] = useSearchParams();
   const scheduleId = params.get("date");
-  return (
-    <div style={{ minHeight: "100vh", background: C.cream, color: C.ink }}>
-      <Navbar />
-      <main style={{ maxWidth: 900, margin: "0 auto", padding: "28px 16px 60px" }}>
-        {scheduleId
-          ? <OneDate key={scheduleId} id={scheduleId} onBack={() => setParams({})} />
-          : <DateList onOpen={(id) => setParams({ date: id })} />}
-      </main>
-    </div>
-  );
+  const [list, setList] = useState({ tab: "", query: "" }); // kept while one date is open
+  return scheduleId
+    ? <OneDate key={scheduleId} id={scheduleId} onBack={() => setParams({})} />
+    : <DateList list={list} onList={setList} onOpen={(id) => setParams({ date: id })} />;
 }
 
-function useLoad(url, fallback) {
-  const [state, setState] = useState({ data: null, error: "", loading: true });
-  const [key, setKey] = useState(0);
-  useEffect(() => {
-    let gone = false;
-    API.get(url)
-      .then(({ data }) => { if (!gone) setState({ data, error: "", loading: false }); })
-      .catch((err) => { if (!gone) setState((s) => ({ ...s, error: errorText(err, fallback), loading: false })); });
-    return () => { gone = true; };
-  }, [url, fallback, key]);
-  return { ...state, reload: () => { setState((s) => ({ ...s, loading: true })); setKey((k) => k + 1); } };
-}
-
-function Heading({ title, children, onReload, loading }) {
-  return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 12, marginBottom: 18 }}>
-      <div style={{ minWidth: 0 }}>
-        <h1 style={{ fontSize: "clamp(24px,4vw,34px)", margin: 0, fontWeight: 600 }}>{title}</h1>
-        <p style={{ color: C.muted, margin: "8px 0 0", fontSize: 13, lineHeight: 1.5, maxWidth: 620 }}>{children}</p>
-      </div>
-      <button onClick={onReload} disabled={loading} style={btn()} aria-label="Refresh"><RefreshCw size={15} /></button>
-    </div>
-  );
-}
-
-const STATES = {
-  unknown: ["amber", "Did it happen?"],
-  cancelled: ["red", "Cancelled, not settled"],
-};
+const STATES = { unknown: ["amber", "Did it happen?"], cancelled: ["red", "Customers to settle"] };
 
 function DateRow({ d, past, onOpen }) {
   const [tone, label] = past ? (d.state === "happened" ? ["green", "Happened"] : ["red", "Cancelled"]) : STATES[d.state] || [];
   const count = d.bookings || d.settled;
   return (
-    <button onClick={() => onOpen(d.schedule_id)}
-      style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", textAlign: "left", background: C.card, color: C.ink, border: `1px solid ${C.border}`, borderRadius: 12, padding: "14px 16px", cursor: "pointer" }}>
-      <span style={{ minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: 15, fontWeight: 700, color: C.navy }}>{nice(d.event_title)}</span>
-        <span style={{ display: "block", fontSize: 13, color: C.muted, marginTop: 3, overflowWrap: "anywhere" }}>
-          {dateLabel(d)} · {count} {count === 1 ? "booking" : "bookings"}{d.bookings ? ` · ${peopleText(d.people)}` : ""}
-          {!d.start_datetime && d.last_booked_at ? ` · last booked ${bookedDay(d.last_booked_at)}` : ""}
-          {d.reason ? ` · ${d.reason}` : ""}
+    <li>
+      <button type="button" onClick={() => onOpen(d.schedule_id)} className="flex w-full items-center gap-4 px-4 py-3.5 text-left hover:bg-[#F8FAFD] sm:px-5">
+        <span className="min-w-0 flex-1">
+          <span className="block break-words text-sm font-semibold text-[#0F172A]">{nice(d.event_title)}</span>
+          <span className="mt-0.5 block break-words text-sm text-[#5B6475]">
+            {dateLabel(d)} · {count} {count === 1 ? "booking" : "bookings"}{d.bookings ? ` · ${peopleText(d.people)}` : ""}
+            {!d.start_datetime && d.last_booked_at ? ` · last booked ${bookedDay(d.last_booked_at)}` : ""}
+            {d.reason ? ` · ${d.reason}` : ""}
+          </span>
+          {label && <span className="mt-1.5 block sm:hidden"><Tag tone={tone}>{label}</Tag></span>}
         </span>
-      </span>
-      {label && <Pill tone={tone}>{label}</Pill>}
-    </button>
+        {label && <span className="hidden sm:block"><Tag tone={tone}>{label}</Tag></span>}
+        <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-[#5B6475]" />
+      </button>
+    </li>
   );
 }
 
-function DateList({ onOpen }) {
-  const { data, error, loading, reload } = useLoad("/trip-cancel", "Couldn't load the trip dates.");
+const EMPTY = {
+  soon: ["No upcoming date has a booking", "To stop an empty date, edit it on the event page."],
+  todo: ["Nothing to finish", "Cancelled dates show here until every customer is refunded or moved."],
+  past: ["No past trips yet", ""],
+};
+
+function DateList({ list, onList, onOpen }) {
+  const { data, error, loading, reload } = useLoad(loadDates, "Couldn't load the trip dates.");
+  const [limit, setLimit] = useState(LIST_STEP);
   const dates = data?.dates || [];
-  const past = data?.past || [];
+  const q = list.query.trim().toLowerCase();
+  const found = (d) => !q || `${d.event_title} ${dateLabel(d)} ${d.reason || ""}`.toLowerCase().includes(q);
+  const groups = {
+    soon: dates.filter((d) => !STATES[d.state] && found(d)),
+    todo: dates.filter((d) => STATES[d.state] && found(d)),
+    past: (data?.past || []).filter(found),
+  };
+  const tab = list.tab || "soon";
+  const shown = groups[tab];
+  const [title, text] = EMPTY[tab];
   return (
-    <>
-      <Heading title="Cancel a trip" onReload={reload} loading={loading}>
-        Choose the date you are cancelling and say why. You can then refund each customer or move them to a new date. A trip you don't cancel is marked “Happened” by itself when it ends.
-      </Heading>
-      {error && <Notice>{error}</Notice>}
-      {loading && !data && <p style={{ color: C.muted, fontSize: 13 }}>Loading trip dates…</p>}
-      {data && dates.length === 0 && <p style={{ color: C.muted, fontSize: 13 }}>No upcoming date has a booking. To stop an empty date, edit it on the event page.</p>}
-      <div style={{ display: "grid", gap: 10 }}>{dates.map((d) => <DateRow key={d.schedule_id} d={d} onOpen={onOpen} />)}</div>
-      {past.length > 0 && (
+    <Page narrow title="Cancel a trip" text="Choose the date you are cancelling and say why. Then refund each customer or move them to a new date. A trip you don't cancel is marked “Happened” by itself when it ends." onRefresh={reload} loading={loading}>
+      <Problem>{error}</Problem>
+      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <Tabs value={tab} onChange={(id) => { onList({ ...list, tab: id }); setLimit(LIST_STEP); }}
+          items={[["soon", "Coming up"], ["todo", "To finish"], ["past", "Past"]].map(([id, label]) => ({ id, label, count: data ? groups[id].length : null }))} />
+        <SearchBox className="md:w-72" value={list.query} onChange={(query) => { onList({ ...list, query }); setLimit(LIST_STEP); }} placeholder="Search trip or date" label="Search trip dates" />
+      </div>
+      {!data ? loading && <Loading /> : shown.length === 0 ? <Nothing title={q ? "No trip matches your search" : title}>{q ? "" : text}</Nothing> : (
         <>
-          <h2 style={{ margin: "30px 0 10px", fontSize: 16, color: C.navy }}>Past and settled trips</h2>
-          <div style={{ display: "grid", gap: 10 }}>{past.map((d) => <DateRow key={d.schedule_id} d={d} past onOpen={onOpen} />)}</div>
+          <ul className={`divide-y divide-[#E3E8F0] overflow-hidden ${CARD}`}>{shown.slice(0, limit).map((d) => <DateRow key={d.schedule_id} d={d} past={tab === "past"} onOpen={onOpen} />)}</ul>
+          {shown.length > limit && <div className="mt-4 flex justify-center"><Button onClick={() => setLimit(limit + LIST_STEP)}>Show more ({shown.length - limit} left)</Button></div>}
         </>
       )}
-    </>
+    </Page>
   );
 }
 
-const panel = { background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 18, marginBottom: 18 };
-
 function OneDate({ id, onBack }) {
-  const { data, error, loading, reload } = useLoad(`/trip-cancel/${id}`, "Couldn't load this date.");
+  const loadDate = useCallback(() => API.get(`/trip-cancel/${id}`).then((r) => r.data), [id]);
+  const { data, error, loading, reload } = useLoad(loadDate, "Couldn't load this date.");
   const [asking, setAsking] = useState(""); // "cancel" or "happened"
   const [picked, setPicked] = useState(null); // { booking, action }
   const [result, setResult] = useState(null);
 
-  const back = <button onClick={onBack} style={{ ...btn(), marginBottom: 16 }}><ArrowLeft size={14} /> All dates</button>;
-  if (!data) return <>{back}{error ? <Notice>{error}</Notice> : <p style={{ color: C.muted, fontSize: 13 }}>Loading…</p>}</>;
+  const back = <button type="button" onClick={onBack} className="mb-3 inline-flex items-center gap-1.5 text-sm text-[#5B6475] hover:text-[#0F172A]"><ArrowLeft size={15} aria-hidden="true" />All dates</button>;
+  if (!data) return <Page narrow back={back} title="Cancel a trip" onRefresh={reload} loading={loading}><Problem>{error}</Problem>{loading && <Loading rows={3} />}</Page>;
 
   const { date, bookings, move_to: moveTo } = data;
   const cancelled = date.state === "cancelled";
   const waiting = bookings.filter((b) => b.status === "CONFIRMED");
   const settled = bookings.filter((b) => b.status !== "CONFIRMED");
   const dayText = when(date.start_datetime);
-  const cancelButton = (label) => <button onClick={() => setAsking("cancel")} style={btn("dangerSolid")}><Ban size={14} /> {label}</button>;
+  const cancelButton = (label) => <button type="button" onClick={() => setAsking("cancel")} className={DANGER} style={btn("dangerSolid")}><Ban size={15} /> {label}</button>;
 
   return (
-    <>
-      {back}
-      <Heading title={nice(date.event_title)} onReload={reload} loading={loading}>
-        {dateLabel(date)} · {waiting.length} {waiting.length === 1 ? "booking" : "bookings"}{cancelled ? " to settle" : ""} · {peopleText(waiting.reduce((n, b) => n + b.people, 0))}
-      </Heading>
-      {error && <Notice>{error}</Notice>}
+    <Page narrow back={back} title={nice(date.event_title)} onRefresh={reload} loading={loading}
+      text={`${dateLabel(date)} · ${waiting.length} ${waiting.length === 1 ? "booking" : "bookings"}${cancelled ? " to settle" : ""} · ${peopleText(waiting.reduce((n, b) => n + b.people, 0))}`}>
+      <Problem>{error}</Problem>
       {result && <Notice tone={result.tone}>{result.text}</Notice>}
 
       {date.state === "happened" && (
         <Notice tone="green">
           This trip happened{date.deleted ? "" : ": its end time passed and nobody cancelled it"}. There is nothing to settle.
-          {date.deleted && <span style={{ display: "block", marginTop: 10 }}>{cancelButton("No, we cancelled it")}</span>}
+          {date.deleted && <span className="mt-3 block">{cancelButton("No, we cancelled it")}</span>}
         </Notice>
       )}
       {date.state === "upcoming" && (
-        <section style={panel}>
-          <h2 style={{ margin: 0, fontSize: 16, color: C.navy }}>Step 1: cancel the date</h2>
-          <p style={{ fontSize: 13, color: C.muted, lineHeight: 1.5, margin: "6px 0 14px" }}>This takes the date off the website. It doesn't refund or message anyone yet. You do that in step 2.</p>
+        <section className={`mb-5 p-5 ${CARD}`}>
+          <h2 className="text-base font-semibold text-[#0F172A]">Step 1: cancel the date</h2>
+          <p className="mb-4 mt-1 text-sm leading-relaxed text-[#5B6475]">This takes the date off the website. It doesn't refund or message anyone yet. You do that in step 2.</p>
           {cancelButton("Cancel this trip date")}
         </section>
       )}
       {date.state === "unknown" && (
-        <section style={panel}>
-          <h2 style={{ margin: 0, fontSize: 16, color: C.navy }}>Did this trip happen?</h2>
-          <p style={{ fontSize: 13, color: C.muted, lineHeight: 1.5, margin: "6px 0 14px" }}>This date was deleted, so the website can't tell. If you choose “We cancelled it”, you can then refund or move each customer.</p>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button onClick={() => setAsking("happened")} style={btn()}><Check size={14} /> It happened</button>
+        <section className={`mb-5 p-5 ${CARD}`}>
+          <h2 className="text-base font-semibold text-[#0F172A]">Did this trip happen?</h2>
+          <p className="mb-4 mt-1 text-sm leading-relaxed text-[#5B6475]">This date was deleted, so the website can't tell. If you choose “We cancelled it”, you can then refund or move each customer.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button icon={Check} onClick={() => setAsking("happened")}>It happened</Button>
             {cancelButton("We cancelled it")}
           </div>
         </section>
       )}
-      {cancelled && date.reason && <p style={{ margin: "0 0 14px", fontSize: 13, color: C.muted, overflowWrap: "anywhere" }}>Cancelled because: <strong style={{ color: C.ink }}>{date.reason}</strong></p>}
-      {cancelled && waiting.length > 0 && <h2 style={{ margin: "0 0 10px", fontSize: 16, color: C.navy }}>Step 2: settle each customer</h2>}
+      {cancelled && date.reason && <p className="mb-4 break-words text-sm text-[#5B6475]">Cancelled because: <span className="font-medium text-[#0F172A]">{date.reason}</span></p>}
+      {cancelled && waiting.length > 0 && <h2 className="mb-3 text-base font-semibold text-[#0F172A]">Step 2: settle each customer</h2>}
 
-      <div style={{ display: "grid", gap: 12 }}>
+      <div className="space-y-3">
         {waiting.map((b) => <Customer key={b.booking_id} b={b} title={nice(date.event_title)} dayText={dayText} locked={!cancelled} canMove={moveTo.length > 0} onPick={(action) => { setResult(null); setPicked({ booking: b, action }); }} />)}
       </div>
       {cancelled && bookings.length > 0 && waiting.length === 0 && <Notice tone="green">Everyone on this date is settled.</Notice>}
 
       {settled.length > 0 && (
-        <>
-          <h2 style={{ margin: "26px 0 10px", fontSize: 14, color: C.muted }}>Already cancelled</h2>
-          {settled.map((b) => (
-            <div key={b.booking_id} style={{ fontSize: 13, padding: "10px 0", borderTop: `1px solid ${C.border}`, color: C.muted, overflowWrap: "anywhere" }}>
-              <strong style={{ color: C.ink }}>#{b.number} {b.customer_name || "Customer"}</strong> · {b.money.refunded > 0 ? `${money(b.money.refunded)} returned` : "no refund"}{b.cancel_reason ? ` · ${b.cancel_reason}` : ""}
-            </div>
-          ))}
-        </>
+        <section className="mt-6">
+          <h2 className="mb-3 text-base font-semibold text-[#0F172A]">Already cancelled</h2>
+          <ul className={`divide-y divide-[#E3E8F0] ${CARD}`}>
+            {settled.map((b) => (
+              <li key={b.booking_id} className="break-words px-4 py-3 text-sm text-[#5B6475] sm:px-5">
+                <span className="font-semibold text-[#0F172A]">#{b.number} {b.customer_name || "Customer"}</span> · {b.money.refunded > 0 ? `${money(b.money.refunded)} returned` : "no refund"}{b.cancel_reason ? ` · ${b.cancel_reason}` : ""}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {asking && <DecideDialog id={id} date={date} happened={asking === "happened"} onClose={() => setAsking("")} onDone={() => { setAsking(""); setResult(null); reload(); }} />}
@@ -209,35 +189,36 @@ function OneDate({ id, onBack }) {
         <SettleDialog {...picked} reason={date.reason || ""} moveTo={moveTo} onClose={() => setPicked(null)}
           onDone={(r) => { setPicked(null); setResult(r); reload(); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
       )}
-    </>
+    </Page>
   );
 }
 
 function Customer({ b, title, dayText, locked, canMove, onPick }) {
-  const wa = String(b.phone || "").replace(/\D/g, "").replace(/^0+/, "");
   const first = (b.customer_name || "").split(" ")[0];
   const text = `Hi${first ? ` ${first}` : ""}, this is Living The Adventure. We are sorry, the ${title} trip${dayText ? ` on ${dayText}` : ""} is cancelled. Please don't come to the pickup point. You can choose a full refund${canMove ? " or a new date at no extra charge" : ""}. Which would you like?`;
   const m = b.money;
   return (
-    <article style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: C.navy, overflowWrap: "anywhere" }}>#{b.number} {b.customer_name || "Customer"}</div>
-          <div style={{ fontSize: 13, color: C.muted, marginTop: 3 }}>
+    <article className={`p-4 sm:p-5 ${CARD}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-64">
+          <h3 className="break-words text-base font-semibold text-[#0F172A]">#{b.number} {b.customer_name || "Customer"}</h3>
+          <p className="mt-0.5 text-sm text-[#5B6475]">
             {peopleText(b.people)} · paid {money(m.paid)}{m.refunded > 0 ? ` · ${money(m.refunded)} already returned` : ""} · booked {bookedDay(b.booked_at)}{b.pickup ? ` · from ${b.pickup}` : ""}
+          </p>
+          {!b.email && <p className="mt-1 text-sm text-[#B45309]">No email address. Tell them by phone or WhatsApp.</p>}
+        </div>
+        {b.phone && (
+          <div className="flex gap-2">
+            <Button icon={Phone} href={`tel:${b.phone}`}>Call</Button>
+            {!locked && <Button kind="whatsapp" icon={MessageCircle} href={whatsappLink(b.phone, text)} target="_blank" rel="noreferrer">WhatsApp</Button>}
           </div>
-          {!b.email && <div style={{ fontSize: 12, color: C.amber, marginTop: 4 }}>No email address. Tell them by phone or WhatsApp.</div>}
-        </div>
-        <div style={{ display: "flex", gap: 6, alignItems: "start" }}>
-          {b.phone && <a href={`tel:${b.phone}`} style={{ ...btn(), textDecoration: "none" }}><Phone size={13} /> Call</a>}
-          {wa && !locked && <a href={`https://wa.me/${wa}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" style={{ ...btn(), textDecoration: "none" }}><MessageCircle size={13} /> WhatsApp</a>}
-        </div>
+        )}
       </div>
       {!locked && (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14, paddingTop: 14, borderTop: `1px dashed ${C.border}` }}>
-          {m.online > 0 && <button onClick={() => onPick("REFUND")} style={btn("danger")}><Ban size={13} /> Refund {money(m.online)}</button>}
-          {canMove && <button onClick={() => onPick("MOVE")} style={btn()}><CalendarDays size={13} /> Move to a new date</button>}
-          <button onClick={() => onPick("DIRECT")} style={btn()}><HandCoins size={13} /> {m.left > 0 ? "Already paid back" : "Cancel, nothing to pay back"}</button>
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-[#E3E8F0] pt-4">
+          {m.online > 0 && <button type="button" onClick={() => onPick("REFUND")} className={DANGER} style={btn("danger")}><Ban size={15} /> Refund {money(m.online)}</button>}
+          {canMove && <Button icon={CalendarDays} onClick={() => onPick("MOVE")}>Move to a new date</Button>}
+          <Button icon={HandCoins} onClick={() => onPick("DIRECT")}>{m.left > 0 ? "Already paid back" : "Cancel, nothing to pay back"}</Button>
         </div>
       )}
     </article>

@@ -101,6 +101,21 @@ class AdminBookingOut(BaseModel):
     refunded_amount: Optional[float] = None
     refunded_at: Optional[datetime] = None
 
+    # Paid in parts: what is still to pay (see part_payment/service.py balance_info)
+    payment_plan: Optional[str] = None
+    advance_amount: Optional[float] = None
+    balance_due: float = 0
+    balance_due_by: Optional[str] = None
+    balance_overdue: bool = False
+    balance_paid_at: Optional[str] = None
+    balance_method: Optional[str] = None
+
+    # Unpaid follow-up: the email, and who contacted or hid them
+    finish_reminded_at: Optional[datetime] = None
+    followup_status: Optional[str] = None
+    followup_at: Optional[datetime] = None
+    followup_by: Optional[str] = None
+
     source: Optional[str] = None
     admin_note: Optional[str] = None
     attended: Optional[bool] = None

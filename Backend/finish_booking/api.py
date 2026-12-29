@@ -5,6 +5,7 @@ Admin (area "bookings"):
     PUT  /finish-booking/admin/settings           on/off switch, how long to wait
     GET  /finish-booking/admin/{booking_id}/preview
     POST /finish-booking/admin/{booking_id}/send  email this person now
+    PUT  /finish-booking/admin/{booking_id}/mark  contacted / hidden / back on the list (for the whole team)
 Timer (AWS EventBridge every 15 min, see infra/stack.yaml):
     GET  /finish-booking/run                      sends the due emails when the switch is on.
          Safe to call by anyone: each person gets at most one email, and real
@@ -12,7 +13,9 @@ Timer (AWS EventBridge every 15 min, see infra/stack.yaml):
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal, Optional
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -35,6 +38,7 @@ from finish_booking.service import (
     tries,
     why_not,
 )
+from payment.model.Booking import Booking
 from trips.reminders import _smtp
 
 router = APIRouter(prefix="/finish-booking", tags=["bookings"])
@@ -44,6 +48,10 @@ ACCESS = require_area("bookings")
 class SettingsIn(BaseModel):
     enabled: Optional[bool] = None
     wait_minutes: Optional[Literal[30, 60, 120, 180, 360]] = None
+
+
+class MarkIn(BaseModel):
+    status: Optional[Literal["CONTACTED", "HIDDEN"]] = None
 
 
 def _find(db: Session, booking_id: str) -> dict:
@@ -94,6 +102,19 @@ def send_now(booking_id: str, db: Session = Depends(get_db), _: str = Depends(AC
     if not sent:
         raise HTTPException(status_code=502, detail="The email didn't go out. Please check the address and try again.")
     return row_dict(_find(db, booking_id))
+
+
+@router.put("/admin/{booking_id}/mark")
+def mark(booking_id: UUID, payload: MarkIn, db: Session = Depends(get_db), admin_id: str = Depends(ACCESS)):
+    booking = db.query(Booking).filter(Booking.booking_id == booking_id).first()
+    if not booking:
+        raise HTTPException(status_code=404, detail="This booking no longer exists.")
+    admin = db.query(Admin).filter(Admin.admin_id == admin_id).first()
+    booking.followup_status = payload.status
+    booking.followup_at = datetime.utcnow() if payload.status else None
+    booking.followup_by = (admin.name or admin.email) if admin and payload.status else None
+    db.commit()
+    return {k: getattr(booking, k) for k in ("followup_status", "followup_at", "followup_by")}
 
 
 @router.get("/run")
