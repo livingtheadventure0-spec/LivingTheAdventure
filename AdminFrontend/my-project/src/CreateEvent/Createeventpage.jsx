@@ -6,6 +6,8 @@ import Navbar from "../components/Navbar/NavBar";
 import ImageUploadField from "./Imageuploadfield";
 import GalleryUploadField from "./Galleryuploadfield";
 import TagListInput from "./Taglistinput";
+import TitleArtPicker from "./TitleArtPicker";
+import { EMPTY_TITLE_ART, titleArtToSave } from "./titleArt";
 import WebsiteFiltersPicker from "./WebsiteFiltersPicker";
 import { useAddedTabs } from "../Tabs/tabOptions";
 
@@ -58,6 +60,7 @@ const EMPTY_FORM = {
     poster_vertical_3_url: "",
     gallery_image_urls: [],
     promo_video_url: "",
+    title_art: EMPTY_TITLE_ART,
     max_participants_allowed: "",
     included_services: [],
     excluded_services: [],
@@ -248,6 +251,7 @@ export default function CreateEventPage() {
                     poster_horizontal_2_url: event.poster_horizontal_2_url || "",
                     poster_vertical_3_url: event.poster_vertical_3_url || "",
                     promo_video_url: event.promo_video_url || "",
+                    title_art: { ...EMPTY_TITLE_ART, ...event.title_art, url: event.title_art?.url || "" },
                 });
             } catch (loadError) {
                 if (!cancelled) {
@@ -286,10 +290,16 @@ export default function CreateEventPage() {
             window.scrollTo({ top: 0, behavior: "smooth" });
             return;
         }
+        if (form.title_art.show === "image" && !form.title_art.url) {
+            setError("You chose to show the name as a PNG picture. Upload the PNG in step 4, or choose Text.");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+        }
         setSubmitting(true);
 
         const payload = {
             ...form,
+            title_art: titleArtToSave(form.title_art),
             itinerary: JSON.stringify(form.itinerary.map((day, index) => ({ day: index + 1, title: day.title.trim(), description: day.description.trim() })).filter((day) => day.title || day.description)),
             age_requirement: Number(form.age_requirement) || 0,
             duration_days: Number(form.duration_days) || 0,
@@ -609,6 +619,15 @@ export default function CreateEventPage() {
                             onChange={setUrl("poster_horizontal_2_url")}
                             hint="Only a last backup picture in website search. Safe to leave empty."
                         />
+                        <Field label="Show the event name as" full>
+                            <TitleArtPicker
+                                value={form.title_art}
+                                onChange={(change) => setForm((f) => ({ ...f, title_art: change(f.title_art) }))}
+                                name={form.title}
+                                verticalPhoto={form.poster_vertical_3_url || form.cover_image_url || form.poster_horizontal_1_url}
+                                horizontalPhoto={form.poster_horizontal_1_url || form.cover_image_url}
+                            />
+                        </Field>
                     </Section>
 
                     {/* 5. Plan */}

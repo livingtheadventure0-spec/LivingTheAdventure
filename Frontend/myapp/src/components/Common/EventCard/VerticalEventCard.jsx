@@ -3,6 +3,8 @@ import { GoPlus, GoCheck } from "react-icons/go";
 import { FaArrowRight, FaMapMarkerAlt, FaMountain, FaRegCalendarAlt, FaRegClock } from "react-icons/fa";
 import { STATUS, displayTitle, formatDate, formatPrice } from "./eventCardData.js";
 import Photo from "../Photo.jsx";
+import TitleArt from "../TitleArt.jsx";
+import { placeOf, useTitleArt } from "../useTitleArt.js";
 
 /**
  * Home page poster card. On desktop, hovering lifts the card, slowly zooms the
@@ -17,6 +19,8 @@ const WIDTHS = {
 
 function VerticalEventCard({ item, card, size = "medium", isFavourite, onToggleFavourite }) {
     const title = card?.title || displayTitle(item.name);
+    const [art, artFailed] = useTitleArt(item.titleArt);
+    const artAtBottom = art && placeOf(art, "vertical")[0] === "bottom";
     const width = WIDTHS[size] || WIDTHS.medium;
     const status = card ? STATUS[card.status] : null;
     const facts = [card?.duration, card?.difficulty].filter(Boolean);
@@ -63,9 +67,21 @@ function VerticalEventCard({ item, card, size = "medium", isFavourite, onToggleF
                             </div>
                         )}
 
+                        {/* The name as a picture. On desktop it makes room for the hover layer. */}
+                        {art && (
+                            <div className="transition-opacity duration-500 lg:group-hover/card:opacity-0">
+                                <TitleArt
+                                    art={art}
+                                    shape="vertical"
+                                    onError={artFailed}
+                                    className={`p-3 ${posterMeta && artAtBottom ? "pb-8 lg:pb-3" : ""} ${isFavourite && art.vertical?.place === "top-right" ? "lg:pt-12" : ""}`}
+                                />
+                            </div>
+                        )}
+
                         {/* Phones and tablets: clean poster title (desktop uses the hover layer). */}
-                        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end bg-gradient-to-t from-black via-black/70 via-40% to-transparent px-3 pb-3 pt-16 lg:hidden">
-                            <h3 className="font-bebas line-clamp-3 text-[20px] leading-[1.02] tracking-[0.03em] text-white sm:text-[22px]">{title}</h3>
+                        <div className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end px-3 pb-3 pt-16 lg:hidden ${artAtBottom ? "" : "bg-gradient-to-t from-black via-black/70 via-40% to-transparent"}`}>
+                            <h3 className={art ? "sr-only" : "font-bebas line-clamp-3 text-[20px] leading-[1.02] tracking-[0.03em] text-white sm:text-[22px]"}>{title}</h3>
                             {posterMeta && <p className="mt-1 truncate text-[10px] font-medium text-white/70">{posterMeta}</p>}
                         </div>
 
@@ -81,7 +97,9 @@ function VerticalEventCard({ item, card, size = "medium", isFavourite, onToggleF
 
                         <div className="absolute inset-x-0 bottom-0 hidden flex-col p-3 lg:flex">
                             <div className="translate-y-4 opacity-0 transition-all duration-500 ease-out lg:group-hover/card:translate-y-0 lg:group-hover/card:opacity-100">
-                                <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug text-white">{title}</h3>
+                                {art
+                                    ? <img src={art.url} alt="" loading="lazy" onError={artFailed} className="max-h-16 max-w-[85%] object-contain object-left" />
+                                    : <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug text-white">{title}</h3>}
                                 {card?.location && (
                                     <p className="mt-1 flex items-center gap-1.5 text-[11px] text-gray-300">
                                         <FaMapMarkerAlt className="shrink-0 text-[9px]" aria-hidden="true" />
@@ -146,9 +164,11 @@ function VerticalEventCard({ item, card, size = "medium", isFavourite, onToggleF
                 </button>
 
                 {/* Desktop: title under the poster (hidden while the hover shows it) */}
-                <div className="mt-2 hidden px-1 transition-opacity duration-300 lg:block lg:group-hover/card:opacity-0">
-                    <h3 className="truncate text-xs font-semibold text-white sm:text-sm">{title}</h3>
-                </div>
+                {!art && (
+                    <div className="mt-2 hidden px-1 transition-opacity duration-300 lg:block lg:group-hover/card:opacity-0">
+                        <h3 className="truncate text-xs font-semibold text-white sm:text-sm">{title}</h3>
+                    </div>
+                )}
             </div>
         </div>
     );

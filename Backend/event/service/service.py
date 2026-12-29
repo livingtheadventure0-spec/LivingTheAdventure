@@ -3,12 +3,13 @@
 from uuid import uuid4
 
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from event.model.model import Event
 from favourite.model.model import Favourite
 from schedule.model.model import EventSchedule
 from event.schema.schema import EventCreate, EventOut, EventUpdate
+from event.title_art import save_title_art, title_art_out
 from upload.s3 import private_media_url
 from upload.phone_photo import phone_photo_path
 from upload.webp import small_video_url, webp_url
@@ -112,7 +113,10 @@ def create_event(db: Session, event_in: EventCreate):
     if not event_data.get("event_id"):
         event_data["event_id"] = uuid4()
 
+    title_art = event_data.pop("title_art", None)
     db_obj = Event(**event_data)
+    if title_art:
+        save_title_art(db, db_obj, title_art)
     db.add(db_obj)
     db.commit()
     db.refresh(db_obj)
@@ -122,6 +126,8 @@ def create_event(db: Session, event_in: EventCreate):
 def update_event(db: Session, db_obj: Event, event_in: EventUpdate):
     update_data = _normalize_event_urls(event_in.model_dump(exclude_unset=True))
 
+    if "title_art" in update_data:
+        save_title_art(db, db_obj, update_data.pop("title_art"))
     for field, value in update_data.items():
         if hasattr(db_obj, field):
             setattr(db_obj, field, value)
@@ -177,6 +183,8 @@ def serialize_event_media(event: Event) -> dict:
     data["webp_urls"] = webp_urls
     data["gallery_webp_urls"] = [webp_url(url) for url in (data.get("gallery_image_urls") or [])]
     data["promo_video_small_url"] = small_video_url(data.get("promo_video_url"))
+
+    data["title_art"] = title_art_out(object_session(event), event.event_id)
 
     # The main photo sized for phones; made on request and kept by the CDN.
     data["photo_phone_url"] = phone_photo_path(f"events/{event.id}", event.poster_horizontal_1_url)

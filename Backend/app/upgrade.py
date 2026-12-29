@@ -21,6 +21,8 @@ logger = logging.getLogger(__name__)
 _COLUMN_UPGRADES = (
     "ALTER TABLE events ADD COLUMN IF NOT EXISTS activity_types VARCHAR[]",
     "ALTER TABLE events ADD COLUMN IF NOT EXISTS filter_tags VARCHAR[]",
+    # The event's name as a picture (see event/title_art.py).
+    "ALTER TABLE events ADD COLUMN IF NOT EXISTS title_art JSON",
     # Admin booking actions: cancel / refund, offline bookings, attendance.
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS source VARCHAR",
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS admin_note VARCHAR",
