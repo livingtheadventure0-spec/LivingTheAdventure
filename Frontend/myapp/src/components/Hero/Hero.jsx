@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import fetchHero, { peekHero } from "./FetchHero";
 import Spinner from "../Spinner/Spinner";
 import MainPage from "../Common/MainPage/MainPage";
+import Slider from "../Common/Slider/Slider";
 import { useAuth } from "../../context/AuthContext";
 import { fetchFavourites, toggleFavourite } from "../../api/favourites";
 import { getApiErrorMessage } from "../../api/errors.js";
@@ -29,7 +30,8 @@ async function bannersFor(heroType) {
         }));
 }
 
-function Hero({ heroType, tab }) {
+/** `bannerOnly`: just the banner, for a page with its own list; `fallback` is shown when there is no banner. */
+function Hero({ heroType, tab, bannerOnly = false, fallback = null }) {
     // A page opened before shows its banners at once (no loading screen).
     const [events, setEvents] = useState(() => peekHero(heroType) || []);
     const [isLoading, setIsLoading] = useState(() => !peekHero(heroType)?.length);
@@ -124,6 +126,13 @@ function Hero({ heroType, tab }) {
             console.error("Failed to toggle favourite from hero", err);
         }
     };
+
+    if (bannerOnly) {
+        // As tall as the banner, so the list below does not jump.
+        if (isLoading) return <div className="flex h-[70vh] items-center justify-center bg-black sm:h-[80vh] lg:h-screen"><Spinner /></div>;
+        if (!events.length) return fallback;
+        return <Slider heroContent={events} favourites={favourites} onToggleFavourite={handleToggleFavourite} />;
+    }
 
     /* ---------- LOADING STATE ---------- */
     if (isLoading) {

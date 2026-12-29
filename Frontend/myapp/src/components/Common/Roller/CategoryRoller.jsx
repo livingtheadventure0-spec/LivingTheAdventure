@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { Link } from "react-router-dom";
 import EventCard from "../../Common/EventCard/EventCard";
 import scroll from "./Scroll";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
@@ -36,11 +37,9 @@ const CategoryRoller = ({ title, tab, type, items = [], cardById, favourites, on
                     {title}
                 </h2>
 
-                <a href={route}>
-                    <button className="text-xs sm:text-sm font-semibold text-gray-400 hover:text-white transition">
-                        View All &gt;
-                    </button>
-                </a>
+                <Link to={route} className="text-xs sm:text-sm font-semibold text-gray-400 hover:text-white transition">
+                    View All &gt;
+                </Link>
             </div>
 
             {/* Slider */}

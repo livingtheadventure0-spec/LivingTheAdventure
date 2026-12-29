@@ -2,6 +2,7 @@ import axios from "axios";
 import { apiUrl } from "../../../api/config.js";
 import { ApiError } from "../../../api/errors.js";
 import { peek, shared } from "../../../api/shared.js";
+import { inRow, isRowOnly } from "../../../tabs/tabs.js";
 
 const fetchEvents = (event_type) => shared(`events:${event_type}`, () => loadEvents(event_type), 5 * 60_000);
 
@@ -9,6 +10,7 @@ const fetchEvents = (event_type) => shared(`events:${event_type}`, () => loadEve
 export const peekEvents = (event_type) => peek(`events:${event_type}`);
 
 const loadEvents = async (event_type) => {
+    if (isRowOnly(event_type)) return (await fetchEvents("home")).filter((event) => inRow(event, event_type));
     try {
         const url =
             event_type === "home"
