@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Reorder, useDragControls } from "framer-motion";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, GripVertical, Pencil, Play, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, GripVertical, Images, Pencil, Play, Plus } from "lucide-react";
 import API from "../api";
 import { errorText } from "../components/adminUi";
 import BannerDialog from "./BannerDialog";
+import OtherBannersDialog from "./OtherBannersDialog";
 import { bannersOf, isShown } from "./banners";
 
 const toolClass = "flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-white/15 disabled:opacity-30";
@@ -52,7 +53,7 @@ function Card({ banner, place, first, last, canEdit, onMove, onToggle, onEdit, o
  */
 export default function BannerStrip({ page, pages, canEdit, adding, onAdded, onNotice }) {
     const [banners, setBanners] = useState(null); // of every page
-    const [dialog, setDialog] = useState(adding ? {} : null); // { banner } to edit, {} to add
+    const [dialog, setDialog] = useState(adding ? {} : null); // { banner } to edit, {} to add, { others: true } to use banners of other pages
     const latest = useRef([]);
     const saving = useRef(Promise.resolve());
 
@@ -102,12 +103,17 @@ export default function BannerStrip({ page, pages, canEdit, adding, onAdded, onN
     const places = new Map(list.filter(isShown).map((banner, index) => [banner.id, index + 1]));
     return (
         <section aria-label="Banners" className="px-3 pb-4 pt-3" style={{ background: "linear-gradient(#1f2937,#000)" }}>
-            <div className="mb-2.5 flex items-center justify-between gap-3">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                 <h3 className="text-sm font-semibold" style={{ color: "#fff" }}>Banners at the top</h3>
                 {canEdit && (
-                    <button type="button" onClick={() => setDialog({})} disabled={!banners} className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold" style={{ background: "#fff", color: "#000" }}>
-                        <Plus size={14} />Add a banner
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => setDialog({ others: true })} disabled={!banners} className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold" style={{ borderColor: "rgba(255,255,255,0.4)", color: "#fff" }}>
+                            <Images size={14} />From other pages
+                        </button>
+                        <button type="button" onClick={() => setDialog({})} disabled={!banners} className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold" style={{ background: "#fff", color: "#000" }}>
+                            <Plus size={14} />Add a banner
+                        </button>
+                    </div>
                 )}
             </div>
             {!banners && <div className="h-44 animate-pulse rounded-xl" style={{ background: "#262626" }} />}
@@ -124,7 +130,14 @@ export default function BannerStrip({ page, pages, canEdit, adding, onAdded, onN
                     ))}
                 </Reorder.Group>
             )}
-            {dialog && canEdit && (
+            {dialog?.others && canEdit && (
+                <OtherBannersDialog page={page} pages={pages} banners={banners} nextRank={nextRank} onClose={close}
+                    onAdded={(added, all) => {
+                        show([...latest.current, ...added]);
+                        if (all) { saved(); close(); }
+                    }} />
+            )}
+            {dialog && !dialog.others && canEdit && (
                 <BannerDialog key={dialog.banner?.id || "new"} banner={dialog.banner} page={page} pages={pages} nextRank={nextRank} onClose={close}
                     onSaved={(banner) => {
                         show(dialog.banner ? latest.current.map((item) => (item.id === banner.id ? banner : item)) : [...latest.current, banner]);
