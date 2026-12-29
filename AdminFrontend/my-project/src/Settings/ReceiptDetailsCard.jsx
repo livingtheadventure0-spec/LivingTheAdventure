@@ -1,12 +1,14 @@
-import { useEffect, useState } from "react";
-import { FileText, Save } from "lucide-react";
+import { useState } from "react";
 import API from "../api";
 import { errorText } from "../components/adminUi";
+import { Button, Loading, Problem } from "../components/page";
+import useLoad from "../hooks/useLoad";
+import Card from "./Card";
 
 /**
  * Settings → Receipt details: the business details printed on every payment
  * receipt PDF (customer Profile → Receipt, admin Bookings → Receipt).
- * Backend: Backend/receipts/api.py. Hidden for admins without the bookings area.
+ * Backend: Backend/receipts/api.py. For admins with the bookings area.
  */
 
 const FIELDS = [
@@ -20,25 +22,21 @@ const FIELDS = [
 const GSTIN = /^[0-9]{2}[A-Za-z0-9]{13}$/;
 const inputClass = "w-full rounded-xl border border-[#E3E8F0] bg-white px-3.5 py-2.5 text-base text-[#0F172A] outline-none focus:border-[#1E4FB4] sm:text-sm";
 
+const fetchDetails = () => API.get("/receipts/admin/settings").then(({ data }) => data);
+
 export default function ReceiptDetailsCard() {
-  const [saved, setSaved] = useState(null);
-  const [form, setForm] = useState(null);
-  const [hidden, setHidden] = useState(false);
+  const { data, loading, error, setData } = useLoad(fetchDetails, "Couldn't load the receipt details.");
+  if (!data) return loading ? <Loading rows={3} /> : <Problem>{error}</Problem>;
+  return <Details saved={data} onSaved={setData} />;
+}
+
+function Details({ saved, onSaved }) {
+  const [form, setForm] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    API.get("/receipts/admin/settings")
-      .then(({ data }) => { if (!cancelled && data?.business_name !== undefined) { setSaved(data); setForm(data); } })
-      .catch(() => { if (!cancelled) setHidden(true); });
-    return () => { cancelled = true; };
-  }, []);
-
-  if (hidden || !form) return null;
   const changed = FIELDS.some((f) => (form[f.key] || "") !== (saved[f.key] || ""));
   const gstBad = form.gstin && !GSTIN.test(form.gstin.trim());
-  const nameEmpty = !form.business_name.trim();
+  const nameEmpty = !(form.business_name || "").trim();
 
   const save = async (e) => {
     e.preventDefault();
@@ -47,7 +45,7 @@ export default function ReceiptDetailsCard() {
     try {
       const body = Object.fromEntries(FIELDS.map((f) => [f.key, (form[f.key] || "").trim()]));
       const { data } = await API.put("/receipts/admin/settings", body);
-      setSaved(data);
+      onSaved(data);
       setForm(data);
       setNote({ ok: true, text: "Saved. New receipts use these details." });
     } catch (err) {
@@ -58,18 +56,7 @@ export default function ReceiptDetailsCard() {
   };
 
   return (
-    <section className="rounded-3xl border border-[#E3E8F0] bg-white p-6 shadow-sm md:p-7" aria-labelledby="receipt-title">
-      <div className="mb-5 flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EAF0FB] text-[#0F3D91]">
-          <FileText size={19} aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <h2 id="receipt-title" className="text-lg font-serif text-[#0F172A]">Receipt details</h2>
-          <p className="mt-0.5 text-sm text-[#5B6475]">
-            Printed on payment receipts. Customers download them from their Profile; you can from Bookings → Receipt.
-          </p>
-        </div>
-      </div>
+    <Card title="Receipt details" text="Printed on every payment receipt. Customers download receipts from their Profile, and you can from a booking.">
       <form onSubmit={save} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {FIELDS.map((f) => {
           const Input = f.multiline ? "textarea" : "input";
@@ -87,20 +74,18 @@ export default function ReceiptDetailsCard() {
                 aria-invalid={bad || undefined}
                 className={`${inputClass} ${bad ? "border-[#B42318]" : ""} ${f.multiline ? "resize-y" : ""}`}
               />
-              {f.key === "gstin" && gstBad
+              {f.key === "business_name" && nameEmpty ? <p className="mt-1 text-xs text-[#B42318]">A receipt needs the business name.</p> : f.key === "gstin" && gstBad
                 ? <p className="mt-1 text-xs text-[#B42318]">A GSTIN has 15 letters and numbers, like 27ABCDE1234F1Z5.</p>
                 : f.hint && <p className="mt-1 text-xs text-[#5B6475]">{f.hint}</p>}
             </div>
           );
         })}
-        <div className="flex flex-col-reverse items-stretch gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-end">
-          {note && <p role="status" className={`text-sm font-medium ${note.ok ? "text-[#15803D]" : "text-[#B42318]"}`}>{note.text}</p>}
-          <button type="submit" disabled={busy || !changed || gstBad || nameEmpty}
-            className="flex items-center justify-center gap-2 rounded-xl bg-[#0F3D91] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
-            <Save size={15} /> {busy ? "Saving…" : "Save"}
-          </button>
+        <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+          <Button kind="primary" type="submit" disabled={busy || !changed || gstBad || nameEmpty}>{busy ? "Saving…" : "Save"}</Button>
+          {note?.ok && !changed && <p role="status" className="text-sm font-medium text-[#15803D]">{note.text}</p>}
+          {note && !note.ok && <p role="alert" className="text-sm font-medium text-[#B42318]">{note.text}</p>}
         </div>
       </form>
-    </section>
+    </Card>
   );
 }

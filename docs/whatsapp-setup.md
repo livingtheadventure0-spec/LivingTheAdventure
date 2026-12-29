@@ -25,9 +25,8 @@ include **API campaigns**) plus Meta's small charge per message.
    **booking_confirmed**, choose the approved template, and set it **Live**.
 5. **API key:** go to **Manage → Developer / API Key → Generate**, then copy it.
    Treat it like a password: don't send it in chat.
-6. **Vercel:** open the backend project → **Settings → Environment Variables**.
-   Add `AISENSY_API_KEY` = the key. If your campaign isn't named booking_confirmed,
-   also add `AISENSY_CAMPAIGN` = its exact name. Then **Deployments → ⋯ → Redeploy**.
+6. **AWS:** save the key as the setting `AISENSY_API_KEY`, as shown in section C below.
+   If your campaign isn't named booking_confirmed, also save `AISENSY_CAMPAIGN` = its exact name.
 7. **Turn on:** in **Admin → Settings → WhatsApp confirmations** it should say
    "Connected through AiSensy". Send a test to your own number, then switch it **On**.
 
@@ -77,12 +76,11 @@ Your ticket and trip details are in your Profile at livingtheadventure.in/profil
    4. Set **Token expiration** to **Never** and copy the token. Keep it secret: don't send it in chat or email.
 
 ## B4. Add them to the website's server
-1. Open **vercel.com → the backend project → Settings → Environment Variables**.
-2. Add `WHATSAPP_TOKEN` = the token from step B3.2.
-3. Add `WHATSAPP_PHONE_NUMBER_ID` = the number from step B3.1.
-4. If you set up AiSensy before, also add `WHATSAPP_PROVIDER` = `meta`. Without it, the website
+Save these settings as shown in section C below:
+1. `WHATSAPP_TOKEN` = the token from step B3.2.
+2. `WHATSAPP_PHONE_NUMBER_ID` = the number from step B3.1.
+3. If you set up AiSensy before, also `WHATSAPP_PROVIDER` = `meta`. Without it, the website
    keeps using AiSensy for as long as `AISENSY_API_KEY` is there.
-5. Go to **Deployments**, then on the newest one click **⋯ → Redeploy**.
 
 ## B5. Turn it on
 1. Open **Admin → Settings → WhatsApp confirmations**. It should say **Connected**.
@@ -98,3 +96,13 @@ customer, or in AiSensy, before you send it again.
 with the reason, for example a template that isn't approved yet (step B2, or A3 with AiSensy).
 With AiSensy, "Accepted" only means AiSensy took the message. If the customer's number isn't
 on WhatsApp, you may see that only in AiSensy, on the campaign's own page.
+
+---
+
+## C. How to save a setting on AWS
+1. Sign in to the AWS account of Living The Adventure and choose the region **Mumbai (ap-south-1)**.
+2. Open **Systems Manager → Parameter Store → Create parameter**.
+3. **Name:** `/lta/api/` followed by the setting's name, for example `/lta/api/AISENSY_API_KEY`.
+4. **Type:** **SecureString**. Paste the value and click **Create parameter**.
+5. The server reads its settings when it starts. To start it again: on GitHub open
+   **Actions → the release workflow → Run workflow** (branch `responsiveui`) and wait until it is green.
