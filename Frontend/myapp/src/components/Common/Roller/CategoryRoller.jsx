@@ -1,6 +1,5 @@
 import { useRef } from "react";
 import EventCard from "../../Common/EventCard/EventCard";
-import EventGridCard from "../EventCard/EventGridCard.jsx";
 import scroll from "./Scroll";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
@@ -17,7 +16,7 @@ function routeFor(title, tab, type) {
 }
 
 /** One row of events. `tab`: the tab it belongs to; `type`: set on a tab's own page, where rows are by state. */
-const CategoryRoller = ({ title, tab, type, items = [], cards = null, cardById, favourites, onToggleFavourite }) => {
+const CategoryRoller = ({ title, tab, type, items = [], cardById, favourites, onToggleFavourite }) => {
     const route = routeFor(title, tab, type);
     const scrollRef = useRef(null);
 
@@ -72,28 +71,19 @@ const CategoryRoller = ({ title, tab, type, items = [], cards = null, cardById, 
             py-4
           "
                 >
-                    {cards
-                        ? cards.map((card) => (
-                            <div key={card.id} className="w-[62vw] max-w-[260px] flex-shrink-0 sm:w-56 lg:w-60">
-                                <EventGridCard
-                                    event={card}
-                                    isFavourite={Boolean(favourites?.has?.(card.uuid))}
-                                    onToggleFavourite={onToggleFavourite}
-                                />
-                            </div>
-                        ))
-                        : items.map((item) => (
-                            <div key={item.id} className="flex-shrink-0">
-                                <EventCard
-                                    shape={tab?.poster_shape}
-                                    size={tab?.poster_size}
-                                    item={item}
-                                    card={cardById?.get(item.id)}
-                                    favourites={favourites}
-                                    onToggleFavourite={onToggleFavourite}
-                                />
-                            </div>
-                        ))}
+                    {items.map((item) => (
+                        <div key={item.id} className="flex-shrink-0">
+                            <EventCard
+                                shape={tab?.poster_shape}
+                                size={tab?.poster_size}
+                                item={item}
+                                card={cardById?.get(item.id)}
+                                favourites={favourites}
+                                onToggleFavourite={onToggleFavourite}
+                                saveOnPhone={Boolean(type)}
+                            />
+                        </div>
+                    ))}
                 </div>
 
                 {/* Right Button (hidden on mobile) */}

@@ -69,19 +69,29 @@ export function formatDuration(days, nights) {
     return `${d} ${d === 1 ? "Day" : "Days"}`;
 }
 
-/** Turn an event from the API (plus the schedule summary) into what the card shows. */
+/** Turn an event from the API into the poster EventCard shows. `shape`: the direction chosen for its tab. */
+export function toPoster(raw, shape = "vertical") {
+    const photo = (field) => preferWebp(raw[field], raw.webp_urls?.[field]);
+    const wide = (shape === "horizontal" || !raw.cover_image_url) && raw.poster_horizontal_1_url;
+    return {
+        id: raw.id,
+        event_uuid: raw.event_id ?? raw.id,
+        name: raw.title,
+        titleArt: raw.title_art || null,
+        imageUrl: photo(wide ? "poster_horizontal_1_url" : "cover_image_url"),
+        // Tall cards show the vertical poster; the photo above is the fallback.
+        posterUrl: photo("poster_vertical_3_url"),
+        description: raw.short_description,
+    };
+}
+
+/** Turn an event from the API (plus the schedule summary) into the details on its poster. */
 export function toCardEvent(raw, scheduleSummary) {
     const plan = scheduleSummary?.get?.(raw.event_id) || {};
-    const photo = (field) => preferWebp(raw[field], raw.webp_urls?.[field]);
-    const fallbackField = raw.cover_image_url ? "cover_image_url" : "poster_horizontal_1_url";
     return {
         id: raw.id,
         uuid: raw.event_id ?? raw.id,
         title: displayTitle(raw.title),
-        titleArt: raw.title_art || null,
-        // Cards are tall: use the vertical poster, falling back to the cover.
-        image: photo(raw.poster_vertical_3_url ? "poster_vertical_3_url" : fallbackField),
-        fallbackImage: photo(fallbackField),
         location: String(raw.location || "").trim().replace(/\.$/, ""),
         duration: formatDuration(raw.duration_days, raw.duration_nights),
         difficulty: String(raw.adventure_difficulty_level || raw.trek_difficulty_level || raw.peak_difficulty_level || "").trim(),

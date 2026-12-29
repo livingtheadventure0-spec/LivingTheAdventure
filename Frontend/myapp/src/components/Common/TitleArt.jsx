@@ -11,22 +11,29 @@ const SIZE = {
 };
 const SHADE = { top: "bg-gradient-to-b from-black/60 to-transparent to-50%", middle: "bg-black/20", bottom: "bg-gradient-to-t from-black/70 to-transparent to-50%" };
 
-/** The picture over a poster. `className`: room to keep free for other things on the poster. */
-export default function TitleArt({ art, shape, onError, className = "p-3" }) {
+/**
+ * The picture over a poster. `className`: room to keep free for other things on the poster.
+ * `pictureRef`, `onLoad`, `pictureClass` and `shadeClass` let a card move the name when it is hovered.
+ */
+export default function TitleArt({ art, shape, onError, className = "p-3", pictureRef, onLoad, pictureClass = "", shadeClass = "" }) {
     const [row, column] = placeOf(art, shape);
     const styles = adjustStyles(art[shape], row, column);
     return (
         <div className="pointer-events-none absolute inset-0">
-            <div className={`absolute inset-0 ${SHADE[row]}`} style={styles.shade} />
+            <div className={`absolute inset-0 ${shadeClass}`}>
+                <div className={`h-full w-full ${SHADE[row]}`} style={styles.shade} />
+            </div>
             <div style={styles.move} className={`relative flex h-full w-full ${ROW[row]} ${COLUMN[column]} ${className}`}>
                 <img
+                    ref={pictureRef}
                     src={art.url}
                     alt=""
                     loading="lazy"
                     decoding="async"
+                    onLoad={onLoad}
                     onError={onError}
                     style={styles.picture}
-                    className={`object-contain ${SIZE[shape][art[shape]?.size] || SIZE[shape].medium}`}
+                    className={`object-contain ${SIZE[shape][art[shape]?.size] || SIZE[shape].medium} ${pictureClass}`}
                 />
             </div>
         </div>

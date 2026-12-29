@@ -1,8 +1,11 @@
 import VerticalEventCard from "./VerticalEventCard";
 import HorizontalEventCard from "./HorizontalCard";
 
-/** A poster on the home page, in the direction and size chosen for its tab in the admin. */
-const EventCard = ({ item, card, shape = "vertical", size = "medium", favourites, onToggleFavourite }) => {
+/**
+ * An event's poster, the same on every page. `shape` and `size` are chosen for its tab in the admin;
+ * size "fill" takes the width of its place. `saveOnPhone`: show the save button on phones too.
+ */
+const EventCard = ({ item, card, shape = "vertical", size = "medium", favourites, onToggleFavourite, saveOnPhone = false }) => {
     const Card = shape === "horizontal" ? HorizontalEventCard : VerticalEventCard;
     return (
         <Card
@@ -11,6 +14,7 @@ const EventCard = ({ item, card, shape = "vertical", size = "medium", favourites
             size={size}
             isFavourite={favourites instanceof Set && favourites.has(item.event_uuid || item.id)}
             onToggleFavourite={onToggleFavourite}
+            saveOnPhone={saveOnPhone}
         />
     );
 };

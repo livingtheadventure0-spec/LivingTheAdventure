@@ -7,13 +7,13 @@ import { fetchFavourites, toggleFavourite } from "../../../api/favourites";
 import { getApiErrorMessage } from "../../../api/errors.js";
 import { loadTabs, peekTabs } from "../../../tabs/tabs.js";
 
-const isReady = (heroType) => Boolean(peekEvents(heroType) && (heroType !== "home" || peekTabs()));
+const isReady = (heroType) => Boolean(peekEvents(heroType) && peekTabs());
 
 const Event = ({ heroType, tab }) => {
     // Events already loaded (e.g. in the background) show at once.
     const [events, setEvents] = useState(() => peekEvents(heroType) || []);
     const [loading, setLoading] = useState(() => !isReady(heroType));
-    // The home page's rows follow the Tab manager's order (null: the server didn't say).
+    // The Tab manager's order (home page rows) and poster direction (null: the server didn't say).
     const [tabs, setTabs] = useState(() => peekTabs() || null);
     const [error, setError] = useState(null);
     const [favourites, setFavourites] = useState(new Set());
@@ -35,7 +35,7 @@ const Event = ({ heroType, tab }) => {
 
                 const [eventsData, tabList] = await Promise.all([
                     fetchEvents(heroType),
-                    heroType === "home" ? loadTabs().catch(() => null) : null,
+                    loadTabs().catch(() => null),
                 ]);
 
                 let favIds = [];

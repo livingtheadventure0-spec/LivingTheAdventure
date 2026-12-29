@@ -116,6 +116,9 @@ export function homeRows(events, tabs) {
     return [...rows.values()].sort((a, b) => a.place - b.place);
 }
 
+/** The tab an event type belongs to ("peek" and "Peak" are both the peak tab). */
+export const tabOfType = (type, tabs = peekTabs() || USUAL) => tabs.find((tab) => tab.key === keyOfType(type));
+
 /** What kind of trip this is, in words: "camping" -> "Camping", "trip" -> "Tours". */
-export const typeName = (type, tabs = peekTabs() || USUAL) =>
-    tabs.find((tab) => tab.key === keyOfType(type))?.name || String(type || "").replace(/[-_]+/g, " ");
+export const typeName = (type, tabs) =>
+    tabOfType(type, tabs)?.name || String(type || "").replace(/[-_]+/g, " ");
