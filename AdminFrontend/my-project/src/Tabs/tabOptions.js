@@ -23,6 +23,12 @@ export const SHAPES = { vertical: "Vertical posters", horizontal: "Horizontal po
 export const SIZES = [["small", "Small"], ["medium", "Medium"], ["large", "Large"]];
 export const SITE = "https://www.livingtheadventure.in";
 
+// The look of the tab and group forms.
+export const inputClass = "w-full rounded-xl border border-[#E3E8F0] bg-white px-3.5 py-2.5 text-[#0F172A] placeholder:text-[#5B6475]/60 outline-none transition focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10";
+export const chosen = (on) => (on ? "border-[#1E4FB4] bg-[#EAF0FB] text-[#0F3D91]" : "border-[#E3E8F0] bg-white text-[#334155] hover:border-[#1E4FB4]");
+export const toolClass = "flex h-9 w-9 items-center justify-center rounded-lg text-[#5B6475] hover:bg-[#F3F6FB] hover:text-[#0F3D91] disabled:opacity-30 disabled:hover:bg-transparent";
+export const counted = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 export const loadTabs = () => API.get("/tabs/all").then(({ data }) => data.tabs || []);
 
 /** The tabs added in the Tab manager (e.g. Camping), for lists of event types. Empty until loaded, or if it fails. */

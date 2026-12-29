@@ -10,6 +10,7 @@ import NoteInput from "./NoteInput";
 import TitleArtPicker from "./TitleArtPicker";
 import { EMPTY_TITLE_ART, titleArtToSave } from "./titleArt";
 import WebsiteFiltersPicker from "./WebsiteFiltersPicker";
+import GroupsPicker from "./GroupsPicker";
 import { useAddedTabs } from "../Tabs/tabOptions";
 
 const DIFFICULTY_OPTIONS = ["Easy", "Moderate", "Difficult", "Strenuous", "Extreme"];
@@ -209,6 +210,7 @@ export default function CreateEventPage() {
     const isEditing = Boolean(eventId);
     const [form, setForm] = useState(EMPTY_FORM);
     const [eventRecordId, setEventRecordId] = useState(null);
+    const [groupChanges, setGroupChanges] = useState({}); // ticks changed under "Your groups"
     const [loadingEvent, setLoadingEvent] = useState(Boolean(eventId));
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
@@ -324,6 +326,10 @@ export default function CreateEventPage() {
                 : await API.post("/events/", payload, config);
             const saved = res.data;
             forgetEvents(); // the event list must show this change
+
+            const savedId = saved?.id ?? eventRecordId;
+            const ticks = await Promise.allSettled(Object.entries(groupChanges).map(([id, inside]) => API.put(`/groups/${id}/events/${savedId}`, { inside })));
+            if (ticks.some((tick) => tick.status === "rejected")) window.alert("The event is saved, but its groups couldn't be changed. Please tick them again in the Tab manager.");
 
             navigate(
                 saved?.event_id
@@ -555,6 +561,10 @@ export default function CreateEventPage() {
                                 />
                             </Field>
                         )}
+
+                        <Field label="Your groups" full hint="Where else to show it on the website, e.g. Near Pune.">
+                            <GroupsPicker eventId={eventRecordId} changes={groupChanges} onChange={setGroupChanges} />
+                        </Field>
 
                         {form.event_type === "peak" && (
                             <Field label="Peak group type" full hint="Shown as “Group Type” on the event page.">

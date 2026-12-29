@@ -16,6 +16,8 @@ import AuthButton from "../../Authentication/authButton";
 import { getApiErrorMessage } from "../../api/errors.js";
 import { useAuth } from "../../context/AuthContext";
 import { fetchFavourites, toggleFavourite } from "../../api/favourites";
+import { groupEvents } from "../../tabs/groups.js";
+import { isShown, peekTabs, typeName } from "../../tabs/tabs.js";
 
 const PAGE_TITLES = {
     adventure: "Adventure Activities",
@@ -140,8 +142,8 @@ function CardSkeleton() {
     );
 }
 
-/** `tab`: set for a tab added in the admin (see tabs/TabPage.jsx). */
-function ViewAll({ event_type, state, tab }) {
+/** `tab`: set for a tab added in the admin; `group`: for a group of trips of any type (see tabs/TabPage.jsx). */
+function ViewAll({ event_type, state, tab, group }) {
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -157,7 +159,7 @@ function ViewAll({ event_type, state, tab }) {
     const barStart = useRef(null); // just above the filter bar
     const [stuck, setStuck] = useState(false); // the filter bar is held at the top of the screen
     const shownFilters = useRef(filters);
-    const pageTitle = tab?.name || PAGE_TITLES[event_type] || "All Events";
+    const pageTitle = group?.name || tab?.name || PAGE_TITLES[event_type] || "All Events";
 
     // Opened from a link: start at the banner, like the menu pages.
     useEffect(() => {
@@ -193,7 +195,7 @@ function ViewAll({ event_type, state, tab }) {
                     fetchEventsByType(event_type),
                     // Prices, dates and filters are a bonus: the page still works if they fail.
                     fetchScheduleSummary().catch(() => new Map()),
-                    fetchEventFilters(event_type).catch(() => []),
+                    group ? [] : fetchEventFilters(event_type).catch(() => []),
                 ]);
 
                 let favIds = [];
@@ -203,7 +205,10 @@ function ViewAll({ event_type, state, tab }) {
                 }
 
                 if (!mounted) return;
-                setEvents(data);
+                if (group) {
+                    const trips = new Map(data.filter((event) => isShown(event.raw, peekTabs())).map((event) => [event.raw, event]));
+                    setEvents(groupEvents(group, [...trips.keys()], (raw) => scheduleSummary.get(raw.event_id)?.next).map((raw) => trips.get(raw)));
+                } else setEvents(data);
                 setSchedules(scheduleSummary);
                 setFilterGroups(groups.length || event_type !== "adventure" ? groups : FALLBACK_ADVENTURE_FILTERS);
                 setFavourites(new Set(favIds));
@@ -219,7 +224,7 @@ function ViewAll({ event_type, state, tab }) {
         return () => {
             mounted = false;
         };
-    }, [event_type, user]);
+    }, [event_type, group, user]);
 
     const cards = useMemo(() => events
         .map((event) => {
@@ -243,6 +248,7 @@ function ViewAll({ event_type, state, tab }) {
                 duration: formatDuration(event.durationDays, event.durationNights),
                 difficulty: String(event.difficulty || raw.trek_difficulty_level || raw.peak_difficulty_level || "").trim(),
                 status: statusKey(raw.state),
+                type: typeName(raw.event_type),
             };
         })
         .sort((a, b) => STATUS[a.status].rank - STATUS[b.status].rank
@@ -263,6 +269,13 @@ function ViewAll({ event_type, state, tab }) {
                     return Boolean(option && matchesOption(card, group, option));
                 },
             })),
+            ...(group ? [{
+                key: "type",
+                label: "Type",
+                icon: <LuMountain />,
+                options: [...new Set(cards.map((card) => card.type))].map((value) => ({ value, label: value })),
+                test: (card, value) => card.type === value,
+            }] : []),
             {
                 key: "status",
                 label: "Availability",
@@ -294,7 +307,7 @@ function ViewAll({ event_type, state, tab }) {
                 test: (card, value) => card.price != null && Boolean(PRICE_BANDS.find((b) => b.value === value)?.test(Number(card.price))),
             },
         ];
-    }, [cards, filterGroups]);
+    }, [cards, filterGroups, group]);
 
     const passes = (card, f) => {
         const view = allViews.find((v) => v.key === f.key);
@@ -369,8 +382,8 @@ function ViewAll({ event_type, state, tab }) {
             {/* The same top as the menu pages: menu, sign-in buttons and banner. */}
             <div className="sticky top-0 z-50"><NavBar /></div>
             {!user && <AuthButton />}
-            <MenuName type={event_type} tab={tab} afterBack />
-            <Hero heroType={event_type === "peak" ? "peek" : event_type} tab={tab} bannerOnly fallback={<div className="h-16" />} />
+            <MenuName type={event_type} tab={group || tab} afterBack />
+            <Hero heroType={event_type === "peak" ? "peek" : event_type} tab={tab} group={group} bannerOnly fallback={<div className="h-16" />} />
 
             <main className="relative min-h-screen px-4 pb-16 pt-8 sm:pl-24 sm:pr-6">
                 <div className="mx-auto max-w-7xl">

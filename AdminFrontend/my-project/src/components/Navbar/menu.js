@@ -31,7 +31,7 @@ export const NAV_GROUPS = [
         title: "Website",
         links: [
             { label: "Events", keywords: "home trips treks create edit new event prices dates", to: "/admin/home", icon: House },
-            { label: "Tab manager", keywords: "tabs sections categories order priority home page rows menu camping new tab posters vertical horizontal", to: "/admin/tabs", icon: PanelsTopLeft, newUntil: "2026-12-28T23:59:59+05:30" },
+            { label: "Tab manager", keywords: "tabs sections categories order priority home page rows menu camping new tab posters vertical horizontal groups near pune sahyadri himalayas upcoming", to: "/admin/tabs", icon: PanelsTopLeft, newUntil: "2027-01-02T23:59:59+05:30" },
             { label: "Development", keywords: "camp summer school adventure park attractions services corporate training resort brochure", to: "/admin/development", icon: TreePine },
             { label: "Home banners", keywords: "heroes banner slider images photos videos homepage", to: "/admin/heroes", icon: Images },
             { label: "Coupon codes", keywords: "discount promo offer voucher", to: "/admin/coupons", icon: TicketPercent },

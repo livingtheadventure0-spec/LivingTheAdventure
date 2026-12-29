@@ -40,6 +40,8 @@ from event_filters.model import EventFilter  # noqa: F401 - register website fil
 from event_filters.api import router as event_filters_router
 from website_tabs.model import WebsiteTab  # noqa: F401 - register website tabs table
 from website_tabs.api import router as website_tabs_router
+from trip_groups.model import TripGroup  # noqa: F401 - register trip groups table
+from trip_groups.api import router as trip_groups_router
 from app.sitemap import router as sitemap_router
 from seo.api import router as seo_router
 from admin_search.api import router as admin_search_router
@@ -111,6 +113,7 @@ app.include_router(sitemap_router)
 app.include_router(seo_router)
 app.include_router(event_filters_router)
 app.include_router(website_tabs_router)
+app.include_router(trip_groups_router)
 app.include_router(admin_search_router)
 app.include_router(part_payment_router)
 app.include_router(review_requests_router)

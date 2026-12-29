@@ -15,7 +15,8 @@ from schedule.model.model import EventSchedule
 from seo.body import SITE, breadcrumbs, main_page_body
 from seo.texts import PAGES
 from services.api import crawler_page
-from website_tabs.api import added_tabs
+from trip_groups.service import visible_groups
+from website_tabs.api import added_tabs, all_tabs
 
 router = APIRouter(prefix="/seo", include_in_schema=False)
 
@@ -33,8 +34,11 @@ def page_for_search(name: str, db: Session = Depends(get_db)):
 
 @router.get("/tab/{key}", response_class=HTMLResponse)
 def tab_for_search(key: str, db: Session = Depends(get_db)):
-    """A tab made in the admin (/explore/<key> on the website)."""
+    """A tab or a trip group made in the admin (/explore/<key> on the website)."""
     tab = next((t for t in added_tabs(db) if t.key == key.lower()), None)
+    group = None if tab else next((g for g in visible_groups(db) if g.key == key.lower()), None)
+    if group:
+        return _group_page(group, db)
     if not tab:
         raise HTTPException(status_code=404, detail="Page not found")
     description = " ".join((tab.description or "").split())
@@ -51,11 +55,30 @@ def tab_for_search(key: str, db: Session = Depends(get_db)):
     }, db)
 
 
+def _group_page(group, db: Session) -> HTMLResponse:
+    """The same words as Frontend/myapp/src/tabs/TabPage.jsx"""
+    labels = {t.key: t.name for t in all_tabs(db) if t.visible}
+    page = {
+        "path": f"/explore/{group.key}",
+        "title": f"{group.name} | Living The Adventure",
+        "description": f"{group.name} with Living The Adventure, Pune. See upcoming dates and prices and book online.",
+        "heading": group.name,
+        "text": [],
+        "types": tuple(labels),
+        "labels": labels,
+        "dates_only": group.kind == "dates",
+    }
+    if group.kind == "picked":
+        page["ids"] = set(group.event_ids or [])
+    return _page(group.key, page, db)
+
+
 def _page(name: str, page: dict, db: Session) -> HTMLResponse:
     events, schedules = [], defaultdict(list)
     if page["types"]:
         events = [event for event in db.query(Event).filter(Event.status == "published").order_by(Event.id).all()
-                  if (event.event_type or "").strip().lower() in page["types"]]
+                  if (event.event_type or "").strip().lower() in page["types"]
+                  and ("ids" not in page or event.id in page["ids"])]
         ids = [event.event_id for event in events if event.event_id]
         for schedule in db.query(EventSchedule).filter(EventSchedule.event_id.in_(ids)).all() if ids else []:
             schedules[schedule.event_id].append(schedule)

@@ -8,6 +8,7 @@ import {
 } from "react-icons/fa";
 import { apiUrl } from "../api/config.js";
 import { peek, shared } from "../api/shared.js";
+import { toGroup } from "./groups.js";
 
 // The same names as ICONS in AdminFrontend/my-project/src/Tabs/tabOptions.js
 const ICONS = {
@@ -46,18 +47,22 @@ const USUAL = Object.entries(BUILTIN).map(([key, own]) => toTab({
 const KEY = "tabs";
 const STORE = "lta_tabs"; // the last answer, so the menu doesn't change while the page opens
 
-export const loadTabs = () => shared(KEY, async () => {
+const loadAnswer = () => shared(KEY, async () => {
     const response = await fetch(apiUrl("/tabs"), { headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error(`Request failed (${response.status})`);
-    const { tabs } = await response.json();
+    const { tabs, groups } = await response.json();
     if (!Array.isArray(tabs)) throw new Error("Unexpected answer");
     // A tab of the website that this copy of its code doesn't have yet is left out.
     const usable = tabs.filter((tab) => !tab.builtin || BUILTIN[tab.key]);
     try { localStorage.setItem(STORE, JSON.stringify(usable)); } catch { /* storage full or blocked */ }
-    return usable.map(toTab);
+    return { tabs: usable.map(toTab), groups: (Array.isArray(groups) ? groups : []).map(toGroup) };
 }, 5 * 60_000);
 
-export const peekTabs = () => peek(KEY);
+export const loadTabs = () => loadAnswer().then((answer) => answer.tabs);
+export const peekTabs = () => peek(KEY)?.tabs;
+
+/** The groups of trips made in the admin (see groups.js). They arrive together with the tabs. */
+export const peekGroups = () => peek(KEY)?.groups || [];
 
 function rememberedTabs() {
     try {
@@ -68,16 +73,16 @@ function rememberedTabs() {
     }
 }
 
-/** { tabs, status }: status is "loading", "ready" or "failed" (then `tabs` are the last known ones). */
+/** { tabs, groups, status }: status is "loading", "ready" or "failed" (then `tabs` are the last known ones). */
 export function useTabs() {
     const [state, setState] = useState(() => {
         const ready = peekTabs();
-        return ready ? { tabs: ready, status: "ready" } : { tabs: rememberedTabs() || USUAL, status: "loading" };
+        return ready ? { tabs: ready, groups: peekGroups(), status: "ready" } : { tabs: rememberedTabs() || USUAL, groups: [], status: "loading" };
     });
     useEffect(() => {
         let active = true;
-        loadTabs()
-            .then((tabs) => { if (active) setState({ tabs, status: "ready" }); })
+        loadAnswer()
+            .then(({ tabs, groups }) => { if (active) setState({ tabs, groups, status: "ready" }); })
             .catch(() => { if (active) setState((now) => ({ ...now, status: "failed" })); });
         return () => { active = false; };
     }, []);
@@ -92,6 +97,12 @@ const keyOfRow = Object.fromEntries(Object.entries(BUILTIN).flatMap(([key, own])
 export const isRowOnly = (key) => key === "special_event" || key === "best_of_the_year";
 export const inRow = (event, key) => keyOfType(event.event_type) === key || keyOfRow[clean(event.label)] === key;
 
+/** False for a trip whose tab, made in the admin, is hidden now. `tabs` is null when the server didn't answer. */
+export function isShown(event, tabs) {
+    const type = keyOfType(event.event_type);
+    return !tabs || Boolean(BUILTIN[type]) || tabs.some((tab) => tab.key === type);
+}
+
 /**
  * The home page rows, in the Tab manager's order: [{ tab, title, events }].
  * An event sits in the row named on it ("Home page row" in the admin). Other row names,
@@ -103,8 +114,7 @@ export function homeRows(events, tabs) {
     const rows = new Map();
     for (const event of events) {
         const type = keyOfType(event.event_type);
-        const added = !BUILTIN[type]; // belongs to a tab made in the admin
-        if (tabs && added && !tabs.some((tab) => tab.key === type)) continue; // that tab is hidden
+        if (!isShown(event, tabs)) continue;
         const label = clean(event.label);
         const key = keyOfRow[label]
             || order.find((tab) => !tab.builtin && (clean(tab.name) === label || (!label && tab.key === type)))?.key;
