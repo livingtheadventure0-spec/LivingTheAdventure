@@ -90,7 +90,8 @@ export function useTabs() {
 }
 
 const clean = (value) => String(value || "").trim().toLowerCase();
-const keyOfType = (type) => (clean(type) === "peek" ? "peak" : clean(type).replace(/\s+/g, "_"));
+/** The key of the tab an event or banner type belongs to. */
+export const keyOfType = (type) => (clean(type) === "peek" ? "peak" : clean(type).replace(/\s+/g, "_"));
 const keyOfRow = Object.fromEntries(Object.entries(BUILTIN).flatMap(([key, own]) => own.rows.map((row) => [row, key])));
 
 /** Rows that hold trips of any type: a trip belongs to one by its "Home page row". */

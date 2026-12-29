@@ -93,6 +93,9 @@ _COLUMN_UPGRADES = (
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS partner_reminded_at TIMESTAMP",
     # Enquiries from the Development pages: school, students, month, chosen attractions…
     "ALTER TABLE enquiries ADD COLUMN IF NOT EXISTS details JSON",
+    # Trip groups arranged by dragging, per page (see trip_groups/).
+    "ALTER TABLE trip_groups ADD COLUMN IF NOT EXISTS home_order INTEGER",
+    "ALTER TABLE trip_groups ADD COLUMN IF NOT EXISTS pages JSON",
     # Multiple admins with limited access (see admin/service/access.py).
     "ALTER TABLE admins ADD COLUMN IF NOT EXISTS name VARCHAR",
     "ALTER TABLE admins ADD COLUMN IF NOT EXISTS role VARCHAR NOT NULL DEFAULT 'admin'",

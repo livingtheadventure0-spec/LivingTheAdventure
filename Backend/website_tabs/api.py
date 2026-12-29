@@ -24,7 +24,7 @@ from event_filters.model import EventFilter
 from hero.model.model import Hero
 from logs.service.service import create_user_action_log
 from trip_groups.model import TripGroup
-from trip_groups.service import public_group, visible_groups
+from trip_groups.service import public_groups
 from website_tabs.model import WebsiteTab
 
 logger = logging.getLogger(__name__)
@@ -136,6 +136,13 @@ def _counts(db: Session, model, column, *only) -> dict[str, int]:
     return out
 
 
+def home_row(label: str | None, kind: str | None, added: dict[str, str]) -> str | None:
+    """The key of the tab whose home page row an event is in. `added`: {name in small letters: key} of tabs made in the admin."""
+    label = (label or "").strip().lower()
+    kind = (kind or "").strip().lower()
+    return (ROWS.get(label) or added.get(label)) if label else ("peak" if kind == "peek" else kind.replace(" ", "_"))
+
+
 def _missing_posters(db: Session) -> dict[str, dict[str, list[str]]]:
     """Per tab, the live events in its home page row without a vertical or a horizontal poster."""
     added = {t.name.lower(): t.key for t in all_tabs(db) if not t.builtin}
@@ -143,10 +150,7 @@ def _missing_posters(db: Session) -> dict[str, dict[str, list[str]]]:
     for title, label, kind, tall, wide in db.query(
         Event.title, Event.label, Event.event_type, Event.poster_vertical_3_url, Event.poster_horizontal_1_url,
     ).filter(Event.status == "published").order_by(Event.title).all():
-        label = (label or "").strip().lower()
-        kind = (kind or "").strip().lower()
-        key = (ROWS.get(label) or added.get(label)) if label else ("peak" if kind == "peek" else kind.replace(" ", "_"))
-        row = out.setdefault(key or "", {"vertical": [], "horizontal": []})
+        row = out.setdefault(home_row(label, kind, added) or "", {"vertical": [], "horizontal": []})
         if not tall:
             row["vertical"].append(title)
         if not wide:
@@ -208,7 +212,8 @@ def _log(db: Session, admin_id: str, action: str, tab_id, description: str) -> N
 
 @router.get("", dependencies=[Depends(public_cache)])
 def public_tabs(db: Session = Depends(get_db)):
-    return {"tabs": [_public(t) for t in all_tabs(db) if t.visible], "groups": [public_group(g) for g in visible_groups(db)]}
+    tabs = all_tabs(db)
+    return {"tabs": [_public(t) for t in tabs if t.visible], "groups": public_groups(db, tabs)}
 
 
 @router.get("/all")
