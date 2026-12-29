@@ -9,6 +9,7 @@ from event.model.model import Event
 from favourite.model.model import Favourite
 from schedule.model.model import EventSchedule
 from event.schema.schema import EventCreate, EventOut, EventUpdate
+from event.general_note import general_note_out, save_general_note
 from event.title_art import save_title_art, title_art_out
 from upload.s3 import private_media_url
 from upload.card_photo import CARD_FIELDS, card_photo_path
@@ -115,9 +116,12 @@ def create_event(db: Session, event_in: EventCreate):
         event_data["event_id"] = uuid4()
 
     title_art = event_data.pop("title_art", None)
+    general_note = event_data.pop("general_note", None)
     db_obj = Event(**event_data)
     if title_art:
         save_title_art(db, db_obj, title_art)
+    if general_note:
+        save_general_note(db, db_obj, general_note)
     db.add(db_obj)
     db.commit()
     db.refresh(db_obj)
@@ -129,6 +133,8 @@ def update_event(db: Session, db_obj: Event, event_in: EventUpdate):
 
     if "title_art" in update_data:
         save_title_art(db, db_obj, update_data.pop("title_art"))
+    if "general_note" in update_data:
+        save_general_note(db, db_obj, update_data.pop("general_note"))
     for field, value in update_data.items():
         if hasattr(db_obj, field):
             setattr(db_obj, field, value)
@@ -185,6 +191,7 @@ def serialize_event_media(event: Event) -> dict:
     data["gallery_webp_urls"] = [webp_url(url) for url in (data.get("gallery_image_urls") or [])]
     data["promo_video_small_url"] = small_video_url(data.get("promo_video_url"))
 
+    data["general_note"] = general_note_out(object_session(event), event.event_id)
     data["title_art"] = title_art_out(object_session(event), event.event_id)
 
     # The main photo sized for phones; made on request and kept by the CDN.

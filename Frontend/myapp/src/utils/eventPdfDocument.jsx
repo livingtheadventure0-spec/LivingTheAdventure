@@ -176,7 +176,7 @@ function bullets(items, color = C.accent) {
 export default function EventPdfDocument({ data }) {
     const {
         title, location, eventType, description, chips, facts, price, nextBatch, batches, discount,
-        itinerary, highlights, included, excluded, thingsToCarry, safety, cancellation, fitness,
+        itinerary, note, highlights, included, excluded, thingsToCarry, safety, cancellation, fitness,
         images, logo, qr, eventUrl, whatsappUrl, phone, email, address,
     } = data;
 
@@ -302,6 +302,12 @@ export default function EventPdfDocument({ data }) {
                                     </View>
                                 </View>
                             ))}
+                        </Section>
+                    )}
+
+                    {note.length > 0 && (
+                        <Section title="Please note">
+                            {bullets(note)}
                         </Section>
                     )}
 

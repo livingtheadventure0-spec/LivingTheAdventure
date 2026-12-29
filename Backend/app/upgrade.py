@@ -23,6 +23,8 @@ _COLUMN_UPGRADES = (
     "ALTER TABLE events ADD COLUMN IF NOT EXISTS filter_tags VARCHAR[]",
     # The event's name as a picture (see event/title_art.py).
     "ALTER TABLE events ADD COLUMN IF NOT EXISTS title_art JSON",
+    # A note about the whole event (see event/general_note.py).
+    "ALTER TABLE events ADD COLUMN IF NOT EXISTS general_note TEXT",
     # Admin booking actions: cancel / refund, offline bookings, attendance.
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS source VARCHAR",
     "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS admin_note VARCHAR",

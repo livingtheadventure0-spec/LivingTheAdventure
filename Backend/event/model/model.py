@@ -40,6 +40,8 @@ class Event(Base):
     poster_vertical_3_url = Column(String, nullable=True)
     # The name as a picture; read through event/title_art.py, never with the event itself.
     title_art_data = deferred(Column("title_art", JSON(none_as_null=True), nullable=True))
+    # Read through event/general_note.py, never with the event itself.
+    general_note_data = deferred(Column("general_note", Text, nullable=True))
     gallery_image_urls = Column(ARRAY(String), nullable=True)
     promo_video_url = Column(String, nullable=True)
 

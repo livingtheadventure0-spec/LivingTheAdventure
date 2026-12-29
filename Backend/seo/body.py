@@ -152,7 +152,7 @@ def event_breadcrumbs(event, tabs: dict | None = None) -> tuple[str, dict]:
     return breadcrumbs(*steps)
 
 
-def event_body(event, schedules: Iterable, more: Iterable = (), image: str = "", tabs: dict | None = None) -> str:
+def event_body(event, schedules: Iterable, more: Iterable = (), image: str = "", tabs: dict | None = None, note: str | None = None) -> str:
     """A trip page's own text: facts, dates, plan, what is included, and similar trips."""
     schedules = list(schedules or [])
     name = _clean(event.title) or SITE_NAME
@@ -172,6 +172,7 @@ def event_body(event, schedules: Iterable, more: Iterable = (), image: str = "",
         + section("Event highlights", bullets(getattr(event, "highlights", None)))
         + section("Open dates and prices", bullets(dates))
         + section("Itinerary", itinerary_html(getattr(event, "itinerary", None)))
+        + section("Please note", paragraphs(note))
         + section("Included", bullets(getattr(event, "included_services", None)))
         + section("Not included", bullets(getattr(event, "excluded_services", None)))
         + section("Fitness needed", paragraphs(getattr(event, "fitness_requirement", "")))

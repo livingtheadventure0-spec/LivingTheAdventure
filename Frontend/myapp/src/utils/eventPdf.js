@@ -219,6 +219,7 @@ export async function downloadEventPdf(event, schedules = []) {
             steps: stepsFor(day),
             note: clean(day.note),
         })),
+        note: textToBullets(event.general_note),
         highlights: toList(event.highlights),
         included: toList(event.included_services),
         excluded: toList(event.excluded_services),

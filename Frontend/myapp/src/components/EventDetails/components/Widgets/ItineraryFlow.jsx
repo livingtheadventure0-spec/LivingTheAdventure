@@ -266,7 +266,7 @@ function PhotoViewer({ images, index, onChange, onClose }) {
     );
 }
 
-const Itinerary = ({ itinerary, mainItinerary, gallery_image_urls }) => {
+const Itinerary = ({ itinerary, mainItinerary, note, gallery_image_urls }) => {
     const days = daysToShow(itinerary, mainItinerary);
     const galleryImages = [...new Set(
         (Array.isArray(gallery_image_urls) ? gallery_image_urls : [])
@@ -278,7 +278,7 @@ const Itinerary = ({ itinerary, mainItinerary, gallery_image_urls }) => {
 
     const hasItineraryAndGallery = days.length > 0 && galleryImages.length > 0;
 
-    if (days.length === 0 && galleryImages.length === 0) return null;
+    if (days.length === 0 && galleryImages.length === 0 && !note) return null;
 
     return (
         <section className="bg-neutral-950 py-12 sm:py-16 lg:py-20">
@@ -291,6 +291,16 @@ const Itinerary = ({ itinerary, mainItinerary, gallery_image_urls }) => {
                         A day-by-day plan for your adventure
                     </p>
                 </header>
+
+                {note && (
+                    <div className="mb-8 flex gap-3 rounded-xl border border-amber-400/25 bg-amber-400/[0.08] p-4 sm:p-5">
+                        <FaRegStickyNote aria-hidden="true" className="mt-1 shrink-0 text-amber-300" />
+                        <div className="min-w-0">
+                            <h3 className="font-semibold text-amber-300">Please note</h3>
+                            <p className="mt-1 whitespace-pre-line break-words text-sm leading-6 text-neutral-200">{note}</p>
+                        </div>
+                    </div>
+                )}
 
                 <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:gap-12">
                     {days.length > 0 && (

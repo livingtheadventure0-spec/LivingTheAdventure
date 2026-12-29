@@ -21,6 +21,7 @@ from schedule.model.model import EventSchedule
 from schedule.service.service import get_event_schedules_by_event_id, why_not_delete
 from seo.body import event_body, event_breadcrumbs, fill_root
 from website_tabs.api import added_tabs
+from event.general_note import general_note_out
 from event.title_art import title_art_out
 from upload.card_photo import CARD_FIELDS, card_photo_response
 from upload.phone_photo import phone_photo_response
@@ -403,7 +404,7 @@ def event_page_for_search(event_id: int, db: Session = Depends(get_db)):
     # Other trips of the same kind, nearest ids first, so every trip page is linked from several others.
     others = db.query(Event).filter(Event.status == "published", Event.event_type == event.event_type, Event.id != event.id).all()
     others = sorted(others, key=lambda other: (abs(other.id - event.id), other.id))[:8]
-    body = event_body(event, schedules, others, image, tabs)
+    body = event_body(event, schedules, others, image, tabs, general_note_out(db, event.event_id))
 
     if index_html:
         page = fill_root(inject_head(index_html, head, title, description), body)

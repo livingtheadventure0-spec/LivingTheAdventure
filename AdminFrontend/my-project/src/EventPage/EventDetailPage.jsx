@@ -477,6 +477,9 @@ export default function EventDetailPage() {
                     <Field label="Itinerary" full>
                         <ItineraryView value={event.itinerary} />
                     </Field>
+                    <Field label="General note" full>
+                        <Prose>{event.general_note}</Prose>
+                    </Field>
                     <Field label="Highlights" full>
                         <TagList items={event.highlights} />
                     </Field>
