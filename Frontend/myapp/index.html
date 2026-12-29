@@ -60,7 +60,7 @@
             key: banner ? "heroes:" + banner : "event:" + trip,
             path: path,
             // As tall as the photo on the finished page.
-            height: banner ? (phone ? "70vh" : innerWidth < 1024 ? "80vh" : "100vh") : "min(780px, 88svh)"
+            height: banner ? (phone ? "max(70vh, 34rem)" : innerWidth < 1024 ? "80vh" : "100vh") : "min(780px, 88svh)"
           };
           first.promise = fetch(api + (banner ? "/heroes/by-type/" + banner : "/events/" + trip), banner ? { credentials: "include" } : {})
             .then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
