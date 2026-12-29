@@ -7,6 +7,7 @@ import { useAccess } from "../access";
 import { errorText } from "../components/adminUi";
 import BannerStrip from "./BannerStrip";
 import { pageOfType } from "./banners";
+import { BrowserBar, PageButtons } from "./tabParts";
 import { counted, iconOf } from "./tabOptions";
 
 const LINE = "line"; // everything below it in the list is hidden on this page
@@ -209,22 +210,9 @@ export default function PageBoard({ tabs, groups, events = [], onGroups, onTabsM
 
     return (
         <div className="mt-6">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Page to arrange">
-                {choices.map((item) => {
-                    const on = item.key === here;
-                    return (
-                        <button key={item.key} type="button" aria-pressed={on} onClick={() => { open(item.key); setNotice(null); }}
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm transition-colors ${on ? "border-[#1E4FB4] bg-[#EAF0FB] font-medium text-[#0F3D91]" : "border-[#E3E8F0] bg-white text-[#334155] hover:border-[#1E4FB4]"}`}>
-                            {createElement(item.Icon, { size: 15, "aria-hidden": true })}{item.name}
-                        </button>
-                    );
-                })}
-            </div>
+            <PageButtons pages={choices} here={here} onOpen={(next) => { open(next); setNotice(null); }} />
             <div className="mt-4 overflow-hidden rounded-2xl border border-[#E3E8F0]" style={{ background: "#000" }}>
-                <div className="flex items-center gap-1.5 px-3 py-2.5 text-xs" style={{ background: "#1f1f1f", color: "#9CA3AF" }}>
-                    {[1, 2, 3].map((dot) => <span key={dot} className="h-2 w-2 rounded-full" style={{ background: "#4B5563" }} />)}
-                    <span className="ml-2 truncate">livingtheadventure.in, {page ? page.name : "Home"}</span>
-                </div>
+                <BrowserBar name={page ? page.name : "Home"} />
                 <BannerStrip key={`banners:${here}`} page={here} pages={choices} canEdit={can.path("/admin/heroes")} adding={params.get("banner") === "new"} onAdded={() => open(here)} onNotice={setNotice} />
                 {groups && (
                     <>

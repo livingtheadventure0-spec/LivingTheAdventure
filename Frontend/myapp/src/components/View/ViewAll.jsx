@@ -71,13 +71,14 @@ const FALLBACK_ADVENTURE_FILTERS = [{
     options: ACTIVITY_GROUPS.filter((group) => group.words).map((group) => ({ id: group.key, label: group.label })),
 }];
 
-/** Filters made in the admin "Website filters" page. Failure just means no filters. */
+/** Filters made in the admin (Tabs & banners, Filters). Failure just means no filters. */
 async function fetchEventFilters(eventType) {
     const { data } = await axios.get(apiUrl("/event-filters"), { params: { event_type: eventType } });
     return Array.isArray(data?.filters) ? data.filters : [];
 }
 
 function matchesOption(card, group, option) {
+    if (option.group) return option.event_ids.includes(card.id); // filled by a group of trips
     return card.tags.has(option.id) || (group.match_pickup_city && card.cities.has(String(option.label).trim().toLowerCase()));
 }
 
@@ -231,8 +232,8 @@ function ViewAll({ event_type, state, tab, group }) {
             const raw = event.raw || {};
             const plan = schedules.get(raw.event_id ?? event.event_uuid) || {};
             const chosen = [...(raw.filter_tags || []), ...(raw.activity_types || []).map((item) => String(item || "").toLowerCase())];
-            // Older adventure events with nothing ticked are sorted into Water / Land / Air by their text.
-            if (!chosen.length && event_type === "adventure") chosen.push(...activityGroups([], `${event.category || ""} ${event.title}`));
+            // Adventure events not ticked as Water, Land or Air are sorted by their text. Kept the same as _ticks in Backend/event_filters/api.py.
+            if (!chosen.some((tag) => ["water", "land", "air"].includes(tag)) && event_type === "adventure") chosen.push(...activityGroups([], `${event.category || ""} ${event.title}`));
             return {
                 price: plan.price ?? null,
                 next: plan.next ?? null,

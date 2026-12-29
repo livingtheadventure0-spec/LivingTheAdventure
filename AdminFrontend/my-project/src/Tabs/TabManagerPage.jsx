@@ -7,16 +7,18 @@ import { useAccess } from "../access";
 import Navbar from "../components/Navbar/NavBar";
 import { errorText } from "../components/adminUi";
 import TabDialog from "./TabDialog";
+import FiltersSection from "./FiltersSection";
 import GroupsSection from "./GroupsSection";
 import { Chip } from "./tabParts";
 import { SHAPES, SITE, counted, iconOf, loadTabs, toolClass } from "./tabOptions";
 
 /**
- * Tabs & banners, in three views (?view=):
+ * Tabs & banners, in four views (?view=):
  * pages: a picture of each page with its banners and rows, see PageBoard.jsx.
  * tabs: every tab of the website (Tours, Treks… and added ones such as Camping). The order here is
  *   the order of the website's menu and of the rows on its home page.
  * groups: groups the team makes itself (Near Pune, Sahyadri…), see GroupsSection.jsx.
+ * filters: the filters of each page and their trips, see FiltersSection.jsx.
  * Backend: /tabs (GET /all, POST, PUT /{id}, PUT /order, DELETE /{id}).
  */
 
@@ -24,6 +26,7 @@ const VIEWS = [
     ["pages", "Pages", "Choose a page. Its banners are at the top, its rows below. Drag both into the order you want (on a phone, hold the six dots)."],
     ["tabs", "Tabs", "The tab at the top comes first on the home page and in the menu. Grab a tab and drag it up or down, or use the arrows."],
     ["groups", "Groups", "Your own lists of trips, such as Near Pune, Sahyadri or Himalayas. Choose their trips here, and their place under Pages."],
+    ["filters", "Filters", "The choices visitors use to narrow down the trips of a page. Choose a page, then tap a filter to change its choices and trips."],
 ];
 const orderOf = (list) => list.map((tab) => tab.id).join();
 
@@ -75,6 +78,11 @@ export default function TabManagerPage() {
     const { can } = useAccess();
     const [params, setParams] = useSearchParams();
     const view = VIEWS.some(([key]) => key === params.get("view")) ? params.get("view") : "pages";
+    // Pages and Filters are both about one page, so it stays chosen when you go from one to the other.
+    const openView = (key) => {
+        const page = ["pages", "filters"].includes(key) && params.get("page");
+        setParams({ ...(key !== "pages" && { view: key }), ...(page && { page }) });
+    };
     const latest = useRef([]); // the order on screen, for when a drag ends
     const saving = useRef(Promise.resolve());
     const savedOrder = useRef(""); // the order the website has, so a tab dropped where it was isn't saved again
@@ -140,10 +148,10 @@ export default function TabManagerPage() {
                     </div>
                 </div>
 
-                <div className="mt-6 grid grid-cols-3 gap-1 rounded-2xl border border-[#E3E8F0] bg-white p-1 sm:max-w-md" role="group" aria-label="What to manage">
+                <div className="mt-6 grid grid-cols-4 gap-1 rounded-2xl border border-[#E3E8F0] bg-white p-1 sm:max-w-lg" role="group" aria-label="What to manage">
                     {VIEWS.map(([key, name]) => (
-                        <button key={key} type="button" aria-pressed={view === key} onClick={() => { setParams(key === "pages" ? {} : { view: key }); setNotice(null); }}
-                            className={`rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${view === key ? "bg-[#0F3D91] text-white" : "text-[#334155] hover:bg-[#F3F6FB]"}`}>{name}</button>
+                        <button key={key} type="button" aria-pressed={view === key} onClick={() => { openView(key); setNotice(null); }}
+                            className={`rounded-xl px-2 py-2.5 text-sm font-semibold transition-colors ${view === key ? "bg-[#0F3D91] text-white" : "text-[#334155] hover:bg-[#F3F6FB]"}`}>{name}</button>
                     ))}
                 </div>
 
@@ -161,7 +169,7 @@ export default function TabManagerPage() {
                         <div className="mt-4 flex flex-wrap gap-2">
                             <Link to={`/admin/events/new?type=${created.key}`} className="rounded-xl bg-[#0F3D91] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1E4FB4]">Add an event</Link>
                             {can.path("/admin/heroes") && <Link to={`/admin/tabs?page=${created.key}&banner=new`} className="rounded-xl border border-[#E3E8F0] px-4 py-2.5 text-sm font-medium text-[#0F172A] hover:bg-[#F3F6FB]">Add a top banner</Link>}
-                            <Link to={`/admin/filters?page=${created.key}`} className="rounded-xl border border-[#E3E8F0] px-4 py-2.5 text-sm font-medium text-[#0F172A] hover:bg-[#F3F6FB]">Add filters</Link>
+                            <Link to={`/admin/tabs?view=filters&page=${created.key}`} className="rounded-xl border border-[#E3E8F0] px-4 py-2.5 text-sm font-medium text-[#0F172A] hover:bg-[#F3F6FB]">Add filters</Link>
                         </div>
                         <p className="mt-3 text-xs text-[#5B6475]">Without a banner, the top of the page shows the photos of the tab's events.</p>
                     </section>
@@ -186,7 +194,8 @@ export default function TabManagerPage() {
                     On phones the bottom bar shows Home and the first three menu tabs; the others are under More.
                 </p>}
 
-                {tabs && <GroupsSection view={view} tabs={tabs} onTabsMoved={load} />}
+                {view === "filters" && tabs && <FiltersSection tabs={tabs} />}
+                {tabs && view !== "filters" && <GroupsSection view={view} tabs={tabs} onTabsMoved={load} />}
             </main>
             {dialog && <TabDialog key={dialog.tab?.id || "new"} tab={dialog.tab} onClose={() => setDialog(null)} onSaved={saved} />}
         </div>
