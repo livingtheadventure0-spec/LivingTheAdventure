@@ -74,7 +74,7 @@ const CategoryRoller = ({ title, tab, type, items = [], cardById, favourites, on
                     {items.map((item) => (
                         <div key={item.id} className="flex-shrink-0">
                             <EventCard
-                                shape={tab?.poster_shape}
+                                shape={type ? "vertical" : tab?.poster_shape}
                                 size={tab?.poster_size}
                                 item={item}
                                 card={cardById?.get(item.id)}

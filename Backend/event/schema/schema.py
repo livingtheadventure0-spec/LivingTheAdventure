@@ -168,5 +168,7 @@ class EventOut(EventBase):
     promo_video_small_url: Optional[str] = None
     # Link to, or address on this server of, the main photo cropped and sized for phones.
     photo_phone_url: Optional[str] = None
+    # The same for small copies of the posters, cover and name picture: field name -> link.
+    card_urls: Optional[Dict[str, str]] = None
 
     model_config = ConfigDict(from_attributes=True)

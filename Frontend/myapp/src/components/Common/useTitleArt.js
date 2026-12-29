@@ -5,9 +5,10 @@ export const placeOf = (art, shape) => (art?.[shape]?.place || (shape === "horiz
 
 /** [the name picture to show (or null: show the written name), what to call if it cannot load] */
 export function useTitleArt(art) {
-    const [broken, setBroken] = useState(null);
-    const shown = art?.show === "image" && art.url && art.url !== broken ? art : null;
-    return [shown, () => setBroken(art?.url)];
+    const [broken, setBroken] = useState([]);
+    // The small copy first (`small`, on posters), then the full-size picture.
+    const url = art?.show === "image" ? [art.small, art.url].find((link) => link && !broken.includes(link)) : null;
+    return [url ? { ...art, url } : null, () => setBroken((links) => [...links, url])];
 }
 
 /** Fine changes to the place and size, all optional. Same as in AdminFrontend/my-project/src/CreateEvent/titleArt.js. */
