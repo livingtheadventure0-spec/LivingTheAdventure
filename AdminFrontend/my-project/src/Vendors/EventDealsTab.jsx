@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { Pencil, Plus, Search, Send } from "lucide-react";
-import { btn, C, inputStyle } from "../components/adminUi";
+import { Pencil, Plus, Send } from "lucide-react";
+import { btn, C } from "../components/adminUi";
+import { Nothing, SearchBox, Tabs } from "../components/page";
 import { fmtDay } from "../Trips/tripText";
 import EventDealDialog from "./EventDealDialog";
 import { afterDeal, eventOffer, priceRange } from "./vendorText";
@@ -36,32 +37,21 @@ export default function EventDealsTab({ data, clients, onChanged, onTell }) {
   const current = open && events.find((e) => e.event_id === open.id);
 
   if (clients.length === 0) {
-    return <Box>Add a travel partner first. Then set their price on each event here.</Box>;
+    return <Nothing title="No travel partners yet">Add a travel partner first. Then set their price on each event here.</Nothing>;
   }
   return (
     <>
-      <div style={{ position: "relative", maxWidth: 420, marginBottom: 12 }}>
-        <Search size={15} aria-hidden="true" style={{ position: "absolute", left: 12, top: 12, color: C.muted }} />
-        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search event or place" aria-label="Search events" style={{ ...inputStyle, paddingLeft: 36, fontSize: 14 }} />
-      </div>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 18 }}>
-        {FILTERS.map(([id, label, test]) => {
-          const on = filter === id;
-          return (
-            <button key={id} type="button" aria-pressed={on} onClick={() => setFilter(id)}
-              style={{ border: `1px solid ${on ? C.navy : C.border}`, background: on ? "var(--bk-primary)" : C.card, color: on ? "var(--bk-cream)" : C.ink, borderRadius: 999, padding: "8px 14px", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-              {label} ({found.filter(test).length})
-            </button>
-          );
-        })}
+      <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center">
+        <Tabs label="Events" value={filter} onChange={setFilter} items={FILTERS.map(([id, label, test]) => ({ id, label, count: found.filter(test).length }))} />
+        <SearchBox className="flex-1" label="Search events" value={search} onChange={setSearch} placeholder="Search event or place" />
       </div>
 
-      {shown.length === 0 ? <Box>{q ? "No event matches your search." : "No events here."}</Box> : (
+      {shown.length === 0 ? <Nothing title={q ? "No event matches your search" : "No events here"} /> : (
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 12 }}>
           {shown.map((e) => (
-            <li key={e.event_id} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16, minWidth: 0 }}>
-              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: C.navy, overflowWrap: "anywhere" }}>{e.title}</h2>
-              <p style={{ margin: "3px 0 12px", fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
+            <li key={e.event_id} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 20, minWidth: 0 }}>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: C.ink, overflowWrap: "anywhere" }}>{e.title}</h2>
+              <p style={{ margin: "3px 0 12px", fontSize: 14, color: C.muted, lineHeight: 1.5 }}>
                 {e.offer.prices
                   ? <>Web price {priceRange(e.offer.prices)} · {fmtDay(e.offer.dates[0].start_datetime, { weekday: undefined })}{e.offer.dates.length > 1 ? ` and ${e.offer.dates.length - 1} more ${e.offer.dates.length === 2 ? "date" : "dates"}` : ""}</>
                   : "No coming dates"}
@@ -78,7 +68,7 @@ export default function EventDealsTab({ data, clients, onChanged, onTell }) {
                 </Row>
               ))}
               <button type="button" onClick={() => setOpen({ id: e.event_id, who: clients.find((c) => !e.own.some((x) => x.client.id === c.id))?.id ?? clients[0].id })}
-                style={{ border: 0, background: "none", color: "var(--bk-blue)", fontSize: 13, fontWeight: 600, padding: "10px 0 0", cursor: "pointer" }}>Deal for one partner</button>
+                style={{ border: 0, background: "none", color: "var(--bk-blue)", fontSize: 14, fontWeight: 600, padding: "10px 0 0", cursor: "pointer" }}>Deal for one partner</button>
             </li>
           ))}
         </ul>
@@ -107,8 +97,4 @@ function Row({ name, text, children }) {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{children}</div>
     </div>
   );
-}
-
-function Box({ children }) {
-  return <div style={{ padding: "44px 20px", textAlign: "center", background: C.card, border: `1px solid ${C.border}`, borderRadius: 14, color: C.muted, fontSize: 14 }}>{children}</div>;
 }

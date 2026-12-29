@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -244,11 +244,12 @@ def update_me(
     response_model=AdminUsersResponse,
 )
 def read_users(
-    page: int = 1,
-    limit: int = 20,
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
     search: str | None = None,
     active: bool | None = None,
     verified: bool | None = None,
+    booked: bool | None = None,
     db: Session = Depends(get_db),
     admin_id: str = Depends(require_area("customers")),
 ):
@@ -259,4 +260,5 @@ def read_users(
         search=search,
         active=active,
         verified=verified,
+        booked=booked,
     )

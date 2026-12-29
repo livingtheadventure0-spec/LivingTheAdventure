@@ -12,7 +12,7 @@ from fastapi import Depends
 import firebase_admin
 from firebase_admin import auth, credentials
 from dotenv import load_dotenv
-from sqlalchemy import or_
+from sqlalchemy import case, func, or_
 
 load_dotenv()
 
@@ -104,20 +104,36 @@ def get_admin_users(
     search: str | None = None,
     active: bool | None = None,
     verified: bool | None = None,
+    booked: bool | None = None,
 ):
+    from payment.model.Booking import Booking
+    from payment.model.Payment import Payment
 
-    query = db.query(User)
-
-    if search:
-
-        query = query.filter(
-            or_(
-                User.first_name.ilike(f"%{search}%"),
-                User.last_name.ilike(f"%{search}%"),
-                User.phone.ilike(f"%{search}%"),
-                User.email.ilike(f"%{search}%"),
-            )
+    # What each customer booked and paid, as on their own page (customers/api.py).
+    spent = (
+        db.query(
+            Booking.user_id,
+            func.count(case((Booking.booking_status == "CONFIRMED", Booking.booking_id)).distinct()).label("trips"),
+            func.sum(func.coalesce(Payment.amount_paid, 0) - func.coalesce(Payment.refunded_amount, 0)).label("net_paid"),
         )
+        .outerjoin(Payment, Payment.booking_id == Booking.booking_id)
+        .filter(Booking.booking_status.in_(["CONFIRMED", "REFUNDED", "PARTIALLY_REFUNDED"]))
+        .group_by(Booking.user_id)
+        .subquery()
+    )
+    query = db.query(User, spent.c.trips, spent.c.net_paid).outerjoin(spent, spent.c.user_id == User.user_id)
+
+    if search and search.strip():
+        words = " ".join(search.split())
+        checks = [
+            func.concat_ws(" ", User.first_name, User.last_name).ilike(f"%{words}%"),
+            User.phone.ilike(f"%{words}%"),
+            User.email.ilike(f"%{words}%"),
+        ]
+        digits = "".join(ch for ch in words if ch.isdigit())
+        if len(digits) >= 5 and not any(ch.isalpha() for ch in words):  # "98765 43210", "098765..."
+            checks.append(User.phone.ilike(f"%{digits[-10:]}%"))
+        query = query.filter(or_(*checks))
 
     if active is not None:
         query = query.filter(User.is_active == active)
@@ -125,18 +141,24 @@ def get_admin_users(
     if verified is not None:
         query = query.filter(User.is_verified == verified)
 
+    if booked is not None:
+        has_trip = func.coalesce(spent.c.trips, 0) > 0
+        query = query.filter(has_trip if booked else ~has_trip)
+
     total = query.count()
 
-    users = (
-        query.order_by(User.created_at.desc())
+    rows = (
+        query.order_by(User.created_at.desc(), User.user_id)
         .offset((page - 1) * limit)
         .limit(limit)
         .all()
     )
+    for user, trips, net_paid in rows:
+        user.trips, user.net_paid = trips or 0, round(net_paid or 0, 2)
 
     return {
         "total": total,
         "page": page,
         "limit": limit,
-        "users": users,
+        "users": [user for user, _, _ in rows],
     }
