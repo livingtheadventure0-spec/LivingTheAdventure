@@ -217,6 +217,7 @@ export async function downloadEventPdf(event, schedules = []) {
         itinerary: parseItinerary(event.itinerary).map((day, index) => ({
             title: clean(day.title) || `Day ${index + 1}`,
             steps: stepsFor(day),
+            note: clean(day.note),
         })),
         highlights: toList(event.highlights),
         included: toList(event.included_services),

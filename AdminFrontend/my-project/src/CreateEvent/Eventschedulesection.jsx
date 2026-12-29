@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import API from "../api";
 import TagListInput from "./Taglistinput";
+import DayNoteInput from "./DayNoteInput";
 
 /**
  * Schedule = one departure date of an event.
@@ -50,7 +51,7 @@ function emptyPickup(order) {
     };
 }
 
-const EMPTY_ITINERARY_DAY = (day = 1) => ({ day, title: "", description: "" });
+const EMPTY_ITINERARY_DAY = (day = 1) => ({ day, title: "", description: "", note: "" });
 
 // Schedule-specific itinerary editor. Keep the existing extra_options.itinerary API field
 // so older schedules and backend contracts remain compatible.
@@ -325,9 +326,13 @@ function buildPayload(form, eventId, scheduleId) {
             extra_options: {
                 ...form.extra_options,
                 itinerary: (() => {
-                    const days = parseScheduleItinerary(form.extra_options.itinerary)
-                        .filter((day) => (day.title || "").trim() || (day.description || "").trim())
-                        .map((day, index) => ({ day: index + 1, title: (day.title || "").trim(), description: (day.description || "").trim() }));
+                    const all = parseScheduleItinerary(form.extra_options.itinerary)
+                        .map((day) => ({ day: day.day, title: (day.title || "").trim(), description: (day.description || "").trim(), note: (day.note || "").trim() }));
+                    // Only notes: they go with the same days of the event's main plan, so empty days are kept.
+                    const notesOnly = !all.some((day) => day.title || day.description);
+                    const days = notesOnly
+                        ? (all.some((day) => day.note) ? all : [])
+                        : all.filter((day) => day.title || day.description || day.note).map((day, index) => ({ ...day, day: index + 1 }));
                     return days.length ? JSON.stringify(days) : "";
                 })(),
             },
@@ -675,7 +680,7 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null, initial = n
                 </button>
             </Step>
 
-            <Step step={5} title="Day-by-day plan for this date" optional description="Leave empty to use the event's main day-by-day plan. Fill it only if this date's plan is different.">
+            <Step step={5} title="Day-by-day plan for this date" optional description="Leave empty to use the event's main day-by-day plan. If you fill only a note, it is added to the main plan for this date. Fill titles and details only if this date's plan is different.">
                 <div className="space-y-3">
                     {itineraryDays.map((day, index, days) => (
                         <div key={index} className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFD] p-3 md:p-4">
@@ -686,6 +691,7 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null, initial = n
                             <div className="space-y-3">
                                 <input value={day.title || ""} onChange={(event) => setItinerary(days.map((item, dayIndex) => dayIndex === index ? { ...item, title: event.target.value } : item))} placeholder="Day title (e.g. Trek begins)" className={inputClass} />
                                 <textarea value={day.description || ""} onChange={(event) => setItinerary(days.map((item, dayIndex) => dayIndex === index ? { ...item, description: event.target.value } : item))} placeholder="Timings, activities, meals and travel for this day..." className={textareaClass} />
+                                <DayNoteInput day={index + 1} value={day.note} onChange={(note) => setItinerary(days.map((item, dayIndex) => dayIndex === index ? { ...item, note } : item))} />
                             </div>
                         </div>
                     ))}

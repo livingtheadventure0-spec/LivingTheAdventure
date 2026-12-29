@@ -114,7 +114,7 @@ function parseItinerary(value) {
     if (!Array.isArray(days)) return null;
     return days
         .map((day) => (typeof day === "string" ? { title: day, description: "" } : day || {}))
-        .filter((day) => String(day.title || "").trim() || String(day.description || "").trim());
+        .filter((day) => [day.title, day.description, day.note].some((text) => String(text || "").trim()));
 }
 
 function ItineraryView({ value }) {
@@ -133,6 +133,9 @@ function ItineraryView({ value }) {
                         {day.title && <p className="mt-0.5 font-semibold text-[#0F172A]">{day.title}</p>}
                         {day.description && (
                             <p className="mt-1.5 whitespace-pre-wrap leading-relaxed text-[#0F172A]/80">{day.description}</p>
+                        )}
+                        {day.note && (
+                            <p className="mt-2.5 whitespace-pre-wrap rounded-lg border border-[#B45309]/25 bg-[#B45309]/[0.05] px-3 py-2 text-sm leading-relaxed text-[#0F172A]/85"><b className="text-[#B45309]">Note:</b> {day.note}</p>
                         )}
                     </div>
                 </li>

@@ -102,6 +102,8 @@ const s = StyleSheet.create({
     stepTime: { width: 62, fontSize: 8.5, fontWeight: 700, color: C.accent },
     stepText: { flex: 1, fontSize: 9.2, color: C.body },
     stepHeading: { fontSize: 9, fontWeight: 700, color: C.ink, marginTop: 4, marginBottom: 1 },
+    dayNote: { marginTop: 5, borderRadius: 4, backgroundColor: "#FFF7ED", paddingVertical: 5, paddingHorizontal: 8, fontSize: 9, color: C.body },
+    dayNoteLabel: { fontWeight: 700, color: "#B45309" },
     // Lists
     twoCol: { flexDirection: "row", gap: 14 },
     col: { flex: 1 },
@@ -296,6 +298,7 @@ export default function EventPdfDocument({ data }) {
                                                     </View>
                                                 )
                                         ))}
+                                        {day.note ? <Text style={s.dayNote}><Text style={s.dayNoteLabel}>Note: </Text>{day.note}</Text> : null}
                                     </View>
                                 </View>
                             ))}

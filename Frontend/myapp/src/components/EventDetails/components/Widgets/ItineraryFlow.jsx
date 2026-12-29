@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { FaChevronLeft, FaChevronRight, FaTimes, FaImages, FaExpand } from "react-icons/fa";
+import { FaChevronLeft, FaChevronRight, FaTimes, FaImages, FaExpand, FaRegStickyNote } from "react-icons/fa";
 import Photo from "../../../Common/Photo.jsx";
 
 function formatActivity(activity) {
@@ -26,6 +26,20 @@ function normalizeItinerary(value) {
         .map((item) => item.trim())
         .filter(Boolean)
         .map((title, index) => ({ day: index + 1, title, description: "" }));
+}
+
+const hasPlan = (day) => Boolean(day && (typeof day !== "object" || day.title || day.description || day.activities?.length));
+
+/** The days to show. A date's own plan replaces the event's; if it has only notes, they are added to the event's days. */
+function daysToShow(itinerary, mainItinerary) {
+    const days = normalizeItinerary(itinerary);
+    const main = normalizeItinerary(mainItinerary);
+    if (!days.length || !main.length || days.some(hasPlan)) return days;
+    const noteOf = new Map(days.map((day) => [Number(day.day), day.note]));
+    return main.map((day, index) => {
+        const note = noteOf.get(index + 1);
+        return note ? { ...day, note: [day.note, note].filter(Boolean).join("\n") } : day;
+    });
 }
 
 /** Locks page scroll while a full-screen dialog is open. */
@@ -252,8 +266,8 @@ function PhotoViewer({ images, index, onChange, onClose }) {
     );
 }
 
-const Itinerary = ({ itinerary, gallery_image_urls }) => {
-    const days = normalizeItinerary(itinerary);
+const Itinerary = ({ itinerary, mainItinerary, gallery_image_urls }) => {
+    const days = daysToShow(itinerary, mainItinerary);
     const galleryImages = [...new Set(
         (Array.isArray(gallery_image_urls) ? gallery_image_urls : [])
             .filter((url) => typeof url === "string" && url.trim())
@@ -308,6 +322,12 @@ const Itinerary = ({ itinerary, gallery_image_urls }) => {
                                             )}
                                             {Array.isArray(day.meals) && day.meals.length > 0 && (
                                                 <p className="mt-3 text-xs leading-5 text-neutral-400">Meals: {day.meals.join(", ")}</p>
+                                            )}
+                                            {day.note && (
+                                                <div className="mt-4 flex gap-2.5 rounded-lg border border-amber-400/25 bg-amber-400/[0.08] px-3 py-2.5 text-sm leading-6">
+                                                    <FaRegStickyNote aria-hidden="true" className="mt-1.5 shrink-0 text-xs text-amber-300" />
+                                                    <p className="min-w-0 whitespace-pre-line break-words text-neutral-200"><span className="font-semibold text-amber-300">Note: </span>{day.note}</p>
+                                                </div>
                                             )}
                                         </div>
                                     </article>

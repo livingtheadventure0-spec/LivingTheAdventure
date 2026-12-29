@@ -59,6 +59,9 @@ def itinerary_html(value) -> str:
             continue
         title = _clean(day.get("title"))
         body = paragraphs(day.get("description"))
+        note = _clean(day.get("note"))
+        if note:
+            body += f"<p>Note: {e(note)}</p>"
         if title or body:
             label = f"Day {day.get('day') or number}" + (f": {title}" if title else "")
             out.append(f"<h3>{e(label)}</h3>{body}")
