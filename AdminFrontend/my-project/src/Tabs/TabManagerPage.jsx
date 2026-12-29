@@ -167,7 +167,7 @@ export default function TabManagerPage() {
                     On phones the bottom bar shows Home and the first three menu tabs; the others are under More.
                 </p>
 
-                <GroupsSection />
+                {tabs && <GroupsSection tabs={tabs} onTabsMoved={load} />}
             </main>
             {dialog && <TabDialog key={dialog.tab?.id || "new"} tab={dialog.tab} onClose={() => setDialog(null)} onSaved={saved} />}
         </div>

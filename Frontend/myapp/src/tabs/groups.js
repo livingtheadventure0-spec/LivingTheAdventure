@@ -12,6 +12,20 @@ export const toGroup = (saved) => ({
     Icon: saved.kind === "dates" ? FaRegCalendarAlt : FaMapMarkedAlt,
 });
 
+/** Its place among the groups inside a page (`key`: that page's tab), or -1 when it isn't shown there. */
+export function pagePlace(group, key) {
+    const set = group.pages?.[key];
+    if (set === undefined) return group.show_on_pages ? 1000 + (group.position || 0) : -1; // never arranged there: after the others
+    return set;
+}
+
+/** Where its row goes on the home page, between the rows of `tabs` (0, 1, 2…). */
+export function homePlace(group, tabs) {
+    if (group.home_place === "top") return -1;
+    const place = tabs.findIndex((tab) => tab.key === group.home_place);
+    return place < 0 ? Infinity : place + 0.5;
+}
+
 /**
  * The trips of a group, soonest date first and finished ones last.
  * `nextOf(event)`: the date of its next open departure, if it has one.

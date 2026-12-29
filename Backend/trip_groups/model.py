@@ -19,8 +19,10 @@ class TripGroup(Base):
     kind = Column(String, nullable=False, default="picked")  # picked: event_ids | dates: every trip with an open date
     event_ids = Column(JSON, nullable=False, default=list)  # events.id
     show_on_home = Column(Boolean, nullable=False, default=True)
-    home_place = Column(String, nullable=False, default="top")  # top: above the tabs' rows | bottom: below them
-    show_on_pages = Column(Boolean, nullable=False, default=True)
+    home_place = Column(String, nullable=False, default="top")  # top: above the tabs' rows | bottom: below them | a tab's key: right after its row
+    home_order = Column(Integer, nullable=True)  # among the groups in the same place; `position` when empty
+    show_on_pages = Column(Boolean, nullable=False, default=True)  # for every page not in `pages`
+    pages = Column(JSON, nullable=True)  # {tab key: its place on that page, or -1 when hidden there}
     poster_shape = Column(String, nullable=False, default="vertical")  # vertical | horizontal; home page only
     poster_size = Column(String, nullable=False, default="medium")  # small | medium | large
     visible = Column(Boolean, nullable=False, default=True)

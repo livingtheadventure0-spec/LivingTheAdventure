@@ -11,7 +11,7 @@ const KINDS = [
     ["picked", "I tick the trips", "For places and ideas: Near Pune, Sahyadri, Family trips."],
     ["dates", "Trips with a date", "Fills itself. A trip joins when it has an open date and leaves after its last one."],
 ];
-const PLACES = [["top", "Above the tabs"], ["bottom", "Below the tabs"]];
+const PLACES = [["top", "At the top"], ["bottom", "At the bottom"]];
 const TYPES = { trip: "Tour", trek: "Trek", adventure: "Adventure", peak: "Peak", peek: "Peak" };
 const typeOf = (event) => {
     const type = String(event.event_type || "").toLowerCase();
@@ -91,7 +91,7 @@ export default function GroupDialog({ group, events, onClose, onSaved }) {
     const save = async (event) => {
         event.preventDefault();
         if (form.name.trim().length < 2) { setError("Give the group a name, e.g. Near Pune."); return; }
-        if (form.visible && !form.show_on_home && !form.show_on_pages) { setError("Choose where to show it: the home page, inside the pages, or both."); return; }
+        if (form.visible && !form.show_on_home && !form.show_on_pages && !Object.values(group?.pages || {}).some((place) => place >= 0)) { setError("Choose where to show it: the home page, inside the pages, or both."); return; }
         setSaving(true);
         setError("");
         try {
@@ -133,8 +133,8 @@ export default function GroupDialog({ group, events, onClose, onSaved }) {
 
                 {form.visible && form.show_on_home && (
                     <>
-                        <Part title="Place on the home page">
-                            <Choices label="Place on the home page" options={PLACES} value={form.home_place} onChange={set("home_place")} />
+                        <Part title="Place on the home page" hint="You can also drag it to any place in the picture of the page.">
+                            <Choices label="Place on the home page" options={PLACES.some(([place]) => place === group?.home_place) || !group ? PLACES : [...PLACES, [group.home_place, "Where it is now"]]} value={form.home_place} onChange={set("home_place")} />
                         </Part>
                         <Part title="Home page posters">
                             <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Poster direction">

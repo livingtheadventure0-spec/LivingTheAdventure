@@ -24,9 +24,21 @@ def visible_groups(db: Session) -> list[TripGroup]:
         return []
 
 
+def public_groups(db: Session, tabs) -> list[dict]:
+    """`tabs`: all of them, in order. A group right after a tab that is hidden now follows the visible tab before it."""
+    place, last = {}, "top"
+    for tab in tabs:
+        last = tab.key if tab.visible else last
+        place[tab.key] = last
+    out = [public_group(g) for g in visible_groups(db)]
+    return [{**g, "home_place": place.get(g["home_place"], g["home_place"])} for g in out]
+
+
 def public_group(g: TripGroup) -> dict:
     return {
         "key": g.key, "name": g.name, "kind": g.kind, "event_ids": g.event_ids or [],
-        "show_on_home": bool(g.show_on_home), "home_place": g.home_place, "show_on_pages": bool(g.show_on_pages),
+        "show_on_home": bool(g.show_on_home), "home_place": g.home_place,
+        "home_order": g.position if g.home_order is None else g.home_order,
+        "show_on_pages": bool(g.show_on_pages), "pages": g.pages or {}, "position": g.position,
         "poster_shape": g.poster_shape, "poster_size": g.poster_size,
     }
