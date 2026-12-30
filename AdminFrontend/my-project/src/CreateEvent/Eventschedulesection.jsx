@@ -4,6 +4,7 @@ import { ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
 import { Dialog } from "../components/AdminDialog";
 import { btn, errorText } from "../components/adminUi";
 import { Button, Problem, Tag } from "../components/page";
+import { useFieldId } from "../components/fieldId";
 import TagListInput from "./Taglistinput";
 import NoteInput from "./NoteInput";
 
@@ -89,15 +90,16 @@ function daysBetween(start, end) {
 }
 
 function Field({ label, hint, required, full, children }) {
+    const [id, inside] = useFieldId(children);
     return (
         <div className={full ? "md:col-span-2" : ""}>
             {label && (
-                <label className="mb-2 block text-sm font-medium text-[#0F172A]">
+                <label htmlFor={id} className="mb-2 block text-sm font-medium text-[#0F172A]">
                     {label}
                     {required && <span className="ml-0.5 text-[#B42318]">*</span>}
                 </label>
             )}
-            {children}
+            {inside}
             {hint && <p className="mt-1.5 text-xs leading-5 text-[#5B6475]">{hint}</p>}
         </div>
     );

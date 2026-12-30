@@ -79,7 +79,7 @@ export default function EnquiriesPage() {
       <Tabs className="mb-3" value={tab} onChange={(id) => change({ tab: id })}
         items={[...STATUSES.map(([id, label]) => ({ id, label, count: data ? counts[id] || 0 : null })), { id: "ALL", label: "All", count: data ? total : null }]} />
       <div className="mb-5 flex flex-col gap-2 sm:flex-row">
-        <SearchBox className="flex-1" label="Search enquiries" value={search} onChange={(q) => change({ search: q })} placeholder="Search name, phone, trip or message" />
+        <SearchBox className="flex-1" label="Search enquiries" value={search} onChange={(q) => change({ search: q })} placeholder="Search name, phone or trip" />
         <select aria-label="Kind of enquiry" value={kind} onChange={(e) => change({ kind: e.target.value })} className="h-11 rounded-xl border border-[#E3E8F0] bg-white px-3 text-base text-[#0F172A] sm:text-sm">
           <option value="ALL">Every kind</option>
           {Object.entries(KINDS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
@@ -189,7 +189,7 @@ function Message({ text }) {
   const long = text.length > 220;
   return (
     <>
-      <p className={`whitespace-pre-wrap break-words ${long && !open ? "line-clamp-3" : ""}`}>{text}</p>
+      <p className={`max-w-[75ch] whitespace-pre-wrap break-words ${long && !open ? "line-clamp-3" : ""}`}>{text}</p>
       {long && <button type="button" onClick={() => setOpen((v) => !v)} className="mt-1 font-medium text-[#1E4FB4] hover:underline">{open ? "Show less" : "Read more"}</button>}
     </>
   );

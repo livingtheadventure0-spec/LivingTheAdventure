@@ -22,7 +22,7 @@ import { EmailReminderBar, RemindersDue } from "./Reminders";
 const EASE = [0.16, 1, 0.3, 1];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const VIEW_KEY = "trip_calendar_view";
-const inputClass = "w-full rounded-xl border border-[#E3E8F0] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#5B6475]/60 outline-none transition focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10";
+const inputClass = "w-full rounded-xl border border-[#E3E8F0] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#5B6475] outline-none transition focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10";
 
 const monthKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 const dayKey = (d) => `${monthKey(d)}-${String(d.getDate()).padStart(2, "0")}`;
@@ -652,7 +652,7 @@ export default function TripsPage() {
                                             const inMonth = d.getMonth() === month.getMonth();
                                             return (
                                                 <div key={k} className="px-2 pt-2">
-                                                    <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm ${k === todayKey ? "bg-[#0F3D91] font-semibold text-white" : inMonth ? "font-medium text-[#0F172A]" : "text-[#5B6475]/60"}`}>{d.getDate()}</span>
+                                                    <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm ${k === todayKey ? "bg-[#0F3D91] font-semibold text-white" : inMonth ? "font-medium text-[#0F172A]" : "text-[#5B6475]"}`}>{d.getDate()}</span>
                                                 </div>
                                             );
                                         })}
@@ -709,7 +709,7 @@ export default function TripsPage() {
                                     <li key={t.schedule_id}>
                                         <button type="button" onClick={() => setOpenId(t.schedule_id)} className="flex w-full items-center gap-4 px-4 py-4 text-left hover:bg-[#F8FAFD] sm:px-5">
                                             <div className="w-14 shrink-0 rounded-xl bg-[#F3F6FB] py-1.5 text-center">
-                                                <p className="text-[10px] font-semibold uppercase text-[#1E4FB4]">{start?.toLocaleDateString("en-IN", { weekday: "short" })}</p>
+                                                <p className="text-[11px] font-semibold text-[#1E4FB4]">{start?.toLocaleDateString("en-IN", { weekday: "short" })}</p>
                                                 <p className="text-xl font-semibold leading-tight text-[#0F172A]">{start?.getDate()}</p>
                                             </div>
                                             <div className="min-w-0 flex-1">

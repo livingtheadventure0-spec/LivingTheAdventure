@@ -149,8 +149,8 @@ export default function SearchPalette({ pages, onClose }) {
                 {/* Search box */}
                 <div className="flex items-center gap-3 border-b border-[#E3E8F0] px-4 py-3 sm:px-5">
                     {waiting
-                        ? <Loader2 size={18} className="shrink-0 animate-spin text-[#6B7586]" aria-hidden="true" />
-                        : <Search size={18} className="shrink-0 text-[#6B7586]" aria-hidden="true" />}
+                        ? <Loader2 size={18} className="shrink-0 animate-spin text-[#5B6475]" aria-hidden="true" />
+                        : <Search size={18} className="shrink-0 text-[#5B6475]" aria-hidden="true" />}
                     <input
                         ref={inputRef}
                         type="search"
@@ -163,11 +163,11 @@ export default function SearchPalette({ pages, onClose }) {
                         aria-activedescendant={flat.length ? `admin-search-${current}` : undefined}
                         autoComplete="off"
                         spellCheck={false}
-                        className="min-w-0 flex-1 bg-transparent py-1.5 text-base text-[#0F172A] outline-none placeholder:text-[#5B6475]/60 [&::-webkit-search-cancel-button]:hidden"
+                        className="min-w-0 flex-1 bg-transparent py-1.5 text-base text-[#0F172A] outline-none placeholder:text-[#5B6475] [&::-webkit-search-cancel-button]:hidden"
                     />
                     {query && (
                         <button type="button" onClick={() => { setQuery(""); inputRef.current?.focus(); }} aria-label="Clear search"
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#6B7586] hover:bg-[#F3F6FB] hover:text-[#0F172A]">
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#5B6475] hover:bg-[#F3F6FB] hover:text-[#0F172A]">
                             <X size={16} />
                         </button>
                     )}
@@ -175,7 +175,7 @@ export default function SearchPalette({ pages, onClose }) {
                         className="shrink-0 rounded-lg px-2 py-1.5 text-sm font-medium text-[#0F3D91] hover:bg-[#F3F6FB] sm:hidden">
                         Close
                     </button>
-                    <kbd className="hidden shrink-0 rounded-md border border-[#E3E8F0] px-1.5 py-0.5 font-sans text-[11px] font-medium text-[#6B7586] sm:block">Esc</kbd>
+                    <kbd className="hidden shrink-0 rounded-md border border-[#E3E8F0] px-1.5 py-0.5 font-sans text-[11px] font-medium text-[#5B6475] sm:block">Esc</kbd>
                 </div>
 
                 {/* Results */}
@@ -183,10 +183,10 @@ export default function SearchPalette({ pages, onClose }) {
                     {sections.map((section) => (
                         <div key={section.key} className="mb-2" role="group" aria-label={section.title}>
                             <div className="flex items-center justify-between px-3 pb-1 pt-2">
-                                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">{section.title}</p>
+                                <p className="text-xs font-medium text-[#5B6475]">{section.title}</p>
                                 {section.key === "recent" && (
                                     <button type="button" onClick={() => { localStorage.removeItem(RECENT_KEY); setRecent([]); }}
-                                        className="text-xs font-medium text-[#6B7586] hover:text-[#0F172A]">
+                                        className="text-xs font-medium text-[#5B6475] hover:text-[#0F172A]">
                                         Clear
                                     </button>
                                 )}
@@ -213,10 +213,10 @@ export default function SearchPalette({ pages, onClose }) {
                                         </span>
                                         <span className="min-w-0 flex-1">
                                             <span className={`block truncate text-sm font-semibold ${on ? "text-[#0F3D91]" : "text-[#0F172A]"}`}>{item.title}</span>
-                                            {item.subtitle && <span className="block truncate text-xs text-[#6B7586]">{item.subtitle}</span>}
+                                            {item.subtitle && <span className="block truncate text-xs text-[#5B6475]">{item.subtitle}</span>}
                                         </span>
                                         {item.status && <StatusPill status={item.status} />}
-                                        {on && <CornerDownLeft size={15} className="hidden shrink-0 text-[#6B7586] sm:block" aria-hidden="true" />}
+                                        {on && <CornerDownLeft size={15} className="hidden shrink-0 text-[#5B6475] sm:block" aria-hidden="true" />}
                                     </button>
                                 );
                             })}
@@ -224,17 +224,17 @@ export default function SearchPalette({ pages, onClose }) {
                     ))}
 
                     {error && <p role="alert" className="px-3 py-6 text-center text-sm text-[#B42318]">{error}</p>}
-                    {q.length === 1 && flat.length === 0 && <p className="px-3 py-6 text-center text-sm text-[#6B7586]">Keep typing…</p>}
+                    {q.length === 1 && flat.length === 0 && <p className="px-3 py-6 text-center text-sm text-[#5B6475]">Keep typing…</p>}
                     {nothing && (
                         <div className="px-3 py-8 text-center">
                             <p className="text-sm font-semibold text-[#0F172A]">Nothing found for "{q}"</p>
-                            <p className="mt-1 text-sm text-[#6B7586]">Check the spelling, or try the phone number or booking ID.</p>
+                            <p className="mt-1 text-sm text-[#5B6475]">Check the spelling, or try the phone number or booking ID.</p>
                         </div>
                     )}
                     {!q && flat.length === 0 && (
                         <div className="px-3 py-8 text-center">
                             <p className="text-sm font-semibold text-[#0F172A]">Find anything fast</p>
-                            <p className="mx-auto mt-1 max-w-sm text-sm text-[#6B7586]">
+                            <p className="mx-auto mt-1 max-w-sm text-sm text-[#5B6475]">
                                 Type a customer's name, phone number or email, a booking ID like <span className="font-mono">04CAC773</span>, a trip name, a coupon code or a page.
                             </p>
                         </div>
@@ -242,7 +242,7 @@ export default function SearchPalette({ pages, onClose }) {
                 </div>
 
                 {/* Key hints (wide screens) */}
-                <div className="hidden items-center gap-4 border-t border-[#E3E8F0] px-5 py-2.5 text-xs text-[#6B7586] sm:flex">
+                <div className="hidden items-center gap-4 border-t border-[#E3E8F0] px-5 py-2.5 text-xs text-[#5B6475] sm:flex">
                     <span><kbd className="font-sans font-semibold">↑ ↓</kbd> move</span>
                     <span><kbd className="font-sans font-semibold">Enter</kbd> open</span>
                     <span><kbd className="font-sans font-semibold">Esc</kbd> close</span>

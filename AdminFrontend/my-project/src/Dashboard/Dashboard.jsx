@@ -128,9 +128,9 @@ export default function DashboardPage() {
                         <p className="mt-1 text-sm text-[#5B6475]">{data ? <>{dayText(data.today)}. {headline(data.departures, data.today)}</> : "Getting today's numbers…"}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                        <button type="button" onClick={refresh} disabled={loading} aria-label="Refresh" title="Refresh" className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E3E8F0] bg-white text-[#334155] hover:bg-[#F8FAFD]"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>
                         <a href="https://www.livingtheadventure.in" target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E3E8F0] bg-white px-3.5 text-sm font-medium text-[#334155] hover:bg-[#F8FAFD]"><ExternalLink size={15} aria-hidden="true" />Website</a>
                         {can.path("/admin/events/new") && <Link to="/admin/events/new" className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0F3D91] px-3.5 text-sm font-medium text-white hover:bg-[#1E4FB4]"><Plus size={16} aria-hidden="true" />New event</Link>}
+                        <button type="button" onClick={refresh} disabled={loading} aria-label="Refresh" title="Refresh" className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E3E8F0] bg-white text-[#334155] hover:bg-[#F8FAFD]"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>
                     </div>
                 </header>
 

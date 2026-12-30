@@ -25,7 +25,7 @@ export default function BrandLogo({ size = "md" }) {
             <span className="leading-[1.1]">
                 <span className={`block font-extrabold tracking-tight text-[#0B2463] ${lg ? "text-xl" : "text-[17px]"}`}>Living</span>
                 <span className={`block font-medium text-[#1E4FB4] ${lg ? "text-sm" : "text-[12.5px]"}`}>the Adventure</span>
-                <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-[#6B7586]">Admin console</span>
+                <span className="mt-0.5 block text-[11px] font-medium text-[#5B6475]">Admin console</span>
             </span>
             <span className="sr-only">Living The Adventure admin console</span>
         </span>

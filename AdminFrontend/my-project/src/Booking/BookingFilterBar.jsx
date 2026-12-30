@@ -62,9 +62,9 @@ export default function BookingFilterBar({ bookings, filters, onChange, sort, on
       {filters.search && <button type="button" className="bf-x" aria-label="Clear search" onClick={() => set({ search: "" })}><X size={16} /></button>}
     </div>
 
-    <div className="bf-row" role="group" aria-label="Payment">
+    <div className="min-w-0"><div className="chip-row" role="group" aria-label="Payment">
       {tabs.map((tab) => <button key={tab.id} type="button" className="bf-tab" aria-pressed={filters.status === tab.id} onClick={() => set({ status: tab.id })}>{tab.label} <b>{tab.count}</b></button>)}
-    </div>
+    </div></div>
 
     <button type="button" className="bf-tab bf-more" aria-expanded={more} onClick={() => setMore(!more)}><SlidersHorizontal size={15} /> Dates, event and order{inMore ? ` (${inMore} on)` : ""}</button>
     <div className={`bf-row bf-lists${more ? " is-open" : ""}`}>

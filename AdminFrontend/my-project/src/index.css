@@ -6,7 +6,7 @@
 /* Light + navy admin theme */
 :root {
   --bk-cream: #F3F6FB; --bk-card: #FFFFFF; --bk-navy: #0F3D91; --bk-ink: #1E293B; --bk-blue: #1E4FB4;
-  --bk-border: #E3E8F0; --bk-muted: #6B7586; --bk-green: #166534; --bk-green-bg: #DCFCE7; --bk-amber: #8A5A11;
+  --bk-border: #E3E8F0; --bk-muted: #5B6475; --bk-green: #166534; --bk-green-bg: #DCFCE7; --bk-amber: #8A5A11;
   --bk-amber-bg: #F3E7CE; --bk-red: #B42318; --bk-red-bg: #FDE7E5; --bk-blue-bg: #E3ECFB; --bk-soft: #F8FAFD;
   --bk-track: #EBEFF5; --bk-chart: #1E4FB4; --bk-primary: #0F3D91; --bk-red-border: #F5C2BD;
 }
@@ -26,6 +26,34 @@ body {
 /* Wide screens: leave room for the fixed left sidebar (pages with the admin menu only). */
 @media (min-width: 1024px) {
   body:has(.admin-sidebar) #root { padding-left: 16rem; }
+}
+
+/* Grey example text inside boxes: readable in both themes. */
+input::placeholder, textarea::placeholder { color: var(--bk-muted); opacity: 1; }
+
+/* Dropdowns: the same arrow everywhere, with room so it never sits on the words. */
+#root select:not(.bf-field select), .bk-dialog select {
+  appearance: none;
+  padding-right: 2.25rem !important;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235B6475' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.75rem center !important;
+  background-size: 16px !important;
+}
+html.dark #root select:not(.bf-field select), html.dark .bk-dialog select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2398A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+}
+
+/* A row of choices. On phones it stays on one line and slides sideways; the faded edge shows there is more. */
+.chip-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+@media (max-width: 639px) {
+  .chip-row {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -4px; padding: 4px 28px 4px 4px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+  .chip-row::-webkit-scrollbar { display: none; }
+  .chip-row > * { flex: none; }
 }
 
 .font-serif { font-weight: 600; letter-spacing: -0.015em; }

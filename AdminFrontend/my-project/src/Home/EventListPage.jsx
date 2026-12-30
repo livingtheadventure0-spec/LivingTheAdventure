@@ -97,8 +97,7 @@ export default function EventsListPage() {
   const shown = rows.slice((page - 1) * size, page * size);
 
   const tabs = [
-    { id: "", label: "All" }, { id: "published", label: "Published" }, { id: "draft", label: "Drafts" }, { id: "archived", label: "Archived" },
-    { id: "finished", label: "Need new dates" },
+    { id: "", label: "All" }, { id: "finished", label: "Need new dates" }, { id: "published", label: "Published" }, { id: "draft", label: "Drafts" }, { id: "archived", label: "Archived" },
   ].map((tab) => ({ ...tab, count: seen && (tab.id !== "finished" || finished) ? inTab(tab.id).length : undefined }));
   const chips = [label && ["label", `Label: ${label}`], created && ["created", CREATED_LABELS[created] || created]].filter(Boolean);
   const filtered = search || type !== "all" || state !== "all" || status || chips.length > 0 || sort !== "created_desc";

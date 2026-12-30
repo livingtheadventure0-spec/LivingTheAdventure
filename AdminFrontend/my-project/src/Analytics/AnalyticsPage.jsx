@@ -44,7 +44,7 @@ export default function AnalyticsPage() {
                         <div role="group" aria-label="Time" className="grid w-full grid-cols-4 rounded-xl border border-[#E3E8F0] bg-white p-1 sm:w-auto">
                             {PERIODS.map((p) => (
                                 <button key={p.key} type="button" aria-pressed={p.key === period.key} onClick={() => setPeriod(p)}
-                                    className={`whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium sm:px-3 sm:text-sm ${p.key === period.key ? "bg-[#0F3D91] text-white" : "text-[#334155] hover:bg-[#F3F6FB]"}`}>{p.label}</button>
+                                    className={`whitespace-nowrap rounded-lg px-2 py-2 text-xs font-medium sm:px-3 sm:py-1.5 sm:text-sm ${p.key === period.key ? "bg-[#0F3D91] text-white" : "text-[#334155] hover:bg-[#F3F6FB]"}`}>{p.label}</button>
                             ))}
                         </div>
                         <select aria-label="Kind of trip" value={type} onChange={(e) => setType(e.target.value)} className="h-10 flex-1 rounded-xl border border-[#E3E8F0] bg-white px-3 text-sm font-medium text-[#334155] sm:flex-none">

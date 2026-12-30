@@ -4,8 +4,8 @@ import { Reorder, useDragControls } from "framer-motion";
 import { ArrowDown, ArrowUp, ArrowUpToLine, CheckCircle2, EyeOff, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import API from "../api";
 import { useAccess } from "../access";
-import Navbar from "../components/Navbar/NavBar";
 import { errorText } from "../components/adminUi";
+import { Page, Tabs } from "../components/page";
 import TabDialog from "./TabDialog";
 import FiltersSection from "./FiltersSection";
 import GroupsSection from "./GroupsSection";
@@ -135,25 +135,8 @@ export default function TabManagerPage() {
     };
 
     return (
-        <div className="min-h-screen bg-[#F3F6FB]">
-            <Navbar />
-            <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-                <div className="flex flex-wrap items-end justify-between gap-4">
-                    <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[#1E4FB4]">Website</p>
-                        <h1 className="mt-1 font-serif text-3xl text-[#0F172A]">Tabs & banners</h1>
-                        <p className="mt-1 max-w-xl text-sm text-[#5B6475]">
-                            {VIEWS.find(([key]) => key === view)[2]}
-                        </p>
-                    </div>
-                </div>
-
-                <div className="mt-6 grid grid-cols-4 gap-1 rounded-2xl border border-[#E3E8F0] bg-white p-1 sm:max-w-lg" role="group" aria-label="What to manage">
-                    {VIEWS.map(([key, name]) => (
-                        <button key={key} type="button" aria-pressed={view === key} onClick={() => { openView(key); setNotice(null); }}
-                            className={`rounded-xl px-2 py-2.5 text-sm font-semibold transition-colors ${view === key ? "bg-[#0F3D91] text-white" : "text-[#334155] hover:bg-[#F3F6FB]"}`}>{name}</button>
-                    ))}
-                </div>
+        <Page narrow title="Tabs & banners" text={VIEWS.find(([key]) => key === view)[2]}>
+                <Tabs label="What to manage" items={VIEWS.map(([id, label]) => ({ id, label }))} value={view} onChange={(id) => { openView(id); setNotice(null); }} />
 
                 {notice && (
                     <p role={notice.ok ? "status" : "alert"} className={`mt-5 rounded-xl border px-4 py-3 text-sm ${notice.ok ? "border-[#15803D]/20 bg-[#15803D]/[0.06] text-[#15803D]" : "border-[#C2362F]/20 bg-[#C2362F]/[0.06] text-[#C2362F]"}`}>{notice.text}</p>
@@ -196,8 +179,7 @@ export default function TabManagerPage() {
 
                 {view === "filters" && tabs && <FiltersSection tabs={tabs} />}
                 {tabs && view !== "filters" && <GroupsSection view={view} tabs={tabs} onTabsMoved={load} />}
-            </main>
             {dialog && <TabDialog key={dialog.tab?.id || "new"} tab={dialog.tab} onClose={() => setDialog(null)} onSaved={saved} />}
-        </div>
+        </Page>
     );
 }

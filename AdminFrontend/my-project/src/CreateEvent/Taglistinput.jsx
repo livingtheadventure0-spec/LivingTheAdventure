@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 /**
  * Small chip-list editor for string-array fields (highlights,
@@ -8,6 +8,7 @@ import { useState } from "react";
 export default function TagListInput({ label, values, onChange, placeholder }) {
     const [draft, setDraft] = useState("");
 
+    const id = useId();
     const add = () => {
         const v = draft.trim();
         if (!v) return;
@@ -21,12 +22,13 @@ export default function TagListInput({ label, values, onChange, placeholder }) {
 
     return (
         <div>
-            <label className="block text-sm font-medium text-[#0F172A] mb-2">
+            <label htmlFor={id} className="block text-sm font-medium text-[#0F172A] mb-2">
                 {label}
             </label>
 
             <div className="flex gap-2 mb-2.5">
                 <input
+                    id={id}
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={(e) => {

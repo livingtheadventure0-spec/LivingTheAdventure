@@ -104,7 +104,7 @@ export default function BannerStrip({ page, pages, canEdit, adding, onAdded, onN
     return (
         <section aria-label="Banners" className="px-3 pb-4 pt-3" style={{ background: "linear-gradient(#1f2937,#000)" }}>
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                <h3 className="text-sm font-semibold" style={{ color: "#fff" }}>Banners at the top</h3>
+                <h2 className="text-sm font-semibold" style={{ color: "#fff" }}>Banners at the top</h2>
                 {canEdit && (
                     <div className="flex flex-wrap gap-2">
                         <button type="button" onClick={() => setDialog({ others: true })} disabled={!banners} className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold" style={{ borderColor: "rgba(255,255,255,0.4)", color: "#fff" }}>
