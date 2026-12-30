@@ -1,3 +1,5 @@
+import { dayLabel, dayTitle, startsNightBefore } from "./dayPlan.js";
+
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 const readable = (value) => Array.isArray(value) ? value.map((item) => typeof item === "object" ? Object.entries(item).map(([key, val]) => `${key}: ${val}`).join(" · ") : item).join(", ") : value && typeof value === "object" ? JSON.stringify(value, null, 2) : String(value ?? "");
 
@@ -17,6 +19,7 @@ export function downloadEventPdf(event) {
     const businessAddress = "Benkar Nagar, Dhayari, Pune, Khadewadi, Maharashtra 411041, India";
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=8&data=${encodeURIComponent(eventLink)}`;
     const itinerary = parseItinerary(event.itinerary);
+    const nightBefore = startsNightBefore(itinerary, event);
     const fields = [
         ["Location", event.location], ["Event type", event.event_type], ["Label", event.label],
         ["State", event.state], ["Status", event.status], ["Duration", `${event.duration_days ?? "—"} days / ${event.duration_nights ?? "—"} nights`],
@@ -35,7 +38,7 @@ export function downloadEventPdf(event) {
             const match = line.match(/^(\d{1,2}(?::\d{2})?\s*(?:AM|PM)?):?\s*(.+)$/i);
             return match ? { time: match[1], activity: match[2] } : { time: "", activity: line };
         });
-        return `<article class="day"><h3><span>DAY ${index + 1}</span>${escapeHtml(day.title || `Day ${index + 1}`)}</h3>${activities.length ? `<ol>${activities.map((item) => { const time = typeof item === "string" ? "" : item.time || ""; const activity = typeof item === "string" ? item : item.activity || item.description || ""; return `<li>${time ? `<b>${escapeHtml(time)}</b> — ` : ""}${escapeHtml(activity)}</li>`; }).join("")}</ol>` : ""}${day.description && Array.isArray(day.activities) && day.activities.length ? `<p class="notes"><b>Additional notes</b><br>${escapeHtml(day.description)}</p>` : ""}${day.note ? `<p class="notes"><b>Note</b><br>${escapeHtml(day.note)}</p>` : ""}</article>`;
+        return `<article class="day"><h3><span>${dayLabel(index, nightBefore, event).toUpperCase()}</span>${escapeHtml(dayTitle(day.title))}</h3>${activities.length ? `<ol>${activities.map((item) => { const time = typeof item === "string" ? "" : item.time || ""; const activity = typeof item === "string" ? item : item.activity || item.description || ""; return `<li>${time ? `<b>${escapeHtml(time)}</b> — ` : ""}${escapeHtml(activity)}</li>`; }).join("")}</ol>` : ""}${day.description && Array.isArray(day.activities) && day.activities.length ? `<p class="notes"><b>Additional notes</b><br>${escapeHtml(day.description)}</p>` : ""}${day.note ? `<p class="notes"><b>Note</b><br>${escapeHtml(day.note)}</p>` : ""}</article>`;
     }).join("");
     const cover = event.cover_image_url || event.poster_horizontal_1_url || event.poster_vertical_3_url;
     const images = [cover, ...(event.gallery_image_urls || [])].filter(Boolean).slice(0, 6);

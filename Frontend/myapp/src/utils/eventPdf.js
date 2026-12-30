@@ -1,9 +1,11 @@
 // "Download PDF" on the event page: builds a designed A4 event guide in the
 // browser and downloads it as a real .pdf file (no print dialog, no pop-ups).
 // The PDF library is loaded only when the button is tapped.
+import { dayLabel, dayTitle, startsNightBefore } from "./dayPlan.js";
 import whiteLogo from "../assets/livinglogowhite.png";
 import { apiUrl } from "../api/config.js";
 import { isNightBefore, pickupOnEarlierDay } from "./pickupDay.js";
+import { COVER } from "./pdfCover.js";
 import { saveFile } from "./saveFile.js";
 import { serviceList } from "./serviceList.js";
 
@@ -15,6 +17,8 @@ const BUSINESS_ADDRESS = "Benkar Nagar, Dhayari, Pune, Khadewadi, Maharashtra 41
 
 // Keep only characters the PDF font can draw (Latin, punctuation, ₹); drops emoji and symbols like ▶.
 const clean = (value) => String(value ?? "")
+    .replace(/\*\*/g, "")
+    .replace(/\s*[→➜➔]\s*/g, " – ")
     .replace(/[^\u0020-\u024F\u2000-\u206F\u20B9\u2122]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -29,7 +33,13 @@ const readable = (value) => {
     return clean(value);
 };
 
-const toList = (value) => (Array.isArray(value) ? value.map(readable).filter(Boolean) : []);
+/** A list without its own dashes, empty rows and repeated rows. */
+const toList = (value) => (Array.isArray(value)
+    ? [...new Set(value.map((item) => readable(item).replace(/^[•*\-–]\s*/, "")).filter(Boolean))]
+    : []);
+
+/** A note keeps its own lines. */
+const cleanLines = (value) => String(value ?? "").split(/\r?\n/).map(clean).filter(Boolean).join("\n");
 
 /** Turn a free-text field (new lines, bullets, or a comma list) into bullet points. */
 function textToBullets(text) {
@@ -134,21 +144,73 @@ async function toDataUrl(url, { maxWidth = 1400, type = "image/jpeg", quality = 
     return direct || (fallback ? encodeImage(fallback, { maxWidth, type, quality }) : null);
 }
 
-async function encodeImage(url, { maxWidth, type, quality }) {
+async function loadBitmap(url) {
     try {
         const response = await fetch(url, { mode: "cors", cache: "no-store" });
-        if (!response.ok) return null;
-        const bitmap = await createImageBitmap(await response.blob());
-        const scale = Math.min(1, maxWidth / bitmap.width);
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(bitmap.width * scale);
-        canvas.height = Math.round(bitmap.height * scale);
-        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        bitmap.close?.();
-        return canvas.toDataURL(type, quality);
+        return response.ok ? await createImageBitmap(await response.blob()) : null;
     } catch {
         return null; // a missing photo should never stop the PDF
     }
+}
+
+function newCanvas(width, height) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width);
+    canvas.height = Math.round(height);
+    return [canvas, canvas.getContext("2d")];
+}
+
+async function encodeImage(url, { maxWidth, type, quality }) {
+    const bitmap = await loadBitmap(url);
+    if (!bitmap) return null;
+    const scale = Math.min(1, maxWidth / bitmap.width);
+    const [canvas, ctx] = newCanvas(bitmap.width * scale, bitmap.height * scale);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    return canvas.toDataURL(type, quality);
+}
+
+/** The first of `urls` that loads. */
+async function firstBitmap(urls) {
+    for (const url of urls.filter(Boolean)) {
+        const bitmap = await loadBitmap(url);
+        if (bitmap) return bitmap;
+    }
+    return null;
+}
+
+/** The cover photo, cut to the cover's shape and shaded so it melts into the black page. */
+async function coverImage(urls, { width, height }) {
+    const bitmap = await firstBitmap(urls);
+    if (!bitmap) return null;
+    const [canvas, ctx] = newCanvas(1500, (1500 * height) / width);
+    const scale = Math.max(canvas.width / bitmap.width, canvas.height / bitmap.height);
+    const w = bitmap.width * scale;
+    const h = bitmap.height * scale;
+    ctx.drawImage(bitmap, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+    bitmap.close?.();
+    const shade = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    [[0, 0.6], [0.25, 0.15], [0.5, 0.2], [0.8, 0.8], [1, 1]].forEach(([stop, dark]) => shade.addColorStop(stop, `rgba(10,10,10,${dark})`));
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.84);
+}
+
+/** The name picture chosen in the admin, with a soft shadow: { src, width, height } in PDF points. */
+async function titlePicture(urls) {
+    const bitmap = await firstBitmap(urls);
+    if (!bitmap) return null;
+    const fit = Math.min(340 / bitmap.width, 175 / bitmap.height);
+    const width = bitmap.width * fit;
+    const height = bitmap.height * fit;
+    const sharp = Math.min(3, 1 / fit); // pixels for each point
+    const [canvas, ctx] = newCanvas(width * sharp, height * sharp);
+    ctx.shadowColor = "rgba(0,0,0,0.6)";
+    ctx.shadowBlur = 5 * sharp;
+    ctx.shadowOffsetY = 1.5 * sharp;
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    return { src: canvas.toDataURL("image/png"), width, height };
 }
 
 const fileNameFor = (title) => `${String(title || "event").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "event"}-Living-The-Adventure.pdf`;
@@ -171,7 +233,9 @@ export async function downloadEventPdf(event, schedules = []) {
 
     const eventUrl = `${SITE_URL}/eventDetails/${event.id ?? event.event_id ?? ""}`;
     const title = clean(event.title) || "Event details";
-    const heroUrl = event.cover_image_url || event.poster_horizontal_1_url || event.poster_vertical_3_url;
+    const art = event.title_art?.show === "image" ? event.title_art : null;
+    // Wide photos first, like the top of the trip page: tall posters can have the name printed on them.
+    const heroUrl = event.poster_horizontal_1_url || event.cover_image_url || event.poster_vertical_3_url;
     // Keep each photo's place in the event's gallery list (the API fallback asks for it by number).
     const galleryUrls = (Array.isArray(event.gallery_image_urls) ? event.gallery_image_urls : [])
         .map((url, index) => ({ url, index }))
@@ -179,10 +243,11 @@ export async function downloadEventPdf(event, schedules = []) {
         .slice(0, 6);
     const viaApi = (which, i = 0) => (event.id ? apiUrl(`/events/${event.id}/pdf-image?which=${which}&i=${i}&v=2`) : null);
 
-    const [hero, logo, qr, ...gallery] = await Promise.all([
-        toDataUrl(heroUrl, { maxWidth: 1600, fallback: heroUrl && viaApi("hero") }),
+    const [hero, titleArt, logo, qr, ...gallery] = await Promise.all([
+        coverImage([event.banner_url && apiUrl(event.banner_url), event.id && apiUrl(`/events/${event.id}/banner/wide.webp`), heroUrl, heroUrl && viaApi("hero")], COVER),
+        art ? titlePicture([art.url, event.id && apiUrl(`/events/${event.id}/card/name.webp`)]) : null,
         toDataUrl(new URL(whiteLogo, window.location.origin).href, { maxWidth: 400, type: "image/png" }),
-        QRCode.toDataURL(eventUrl, { margin: 1, width: 360, color: { dark: "#0B0F14", light: "#FFFFFF" } }).catch(() => null),
+        QRCode.toDataURL(eventUrl, { margin: 1, width: 360, color: { dark: "#0A0A0A", light: "#FFFFFF" } }).catch(() => null),
         ...galleryUrls.map(({ url, index }) => toDataUrl(url, { maxWidth: 700, quality: 0.78, fallback: viaApi("gallery", index) })),
     ]);
 
@@ -196,7 +261,7 @@ export async function downloadEventPdf(event, schedules = []) {
     const facts = [
         ["Duration", duration],
         ["Difficulty", difficulty],
-        ["Activity", clean(event.adventure_activity_category || event.event_type)],
+        ["Activity", clean(event.adventure_activity_category) || ({ trip: "Tour", trek: "Trek", adventure: "Adventure", peak: "Peak expedition" }[event.event_type] ?? clean(event.event_type))],
         ["Minimum age", event.age_requirement ? `${event.age_requirement}+ years` : ""],
         ["Group size", event.max_participants_allowed ? `Up to ${event.max_participants_allowed}` : ""],
         ["Status", clean(event.state)],
@@ -205,7 +270,6 @@ export async function downloadEventPdf(event, schedules = []) {
     const data = {
         title,
         location: clean(event.location).replace(/\.$/, ""),
-        eventType: clean(event.event_type),
         description: clean(event.short_description || event.seo_description),
         chips: [clean(event.event_type), clean(event.adventure_activity_category), difficulty && `${difficulty} level`]
             .filter(Boolean)
@@ -215,10 +279,11 @@ export async function downloadEventPdf(event, schedules = []) {
         nextBatch: batches[0]?.date && batches[0].date !== "—" ? batches[0].date : "",
         batches,
         discount,
-        itinerary: parseItinerary(event.itinerary).map((day, index) => ({
-            title: clean(day.title) || `Day ${index + 1}`,
+        itinerary: parseItinerary(event.itinerary).map((day, index, all) => ({
+            label: dayLabel(index, startsNightBefore(all, event), event),
+            title: clean(dayTitle(day.title)),
             steps: stepsFor(day),
-            note: clean(day.note),
+            note: cleanLines(day.note),
         })),
         note: textToBullets(event.general_note),
         highlights: toList(event.highlights),
@@ -229,6 +294,7 @@ export async function downloadEventPdf(event, schedules = []) {
         safety: textToBullets(event.safety_guidelines_text),
         cancellation: textToBullets(event.cancellation_policy_text),
         images: { hero, gallery: gallery.filter(Boolean) },
+        titleArt,
         logo,
         qr,
         eventUrl,

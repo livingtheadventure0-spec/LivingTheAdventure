@@ -7,6 +7,7 @@ import { Dialog } from "../components/AdminDialog";
 import { btn, errorText } from "../components/adminUi";
 import { Button, Figures, Loading, Nothing, Page, Problem, Tag } from "../components/page";
 import EventScheduleSection from "../CreateEvent/Eventschedulesection";
+import { dayLabel, dayTitle, startsNightBefore } from "../utils/dayPlan";
 import { STATUS, difficultyOf, durationText, stateTone, typeLabel } from "../Home/eventWords";
 import useLoad from "../hooks/useLoad";
 import { eventLink } from "../Share/eventQr";
@@ -65,14 +66,15 @@ function parseItinerary(value) {
         .filter((day) => [day.title, day.description, day.note].some((text) => String(text || "").trim()));
 }
 
-function Days({ value }) {
-  const days = parseItinerary(value);
-  if (!days) return value;
+function Days({ event }) {
+  const days = parseItinerary(event.itinerary);
+  if (!days) return event.itinerary;
+  const nightBefore = startsNightBefore(days, event);
   return (
     <ol className="space-y-3">
       {days.map((day, i) => (
         <li key={i} className="rounded-xl bg-[#F8FAFD] p-4">
-          <p className="font-medium text-[#0F172A]"><span className="text-[#1E4FB4]">Day {i + 1}</span>{day.title && ` · ${day.title}`}</p>
+          <p className="font-medium text-[#0F172A]"><span className="text-[#1E4FB4]">{dayLabel(i, nightBefore, event)}</span>{dayTitle(day.title) && ` · ${dayTitle(day.title)}`}</p>
           {day.description && <p className="mt-1 text-[#334155]">{day.description}</p>}
           {day.note && <p className="mt-2 rounded-lg bg-[#FEF4E6] px-3 py-2 text-[#B45309]"><b className="font-medium">Note:</b> {day.note}</p>}
         </li>
@@ -190,14 +192,14 @@ export default function EventDetailPage() {
         { label: "Maximum people", value: event.max_participants_allowed || "–" },
       ]} />
 
-      <div id="dates" className="scroll-mt-24"><EventScheduleSection eventId={event.event_id} /></div>
+      <div id="dates" className="scroll-mt-24"><EventScheduleSection eventId={event.event_id} event={event} /></div>
       <EventPartPayment eventId={event.event_id} />
 
       <h2 className="mb-1 mt-8 text-lg font-semibold tracking-tight text-[#0F172A]">What the event page says</h2>
       <p className="mb-3 text-sm text-[#5B6475]">Open a part to read it. To change it, use Edit event.</p>
       <div className="divide-y divide-[#E3E8F0] overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white">
         <Part title="Day-by-day plan" note={[days ? filled(days.length, "day") : "Written as one text", filled(event.highlights?.length, "highlight"), event.general_note ? "general note" : ""].filter(Boolean).join(" · ")}>
-          <Fact label="Plan" wide>{(days ? days.length > 0 : event.itinerary) ? <Days value={event.itinerary} /> : null}</Fact>
+          <Fact label="Plan" wide>{(days ? days.length > 0 : event.itinerary) ? <Days event={event} /> : null}</Fact>
           <Fact label="General note" value={event.general_note} wide />
           <Fact label="Highlights" value={event.highlights} wide />
         </Part>

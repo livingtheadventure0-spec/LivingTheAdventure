@@ -256,6 +256,24 @@ function TripDetailsForm({ trip, justSaved, onSaved }) {
                 </div>
             </section>
 
+            {trip.pickups.some((p) => p.vehicle_seats) && (
+                <section>
+                    <h4 className="mb-1 text-sm font-semibold text-[#0F172A]">Vehicle for each pickup</h4>
+                    <p className="mb-3 text-xs text-[#5B6475]">Chosen from the booked people. It can still grow while booking is open.</p>
+                    <ul className="divide-y divide-[#EBEFF5] rounded-xl border border-[#E3E8F0] px-4 text-sm">
+                        {trip.pickups.map((p) => {
+                            const people = (p.people || 0) + (Number(p.other_people) || 0);
+                            return (
+                                <li key={p.pickup_uuid} className="flex items-center justify-between gap-3 py-2.5">
+                                    <span className="min-w-0 text-[#334155]">{pickupTitle(p)}</span>
+                                    <span className="shrink-0 text-right"><b className="text-[#0F172A]">{p.vehicle_seats ? `${p.vehicle_seats} seater` : "No vehicle"}</b> · {people} {people === 1 ? "person" : "people"}</span>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </section>
+            )}
+
             {trip.pickups.length > 0 && (
                 <section>
                     <h4 className="mb-1 text-sm font-semibold text-[#0F172A]">Meeting spot at each pickup</h4>

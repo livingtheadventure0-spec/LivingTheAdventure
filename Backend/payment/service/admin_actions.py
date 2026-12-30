@@ -213,8 +213,8 @@ def create_offline_booking(db: Session, payload, admin_id: str) -> dict:
         raise HTTPException(status_code=404, detail="Departure not found for this trip.")
 
     schedule_data = schedule.schedule_data or {}
-    validate_capacity(schedule_data, payload.number_of_people)
     pickup = find_pickup(schedule_data, payload.pickup_uuid)
+    validate_capacity(schedule_data, payload.number_of_people, pickup)
 
     # The customer: reuse their account if this phone already signed up.
     phone = _normalise_phone(payload.phone)

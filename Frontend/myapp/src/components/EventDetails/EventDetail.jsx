@@ -42,7 +42,7 @@ import {
 import { useAuth } from "../../context/AuthContext.jsx";
 import { preferWebp } from "../Common/webp.js";
 import { displayTitle } from "../Common/EventCard/eventCardData.js";
-import { bookingClosed } from "../../utils/bookingWindow.js";
+import { bookingClosed, openSeats } from "../../utils/bookingWindow.js";
 import { readDraft } from "../../utils/bookingDraft.js";
 import TripReviews from "../Reviews/TripReviews.jsx";
 
@@ -89,7 +89,7 @@ function EventDetail() {
     const [eventSchedule, setEventSchedule] = useState(null);
     const [eventSchedules, setEventSchedules] = useState([]);
 
-    // Booking closes 1 hour before departure, also while the page is open.
+    // Booking closes 1 hour before departure (each pickup has its own), also while the page is open.
     const [now, setNow] = useState(() => Date.now());
     useEffect(() => {
         const timer = setInterval(() => setNow(Date.now()), 20_000);
@@ -258,10 +258,17 @@ function EventDetail() {
         try {
             const seats = await fetchSeatsLeft(eventUuid);
             const update = (item) => {
-                const left = seats?.[item?.schedule_id];
-                const capacity = item?.schedule_data?.capacity_pricing;
-                if (left === undefined || left === null || Number(capacity?.seats_available) === left) return item;
-                return { ...item, schedule_data: { ...item.schedule_data, capacity_pricing: { ...capacity, seats_available: left } } };
+                const data = item?.schedule_data;
+                const id = item?.schedule_id;
+                if (!data || !seats || !(id in seats)) return item;
+                return {
+                    ...item,
+                    schedule_data: {
+                        ...data,
+                        capacity_pricing: { ...data.capacity_pricing, seats_available: seats[id] },
+                        pickups: (data.pickups || []).map((pickup) => ({ ...pickup, ...seats[`${id}:${pickup.pickup_uuid}`] })),
+                    },
+                };
             };
             setEventSchedules((items) => items.map(update));
             setEventSchedule((item) => item && update(item));
@@ -436,12 +443,9 @@ function EventDetail() {
         scheduleData.basic_details || {};
 
 
-    const capacityPricing =
-        scheduleData.capacity_pricing || {};
-
     // The team sets seats in admin; 0 = this date is full (booking form becomes "Notify me").
-    const selectedSeats = capacityPricing?.seats_available;
-    const selectedFull = selectedSeats !== null && selectedSeats !== undefined && selectedSeats !== "" && Number(selectedSeats) <= 0;
+    const selectedSeats = openSeats(scheduleData, now);
+    const selectedFull = selectedSeats !== null && selectedSeats <= 0;
     const selectedClosed = isClosed(eventSchedule);
 
 
@@ -656,10 +660,7 @@ function EventDetail() {
                                             .duration_days
                                     }
 
-                                    seats={
-                                        capacityPricing
-                                            .seats_available
-                                    }
+                                    seats={selectedSeats}
 
                                 />
 
@@ -682,8 +683,8 @@ function EventDetail() {
                                                 const start = new Date(details.start_datetime);
                                                 const end = new Date(details.end_datetime);
                                                 const selected = item.schedule_id === eventSchedule?.schedule_id;
-                                                const seatsRaw = item.schedule_data?.capacity_pricing?.seats_available;
-                                                const dateFull = seatsRaw !== null && seatsRaw !== undefined && seatsRaw !== "" && Number(seatsRaw) <= 0;
+                                                const seatsNow = openSeats(item.schedule_data, now);
+                                                const dateFull = seatsNow !== null && seatsNow <= 0;
 
                                                 return (
                                                     <button
@@ -743,6 +744,8 @@ function EventDetail() {
 
                                     closed={selectedClosed}
 
+                                    now={now}
+
                                     otherDates={openDates.some((item) => item.schedule_id !== eventSchedule.schedule_id)}
 
                                     onSeatsChanged={refreshSeats}
@@ -773,8 +776,8 @@ function EventDetail() {
             {/* ================================================= */}
 
             <Itinerary
+                event={event}
                 mainItinerary={event.itinerary}
-                note={event.general_note}
                 itinerary={
                     eventSchedule?.schedule_data?.extra_options?.itinerary || eventSchedule?.schedule_data?.itinerary || event.itinerary
                 }

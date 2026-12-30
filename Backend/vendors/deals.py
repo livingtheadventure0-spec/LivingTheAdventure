@@ -28,7 +28,7 @@ from event.model.model import Event
 from logs.service.service import create_user_action_log
 from part_payment.service import settings_for_event
 from payment.model.Booking import Booking
-from schedule.booking_window import booking_closed
+from schedule.booking_window import booking_closed, open_pickups
 from schedule.model.model import EventSchedule
 from vendors.model import PartnerDeal, Vendor
 
@@ -68,7 +68,7 @@ def pickup_price(pickup: dict) -> float:
 
 
 def lowest_price(db: Session, event_id) -> Optional[float]:
-    prices = [pickup_price(p) for s in open_dates(db, [event_id]) for p in (s.schedule_data or {}).get("pickups") or []]
+    prices = [pickup_price(p) for s in open_dates(db, [event_id]) for p in open_pickups(s.schedule_data)]
     return min((p for p in prices if p > 0), default=None)
 
 

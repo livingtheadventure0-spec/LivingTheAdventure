@@ -1,3 +1,4 @@
+import { dayLabel, startsNightBefore } from "../utils/dayPlan";
 import { useEffect, useRef, useState } from "react";
 import API from "../api";
 import { ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
@@ -51,8 +52,14 @@ function emptyPickup(order) {
         price_per_person: "",
         address: emptyAddress(),
         discounts: [],
+        other_people: "",
     };
 }
+
+/* Vehicles per pickup. The server counts the seats (Backend/schedule/seats.py); these only explain them. */
+const VEHICLES = [17, 20, 32, 40, 50];
+const TEAM_SEATS = 2;
+const hasVehicle = (p) => typeof p.own_vehicle === "boolean" ? p.own_vehicle : !`${p.city_name} ${p.pickup_point}`.toLowerCase().includes("base village");
 
 const EMPTY_ITINERARY_DAY = (day = 1) => ({ day, title: "", description: "", note: "" });
 
@@ -73,7 +80,7 @@ function emptyScheduleForm() {
     return {
         status: "active",
         basic_details: { start_datetime: "", end_datetime: "", duration_days: "", timezone: "Asia/Kolkata" },
-        capacity_pricing: { base_price_per_person: "", max_participants: "", seats_available: "", currency: "INR" },
+        capacity_pricing: { base_price_per_person: "", max_participants: "", seats_available: "", team_seats: TEAM_SEATS, currency: "INR" },
         extra_options: { inclusions: [], exclusions: [], custom_notes: "", itinerary: "" },
         pickups: [],
     };
@@ -209,12 +216,27 @@ function PickupCard({ pickup, index, onChange, onRemove }) {
                 <Field label="City">
                     <input value={pickup.city_name} onChange={set("city_name")} placeholder="Mumbai" className={inputClass} />
                 </Field>
-                <Field label="Pickup date & time" hint="Can be the night before the trip, e.g. 10:00 pm the previous day. Customers see this date and time.">
+                <Field label="Pickup date & time" hint="Can be the night before the trip, e.g. 10:00 pm the previous day. Customers see this date and time. Booking from this pickup closes 1 hour before it. For a base village, put the time the group leaves there.">
                     <input type="datetime-local" value={pickup.pickup_datetime} onChange={set("pickup_datetime")} className={inputClass} />
                 </Field>
                 <Field label="Price per person (₹)" hint="The price customers pay from this pickup. The lowest one shows on the event card.">
                     <input type="number" min="0" value={pickup.price_per_person} onChange={set("price_per_person")} placeholder="1499" className={inputClass} />
                 </Field>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                <label className="flex items-start gap-3 rounded-xl border border-[#E3E8F0] px-4 py-3">
+                    <input type="checkbox" checked={hasVehicle(pickup)} onChange={(e) => onChange({ ...pickup, own_vehicle: e.target.checked })} className="mt-1 h-4 w-4 accent-[#1E4FB4]" />
+                    <span>
+                        <span className="block text-sm font-medium text-[#0F172A]">Our vehicle goes from here</span>
+                        <span className="mt-0.5 block text-xs leading-5 text-[#5B6475]">{hasVehicle(pickup) ? "Seats follow the vehicle size." : "People come on their own, so there is no seat limit here."}</span>
+                    </span>
+                </label>
+                {hasVehicle(pickup) && (
+                    <Field label="Seats sold outside the website" hint="Only for people who are not in Bookings. Leave empty if there are none.">
+                        <input type="number" min="0" value={pickup.other_people} onChange={set("other_people")} placeholder="0" className={inputClass} />
+                    </Field>
+                )}
             </div>
 
             <details className="group mt-4 rounded-xl border border-[#E3E8F0]" open={hasAddress || undefined}>
@@ -275,7 +297,7 @@ function formFromSchedule(schedule) {
         capacity_pricing: { ...emptyScheduleForm().capacity_pricing, ...capacity, base_price_per_person: capacity.base_price_per_person ?? "", max_participants: capacity.max_participants ?? "", seats_available: capacity.seats_available ?? "" },
         extra_options: { ...emptyScheduleForm().extra_options, ...extra, inclusions: Array.isArray(extra.inclusions) ? extra.inclusions : [], exclusions: Array.isArray(extra.exclusions) ? extra.exclusions : [], itinerary: extra.itinerary || "" },
         pickups: Array.isArray(data.pickups) ? data.pickups.map((pickup, index) => ({
-            ...emptyPickup(index + 1), ...pickup, pickup_datetime: toDateTimeInput(pickup.pickup_datetime), price_per_person: pickup.price_per_person ?? "",
+            ...emptyPickup(index + 1), ...pickup, pickup_datetime: toDateTimeInput(pickup.pickup_datetime), price_per_person: pickup.price_per_person ?? "", other_people: pickup.other_people || "",
             address: { ...emptyAddress(), ...(pickup.address || {}) },
             discounts: Array.isArray(pickup.discounts) ? pickup.discounts.map(discount => ({ ...emptyDiscount(), ...discount, value: discount.value ?? "", min_group_size: discount.min_group_size ?? "" })) : [],
         })) : [],
@@ -295,6 +317,7 @@ function buildPayload(form, eventId, scheduleId) {
             },
             capacity_pricing: {
                 currency: form.capacity_pricing.currency,
+                team_seats: Math.min(Math.max(Math.round(Number(form.capacity_pricing.team_seats)) || 0, 0), VEHICLES[0] - 1),
                 seats_available: Number(form.capacity_pricing.seats_available) || 0,
                 max_participants: Number(form.capacity_pricing.max_participants) || 0,
                 base_price_per_person: Number(form.capacity_pricing.base_price_per_person) || 0,
@@ -318,6 +341,8 @@ function buildPayload(form, eventId, scheduleId) {
                 ...p,
                 order_number: i + 1,
                 price_per_person: Number(p.price_per_person) || 0,
+                own_vehicle: hasVehicle(p),
+                other_people: Math.max(Math.round(Number(p.other_people)) || 0, 0),
                 discounts: p.discounts.map((d) => ({
                     ...d,
                     value: Number(d.value) || 0,
@@ -361,13 +386,30 @@ function copyForDate(source, day) {
             ...form.capacity_pricing,
             seats_available: Number(form.capacity_pricing.max_participants) || form.capacity_pricing.seats_available,
         },
-        pickups: form.pickups.map((p) => ({ ...p, pickup_uuid: crypto.randomUUID(), pickup_datetime: shiftDays(p.pickup_datetime, days) })),
+        pickups: form.pickups.map((p) => ({ ...p, pickup_uuid: crypto.randomUUID(), other_people: "", pickup_datetime: shiftDays(p.pickup_datetime, days) })),
     };
 }
 
 const startOf = (s) => String(s.schedule_data?.basic_details?.start_datetime || "");
 const showDay = (value) => new Date(value).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const showTime = (value) => new Date(value).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+/** Booking from a pickup closes 1 hour before it leaves (same rule: Backend/schedule/booking_window.py). */
+const closesText = (start, pickup) => {
+    const trip = new Date(start).getTime();
+    const leaves = new Date(pickup).getTime();
+    if (!Number.isFinite(trip)) return "";
+    const at = Number.isFinite(leaves) && leaves >= trip - 72 * 3_600_000 ? Math.min(leaves, trip) : trip;
+    return `Booking ${Date.now() >= at - 3_600_000 ? "closed" : "closes"} ${showTime(at - 3_600_000)}`;
+};
+/** "17 seater, 5 booked, 10 seats left. Changes to a 20 seater at 12 people." */
+const vehicleText = (p) => {
+    if (!("room" in p)) return "";
+    const people = (p.people || 0) + (Number(p.other_people) || 0);
+    if (!p.vehicle_seats) return `No vehicle, ${people} booked, no seat limit`;
+    const next = VEHICLES[VEHICLES.indexOf(p.vehicle_seats) + 1];
+    const now = `${p.vehicle_seats} seater, ${people} booked, ${p.seats_left} ${p.seats_left === 1 ? "seat" : "seats"} left.`;
+    return next ? `${now} Changes to a ${next} seater at ${p.grows_at} people.` : `${now} This is the biggest vehicle.`;
+};
 const rupees = (value) => `₹${(Number(value) || 0).toLocaleString("en-IN")}`;
 
 /** When a pickup is, compared with the trip's start. */
@@ -441,7 +483,7 @@ function QuickDateForm({ eventId, schedules, onCancel, onEdit, onBlank, onSaved 
                         {[
                             ["Starts", showTime(copy.basic_details.start_datetime)],
                             ["Ends", copy.basic_details.end_datetime ? showTime(copy.basic_details.end_datetime) : "—"],
-                            ["Seats", copy.capacity_pricing.seats_available || "—"],
+                            ["Vehicle", copy.pickups.some(hasVehicle) ? `${VEHICLES[0]} seater per pickup` : "—"],
                             ["Starting price", rupees(copy.capacity_pricing.base_price_per_person)],
                         ].map(([label, value]) => (
                             <div key={label}>
@@ -486,7 +528,7 @@ function QuickDateForm({ eventId, schedules, onCancel, onEdit, onBlank, onSaved 
 }
 
 // `initial` is a filled-in form for a new date (copied from another one).
-function ScheduleForm({ onCancel, onSaved, eventId, schedule = null, initial = null }) {
+function ScheduleForm({ onCancel, onSaved, eventId, trip = null, schedule = null, initial = null }) {
     const [form, setForm] = useState(() => initial || formFromSchedule(schedule));
     const top = useRef(null);
     // The form opens below the list of dates: bring it into view.
@@ -570,6 +612,10 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null, initial = n
         ? STATUS_CHOICES
         : [...STATUS_CHOICES, { value: form.status, title: form.status, text: "Saved earlier with this value. Not shown on the website." }];
     const itineraryDays = parseScheduleItinerary(form.extra_options.itinerary);
+    // The days are called what customers see. With only notes, they belong to the event's main plan.
+    const mainDays = parseScheduleItinerary(trip?.itinerary);
+    const ownPlan = itineraryDays.some((day) => day.title || day.description);
+    const nightBefore = startsNightBefore(ownPlan ? itineraryDays : mainDays, trip, mainDays);
     const hasExtras = form.extra_options.inclusions.length > 0 || form.extra_options.exclusions.length > 0 || String(form.extra_options.custom_notes || "").trim();
     const endsInPast = Number.isFinite(new Date(form.basic_details.end_datetime).getTime()) && new Date(form.basic_details.end_datetime).getTime() < openedAt;
 
@@ -625,12 +671,12 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null, initial = n
             </Step>
 
             <Step step={3} title="Seats & starting price">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                    <Field label="Seats left" hint="Goes down with each booking and back up when one is cancelled. Change it only for seats sold elsewhere.">
-                        <input type="number" min="0" value={form.capacity_pricing.seats_available} onChange={setCapacity("seats_available")} placeholder="20" className={inputClass} />
-                    </Field>
-                    <Field label="Total group size" hint="For your records and the event PDF.">
-                        <input type="number" min="0" value={form.capacity_pricing.max_participants} onChange={setCapacity("max_participants")} placeholder="25" className={inputClass} />
+                <p className="mb-4 rounded-xl bg-[#F3F6FB] px-4 py-3 text-sm leading-6 text-[#334155]">
+                    Seats are counted for you. Each pickup starts with a {VEHICLES[0]} seater. When it is 80% full, it changes to a {VEHICLES.slice(1, -1).join(", ")} and then {VEHICLES.at(-1)} seater.
+                </p>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <Field label="Team seats in each vehicle" hint={`For your leaders. Customers can book the other seats: ${VEHICLES[0] - (Number(form.capacity_pricing.team_seats) || 0)} in a ${VEHICLES[0]} seater.`}>
+                        <input type="number" min="0" max={VEHICLES[0] - 1} value={form.capacity_pricing.team_seats} onChange={setCapacity("team_seats")} className={inputClass} />
                     </Field>
                     <Field label="Starting price per person (₹)" hint="New pickups start with this price. Customers pay the pickup price.">
                         <input type="number" min="0" value={form.capacity_pricing.base_price_per_person} onChange={setCapacity("base_price_per_person")} placeholder="1499" className={inputClass} />
@@ -663,13 +709,13 @@ function ScheduleForm({ onCancel, onSaved, eventId, schedule = null, initial = n
                     {itineraryDays.map((day, index, days) => (
                         <div key={index} className="rounded-xl border border-[#E3E8F0] bg-[#F8FAFD] p-3 md:p-4">
                             <div className="mb-3 flex items-center justify-between">
-                                <span className="text-sm font-semibold text-[#0F3D91]">Day {index + 1}</span>
+                                <span className="text-sm font-semibold text-[#0F3D91]">{dayLabel(index, nightBefore, trip)}</span>
                                 <button type="button" disabled={days.length === 1} onClick={() => setItinerary(days.filter((_, dayIndex) => dayIndex !== index).map((item, dayIndex) => ({ ...item, day: dayIndex + 1 })))} className="text-xs font-medium text-[#B42318] disabled:cursor-not-allowed disabled:opacity-40">Remove day</button>
                             </div>
                             <div className="space-y-3">
                                 <input value={day.title || ""} onChange={(event) => setItinerary(days.map((item, dayIndex) => dayIndex === index ? { ...item, title: event.target.value } : item))} placeholder="Day title (e.g. Trek begins)" className={inputClass} />
                                 <textarea value={day.description || ""} onChange={(event) => setItinerary(days.map((item, dayIndex) => dayIndex === index ? { ...item, description: event.target.value } : item))} placeholder="Timings, activities, meals and travel for this day..." className={textareaClass} />
-                                <NoteInput label={`Note for day ${index + 1}`} placeholder="Carry a torch, the trek starts in the dark." value={day.note} onChange={(note) => setItinerary(days.map((item, dayIndex) => dayIndex === index ? { ...item, note } : item))} />
+                                <NoteInput label={`Note for ${dayLabel(index, nightBefore, trip).replace(/^[DN]/, (letter) => letter.toLowerCase())}`} placeholder="Carry a torch, the trek starts in the dark." value={day.note} onChange={(note) => setItinerary(days.map((item, dayIndex) => dayIndex === index ? { ...item, note } : item))} />
                             </div>
                         </div>
                     ))}
@@ -747,10 +793,11 @@ function ScheduleCard({ schedule, onEdit, onDelete }) {
     const prices = [...pickups.map((p) => Number(p.price_per_person)), Number(capacity.base_price_per_person)].filter((n) => n > 0);
     const start = startOf(schedule);
     const over = isOver(schedule);
+    const noLimit = capacity.seats_available === null && pickups.length > 0; // only the base village is still open
     const seats = Number(capacity.seats_available) || 0;
     const [tone, status] = schedule.status !== "active"
         ? [schedule.status === "cancelled" ? "red" : "grey", STATUS_LABELS[schedule.status] || schedule.status]
-        : over ? ["grey", "Finished"] : seats === 0 ? ["red", "Full"] : ["green", "Open for booking"];
+        : over ? ["grey", "Finished"] : seats === 0 && !noLimit ? ["red", "Full"] : ["green", "Open for booking"];
 
     return (
         <li className="p-4 sm:p-5">
@@ -761,7 +808,7 @@ function ScheduleCard({ schedule, onEdit, onDelete }) {
                         {[start && `Starts ${showTime(start)}`, basic.end_datetime && `ends ${showTime(basic.end_datetime)}`].filter(Boolean).join(", ")}
                     </p>
                     <p className="mt-1 text-sm text-[#334155]">
-                        {[prices.length ? `From ${rupees(Math.min(...prices))} per person` : "No price yet", `${seats} ${seats === 1 ? "seat" : "seats"} left`, `${pickups.length} ${pickups.length === 1 ? "pickup" : "pickups"}`].join(" · ")}
+                        {[prices.length ? `From ${rupees(Math.min(...prices))} per person` : "No price yet", noLimit ? "No seat limit" : `${seats} ${seats === 1 ? "seat" : "seats"} left`, `${pickups.length} ${pickups.length === 1 ? "pickup" : "pickups"}`].join(" · ")}
                     </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -783,6 +830,8 @@ function ScheduleCard({ schedule, onEdit, onDelete }) {
                                 <span className="min-w-0">
                                     <span className="block font-medium text-[#0F172A]">{[p.pickup_point, p.city_name].filter(Boolean).join(", ") || "Pickup without a name"}</span>
                                     <span className="block text-[#5B6475]">{p.pickup_datetime ? showTime(p.pickup_datetime) : "No pickup time"}</span>
+                                    <span className="block text-[#5B6475]">{closesText(basic.start_datetime, p.pickup_datetime)}</span>
+                                    {vehicleText(p) && <span className="block text-[#334155]">{vehicleText(p)}</span>}
                                     {p.address && <span className="block text-[#5B6475]">{[p.address.street_address, p.address.area, p.address.city, p.address.state, p.address.pincode].filter(Boolean).join(", ")}</span>}
                                     {(p.discounts || []).map((d, k) => describeDiscount(d) && <span key={k} className="block text-[#15803D]">{d.label ? `${d.label}: ` : ""}{describeDiscount(d)}</span>)}
                                 </span>
@@ -834,7 +883,7 @@ function DeleteDate({ schedule, onClose, onDeleted }) {
 
 /* ---------- Top-level exported section ---------- */
 
-export default function EventScheduleSection({ eventId }) {
+export default function EventScheduleSection({ eventId, event = null }) {
     const [schedules, setSchedules] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -941,6 +990,7 @@ export default function EventScheduleSection({ eventId }) {
 
             {showForm && (
                 <ScheduleForm
+                    trip={event}
                     key={editingSchedule?.id || "new-schedule"}
                     schedule={editingSchedule}
                     initial={copied}

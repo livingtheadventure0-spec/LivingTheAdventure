@@ -216,6 +216,10 @@ def _departure_detail(db: Session, schedule_id: str) -> dict:
             "pickup_datetime": p.get("pickup_datetime"),
             "address": ", ".join(str(address.get(k)).strip() for k in ("street_address", "area", "city", "pincode") if address.get(k) and str(address.get(k)).strip()) or None,
             "map_url": address.get("google_map_url") or None,
+            # The vehicle this pickup needs (see schedule/seats.py).
+            "vehicle_seats": p.get("vehicle_seats"),
+            "people": p.get("people"),
+            "other_people": p.get("other_people"),
         })
     pickups.sort(key=lambda p: (str(p.get("pickup_datetime") or ""), p.get("order_number") or 0))
     detail["pickups"] = pickups

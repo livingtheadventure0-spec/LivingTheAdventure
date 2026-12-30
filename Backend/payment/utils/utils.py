@@ -94,7 +94,21 @@ def calculate_final_amount(
 def validate_capacity(
     schedule_data: dict,
     requested_people: int,
+    pickup: dict,
 ):
+    # Each pickup has its own vehicle. It can still grow, so a group may be bigger
+    # than the seats shown; "room" is what the biggest vehicle can take.
+    if "room" in pickup:
+        room = pickup["room"]
+        if room is not None and requested_people > room:
+            raise HTTPException(
+                status_code=400,
+                detail="This pickup is fully booked. Please choose another pickup or date."
+                if room <= 0
+                else f"Only {room} {'seat is' if room == 1 else 'seats are'} left from this pickup.",
+            )
+        return
+
     capacity = schedule_data.get(
         "capacity_pricing",
         {},

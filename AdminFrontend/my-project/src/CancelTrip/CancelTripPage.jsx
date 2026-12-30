@@ -279,7 +279,9 @@ function SettleDialog({ booking: b, action, reason, moveTo, onClose, onDone }) {
   const [error, setError] = useState("");
   const name = b.customer_name || "this customer";
   const byHand = Math.round((m.left - m.online) * 100) / 100;
-  const full = chosen && chosen.seats != null && chosen.seats < b.people;
+  const spot = chosen?.pickups?.find((p) => p.pickup_uuid === pickup);
+  // Each pickup has its own vehicle; "room" is what its biggest vehicle can still take (null = no limit).
+  const full = spot?.counted ? spot.room != null && spot.room < b.people : chosen && !chosen.pickups?.some((p) => p.counted) && chosen.seats != null && chosen.seats < b.people;
   const amount = action === "REFUND" ? m.online : m.left;
   const button = { REFUND: `Refund ${money(amount)}`, DIRECT: "Cancel booking, no refund", MOVE: "Move booking" }[action];
 
@@ -326,7 +328,7 @@ function SettleDialog({ booking: b, action, reason, moveTo, onClose, onDone }) {
               {(chosen?.pickups || []).map((p) => <option key={p.pickup_uuid} value={p.pickup_uuid}>{[p.city, p.point, when(p.time, true)].filter(Boolean).join(", ")}</option>)}
             </select>
           </label>
-          {full && <span style={{ fontSize: 13, color: C.red }}>Not enough seats on this date for {peopleText(b.people)}.</span>}
+          {full && <span style={{ fontSize: 13, color: C.red }}>Not enough seats {spot?.counted ? "from this pickup" : "on this date"} for {peopleText(b.people)}.</span>}
         </div>
       )}
 

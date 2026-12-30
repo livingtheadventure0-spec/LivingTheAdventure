@@ -25,7 +25,7 @@ from schedule.schema.schema import (
 )
 
 from admin.service.access import require_area
-from schedule.seats import seats_left
+from schedule.seats import counted, open_seats
 from logs.service.service import create_user_action_log
 
 
@@ -101,7 +101,14 @@ def read_seats_left(event_id: UUID, response: Response, db: Session = Depends(ge
     """Seats left on each date right now. The dates themselves come from a saved
     copy (see app/cache.py), which can be hours old."""
     response.headers["Cache-Control"] = "no-store"
-    return {str(s.schedule_id): seats_left(s.schedule_data) for s in get_event_schedules_by_event_id(db, event_id)}
+    seats = {}
+    for s in get_event_schedules_by_event_id(db, event_id):
+        seats[str(s.schedule_id)] = open_seats(s.schedule_data)
+        if counted(s.schedule_data):
+            # Each pickup has its own vehicle: "date:pickup" -> its seats.
+            for p in s.schedule_data["pickups"]:
+                seats[f"{s.schedule_id}:{p.get('pickup_uuid')}"] = {"seats_left": p["seats_left"], "room": p["room"]}
+    return seats
 
 
 @router.get(

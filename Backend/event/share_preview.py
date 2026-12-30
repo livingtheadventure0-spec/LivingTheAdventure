@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from typing import Iterable, Optional
 
-from schedule.booking_window import booking_closed
+from schedule.booking_window import booking_closed, open_pickups
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -79,7 +79,7 @@ def next_departure(schedules: Iterable, now: Optional[datetime] = None):
             continue
         if soonest is None or start < soonest:
             soonest = start
-        for pickup in data.get("pickups") or []:
+        for pickup in open_pickups(data, now):
             try:
                 price = float(pickup.get("price_per_person"))
             except (TypeError, ValueError):

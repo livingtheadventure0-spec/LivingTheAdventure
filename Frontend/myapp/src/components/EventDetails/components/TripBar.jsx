@@ -1,10 +1,11 @@
 import { FaWhatsapp } from "react-icons/fa";
 import { formatDate, formatPrice } from "../../Common/EventCard/eventCardData.js";
+import { openPickups } from "../../../utils/bookingWindow.js";
 import { whatsappLink } from "../../../utils/whatsapp.js";
 
 /** The lowest pickup price of a date, and whether other pickups cost more. */
 function priceOf(schedule) {
-    const prices = (schedule?.schedule_data?.pickups || []).map((pickup) => Number(pickup?.price_per_person)).filter((price) => price > 0);
+    const prices = openPickups(schedule?.schedule_data).map((pickup) => Number(pickup?.price_per_person)).filter((price) => price > 0);
     if (!prices.length) return null;
     const lowest = Math.min(...prices);
     return { lowest, varies: prices.some((price) => price > lowest) };

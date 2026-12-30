@@ -25,7 +25,7 @@ from event.model.model import Event
 from part_payment.model import SiteSetting
 from payment.model.Booking import Booking
 from payment.service.booking_email import CONTACT_EMAIL, SITE_URL
-from schedule.booking_window import booking_closed
+from schedule.booking_window import booking_closed, pickup_closed
 from schedule.model.model import EventSchedule
 from seat_alerts.api import IST, _start, seats_of
 from seat_alerts.email import display_title, trip_dates
@@ -143,6 +143,7 @@ def tries(db: Session, *, hours: int) -> list[dict]:
         seen.add(key)
         basic = (schedule.schedule_data or {}).get("basic_details") or {}
         start = _start(schedule)
+        pickup = next((p for p in (schedule.schedule_data or {}).get("pickups") or [] if str(p.get("pickup_uuid")) == str(booking.pickup_uuid)), None)
         emailed = reminded_at.get(key)
         paid = paid_at.get(key)
         out.append({
@@ -158,8 +159,8 @@ def tries(db: Session, *, hours: int) -> list[dict]:
             "start_datetime": basic.get("start_datetime"),
             "end_datetime": basic.get("end_datetime"),
             "started": bool(start and start <= datetime.now(IST)),
-            "closed": booking_closed(schedule.schedule_data),
-            "full": seats_of(schedule) == 0,
+            "closed": booking_closed(schedule.schedule_data) or pickup_closed(schedule.schedule_data, pickup),
+            "full": seats_of(schedule) == 0 or (pickup or {}).get("room") == 0,
             "people": booking.number_of_people or 1,
             "final_amount": booking.final_amount,
             "created_at": booking.created_at,

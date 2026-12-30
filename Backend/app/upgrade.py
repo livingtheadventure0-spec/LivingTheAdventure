@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 from database.database import Base, SessionLocal, engine
 from event_filters.api import seed_default_filters
+from schedule.seats import count_coming_dates
 from services.seed import seed_services
 from website_tabs.api import seed_builtin_tabs
 
@@ -140,4 +141,12 @@ def run_upgrades() -> dict:
         except Exception as exc:  # noqa: BLE001
             skipped += 1
             logger.warning("%s skipped: %s", name, exc)
+
+    # Coming dates get their vehicle and seats per pickup (once per date).
+    try:
+        with SessionLocal() as db:
+            count_coming_dates(db)
+    except Exception as exc:  # noqa: BLE001
+        skipped += 1
+        logger.warning("Seats per pickup skipped: %s", exc)
     return {"statements": len(_COLUMN_UPGRADES), "skipped": skipped}

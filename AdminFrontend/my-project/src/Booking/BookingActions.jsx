@@ -245,7 +245,8 @@ function OfflineBookingDialog({ onClose, onSaved }) {
   const departure = tripDepartures.find((s) => String(s.schedule_id) === String(form.schedule_id));
   const pickups = departure?.schedule_data?.pickups || [];
   const pickup = pickups.find((p) => p.pickup_uuid === form.pickup_uuid);
-  const seats = departure?.schedule_data?.capacity_pricing?.seats_available;
+  // Each pickup has its own vehicle; "room" is what its biggest vehicle can still take (null = no limit).
+  const seats = pickup && "room" in pickup ? pickup.room : departure?.schedule_data?.pickups?.some((p) => "room" in p) ? null : departure?.schedule_data?.capacity_pricing?.seats_available;
   const fullPrice = pickup ? Number(pickup.price_per_person || 0) * Number(form.number_of_people || 0) : 0;
   const amount = amountTouched ? form.amount_paid : (fullPrice ? String(fullPrice) : "");
 
@@ -308,7 +309,7 @@ function OfflineBookingDialog({ onClose, onSaved }) {
             ))}
           </select>
         </Field>
-        <Field label={`People${seats != null ? ` (${seats} seats open)` : ""}`}>
+        <Field label={`People${seats != null ? ` (up to ${seats})` : ""}`}>
           <input type="number" min="1" value={form.number_of_people} onChange={(e) => set("number_of_people", e.target.value)} style={inputStyle} />
         </Field>
         <Field label={`Amount received${fullPrice ? ` (full price ${money(fullPrice)})` : ""}`}>

@@ -3,6 +3,7 @@ function ParticipantSelector({
     onIncrease,
     onDecrease,
     max,
+    note,
 }) {
 
     return (
@@ -84,6 +85,8 @@ function ParticipantSelector({
             ">
                 Maximum {max} participants
             </p>
+
+            {note && <p className="mt-2 text-sm text-amber-200" role="status">{note}</p>}
 
         </div>
     );
