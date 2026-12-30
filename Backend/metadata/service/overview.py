@@ -31,11 +31,12 @@ from seat_alerts.email import display_title
 from trips.model import TripSheet
 from upload.card_photo import card_photo_path
 from upload.s3 import private_media_url
-from vendors.model import PartnerMessage
+from vendors.model import PartnerMessage, Vendor
 
 SALES_DAYS = 730       # two years, so "last 12 months" can be compared with the 12 before
 DEPARTURES = 6
 LATEST = 6
+PREVIEW = 10           # how many of each waiting thing are sent along to look at
 SOON_DAYS = 7          # a trip this close needs a coordinator
 IST = timedelta(hours=5, minutes=30)
 
@@ -144,8 +145,74 @@ def _latest(db: Session) -> list[dict]:
     ]
 
 
+def _short(text: str | None, size: int = 90) -> str | None:
+    text = " ".join((text or "").split())
+    return (text if len(text) <= size else f"{text[:size - 1].rstrip()}…") or None
+
+
+def _at(value: datetime | None) -> str | None:
+    """A saved time, always with its zone (times without one are UTC)."""
+    return (value.isoformat() if value.tzinfo else f"{value.isoformat()}Z") if value else None
+
+
+def _booking_previews(db: Session, late: list, unpaid: list[dict]) -> dict:
+    """The newest of each waiting thing: who, which trip, a few words. The page links to the thing itself."""
+    enquiries = db.query(Enquiry).filter(Enquiry.status == "NEW").order_by(Enquiry.created_at.desc()).limit(PREVIEW).all()
+    # Who has waited longest comes first.
+    cancels = (
+        db.query(CancelRequest, Booking).outerjoin(Booking, Booking.booking_id == CancelRequest.booking_id)
+        .filter(CancelRequest.status == "PENDING").order_by(CancelRequest.created_at).limit(PREVIEW).all()
+    )
+    reviews = db.query(TripReview).filter(TripReview.status == "PENDING").order_by(TripReview.created_at.desc()).limit(PREVIEW).all()
+    messages = (
+        db.query(PartnerMessage, Vendor).join(Vendor, Vendor.id == PartnerMessage.vendor_id)
+        .filter(PartnerMessage.from_partner.is_(True), PartnerMessage.read_at.is_(None))
+        .order_by(PartnerMessage.created_at.desc()).limit(PREVIEW).all()
+    )
+    late = sorted(late, key=lambda row: row[0].balance_due_by)[:PREVIEW]
+
+    user_ids = {c.user_id for c, _ in cancels} | {r.user_id for r in reviews} | {b.user_id for b, _ in late}
+    event_ids = {b.event_id for _, b in cancels if b} | {r.event_id for r in reviews} | {b.event_id for b, _ in late}
+    names = {u.user_id: _name(u) for u in db.query(User).filter(User.user_id.in_(user_ids)).all()} if user_ids else {}
+    titles = dict(db.query(Event.event_id, Event.title).filter(Event.event_id.in_(event_ids)).all()) if event_ids else {}
+
+    def trip(event_id):
+        return display_title(titles[event_id]) if titles.get(event_id) else None
+
+    return {
+        "enquiries": [
+            {
+                "id": e.id, "name": _short(e.name) or "No name given", "at": _at(e.created_at),
+                "text": display_title(e.event_title) if e.kind == "INTEREST" and e.event_title
+                else _short(e.message) or _short(e.subject) or _short((e.details or {}).get("organisation")),
+            }
+            for e in enquiries
+        ],
+        "cancel_requests": [
+            {"id": c.id, "name": names.get(c.user_id) or "Customer", "trip": trip(b.event_id) if b else None, "text": _short(c.reason), "at": _at(c.created_at)}
+            for c, b in cancels
+        ],
+        "reviews": [
+            {"id": r.id, "name": r.display_name or names.get(r.user_id) or "Traveller", "rating": r.rating, "trip": trip(r.event_id), "text": _short(r.text), "at": _at(r.created_at)}
+            for r in reviews
+        ],
+        "partner_messages": [
+            {"id": m.id, "vendor_id": v.id, "name": v.name, "text": _short(m.body), "at": _at(m.created_at)} for m, v in messages
+        ],
+        "balance_late": [
+            {"id": str(b.booking_id), "name": (b.traveller_name or "").strip() or names.get(b.user_id) or "Traveller", "trip": trip(b.event_id), "money": left, "due": b.balance_due_by.isoformat()}
+            for b, left in late
+        ],
+        "unpaid": [
+            {"id": t["booking_id"], "name": t["name"], "trip": t["event_title"], "money": round(float(t["final_amount"] or 0), 2), "at": _at(t["created_at"])}
+            for t in unpaid[:PREVIEW]
+        ],
+    }
+
+
 def _waiting(db: Session, areas: set[str], departures: list[dict]) -> dict:
     out: dict = {}
+    preview: dict = {}
     if "bookings" in areas:
         def count(model, *conditions):
             return db.query(func.count(model.id)).filter(*conditions).scalar() or 0
@@ -156,7 +223,7 @@ def _waiting(db: Session, areas: set[str], departures: list[dict]) -> dict:
             .filter(Booking.payment_plan == "PART", Booking.booking_status == "CONFIRMED").all()
         ]
         balances = [(b, left) for b, left in balances if left > 0]
-        late = [left for b, left in balances if b.balance_due_by and b.balance_due_by < today_ist()]
+        late = [(b, left) for b, left in balances if b.balance_due_by and b.balance_due_by < today_ist()]
         unpaid = [t for t in tries(db, hours=24 * 7) if not (t["paid_at"] or t["closed"] or t["full"] or t["booking"].followup_status)]
         soon = _now_ist() + timedelta(days=SOON_DAYS)
         out |= {
@@ -164,7 +231,7 @@ def _waiting(db: Session, areas: set[str], departures: list[dict]) -> dict:
             "enquiries": count(Enquiry, Enquiry.status == "NEW"),
             "reviews": count(TripReview, TripReview.status == "PENDING"),
             "partner_messages": count(PartnerMessage, PartnerMessage.from_partner.is_(True), PartnerMessage.read_at.is_(None)),
-            "balance_late": {"count": len(late), "money": round(sum(late), 2)},
+            "balance_late": {"count": len(late), "money": round(sum(left for _, left in late), 2)},
             "balance_due": {"count": len(balances), "money": round(sum(left for _, left in balances), 2)},
             "unpaid": {"count": len(unpaid), "money": round(sum(float(t["final_amount"] or 0) for t in unpaid), 2)},
             "no_coordinator": [
@@ -172,10 +239,13 @@ def _waiting(db: Session, areas: set[str], departures: list[dict]) -> dict:
                 for d in departures if d["people"] and not d["coordinator"] and datetime.fromisoformat(d["leaves"]) <= soon
             ],
         }
+        preview |= _booking_previews(db, late, unpaid)
     if "events" in areas:
         out["needs_dates"] = [{**e, "title": display_title(e["title"])} for e in events_needing_dates(db)]
         out["drafts"] = db.query(func.count(Event.id)).filter(Event.status == "draft").scalar() or 0
-    return out
+        drafts = db.query(Event).filter(Event.status == "draft").order_by(Event.id.desc()).limit(PREVIEW).all()
+        preview["drafts"] = [{"id": str(e.event_id), "name": display_title(e.title) if e.title else "No name yet", "text": e.location} for e in drafts]
+    return out | {"preview": preview} if out else out
 
 
 def _catalogue(events: list[Event], departures: list[dict]) -> dict:
