@@ -120,7 +120,7 @@ const Event = ({ heroType, tab }) => {
     }
 
     return (
-        <div className="min-h-screen font-sans ml-0 sm:ml-10 sm:mt-4">
+        <div className="font-sans ml-0 sm:ml-10 sm:mt-4">
             <EventCollection
                 heroType={heroType}
                 tab={tab}

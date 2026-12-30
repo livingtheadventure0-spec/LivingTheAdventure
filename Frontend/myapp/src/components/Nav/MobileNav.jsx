@@ -175,12 +175,13 @@ function MobileNav({ user, partner, onSearch }) {
             )}
             </AnimatePresence>
 
+            {/* Up here, under the sign-in buttons, it never covers "View all" or the trips when a page opens. */}
             {!open && (
                 <button
                     type="button"
                     onClick={onSearch}
                     aria-label="Search adventures"
-                    className={`fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-black/90 text-white shadow-lg shadow-black/50 outline-none backdrop-blur-md transition-[translate,scale] duration-300 ease-out active:scale-95 focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none ${away ? 'translate-y-48' : 'translate-y-0'}`}
+                    className={`fixed top-[calc(5.25rem+env(safe-area-inset-top))] right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-black/90 text-white shadow-lg shadow-black/50 outline-none backdrop-blur-md transition-[translate,scale] duration-300 ease-out active:scale-95 focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none ${away ? '-translate-y-48' : 'translate-y-0'}`}
                 >
                     <FaSearch className="h-5 w-5" />
                 </button>

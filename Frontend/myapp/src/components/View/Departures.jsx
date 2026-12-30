@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { FaArrowRight, FaChevronRight, FaMapMarkerAlt, FaRegCalendarAlt, FaUsers } from "react-icons/fa";
+import { FaArrowRight, FaMapMarkerAlt, FaRegCalendarAlt, FaUsers } from "react-icons/fa";
 import { loadDepartures, peekDepartures } from "../../api/departures.js";
 import { getApiErrorMessage } from "../../api/errors.js";
 import { displayTitle, formatDuration, formatPrice } from "../Common/EventCard/eventCardData.js";
 import { preferWebp } from "../Common/webp.js";
 import { typeName, useTabs } from "../../tabs/tabs.js";
 import Footer from "../Footer/Footer";
+import InfoHeader from "../Legal/InfoHeader.jsx";
 
 /**
  * /events: every upcoming trip date, soonest first, grouped by month.
@@ -64,7 +65,7 @@ function seatsInfo(d) {
 function Chips({ label, items, current, onPick }) {
     return (
         <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-            <p className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500 sm:w-24">{label}</p>
+            <p className="shrink-0 text-xs font-semibold uppercase tracking-[0.1em] text-gray-400 sm:w-28 sm:whitespace-nowrap">{label}</p>
             <div className="-mx-4 min-w-0 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
                 <div className="flex w-max gap-1.5 sm:w-auto sm:flex-wrap" role="radiogroup" aria-label={label}>
                     {items.map((item) => {
@@ -79,7 +80,7 @@ function Chips({ label, items, current, onPick }) {
                                 className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${active ? "bg-white text-black" : "bg-white/[0.05] text-gray-300 hover:bg-white/[0.1] hover:text-white"}`}
                             >
                                 {item.label}
-                                <span className={`min-w-[1.25rem] rounded-full px-1.5 text-center text-[11px] leading-5 tabular-nums ${active ? "bg-black/10 text-black/70" : "bg-white/[0.06] text-gray-500"}`}>{item.count}</span>
+                                <span className={`min-w-[1.25rem] rounded-full px-1.5 text-center text-xs leading-5 tabular-nums ${active ? "bg-black/10 text-black/70" : "bg-white/[0.06] text-gray-400"}`}>{item.count}</span>
                             </button>
                         );
                     })}
@@ -114,49 +115,49 @@ function DepartureCard({ d, now }) {
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent sm:bg-gradient-to-r sm:from-black/50" />
                     <div className="absolute left-3 top-3 w-14 rounded-xl bg-black/75 py-1.5 text-center text-white backdrop-blur-sm">
-                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-amber-300">{start.toLocaleDateString("en-IN", { weekday: "short" })}</span>
+                        <span className="block text-xs font-semibold uppercase tracking-wider text-amber-300">{start.toLocaleDateString("en-IN", { weekday: "short" })}</span>
                         <span className="block text-2xl font-bold leading-none tabular-nums">{start.getDate()}</span>
-                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-gray-300">{start.toLocaleDateString("en-IN", { month: "short" })}</span>
+                        <span className="block text-xs font-semibold uppercase tracking-wider text-gray-300">{start.toLocaleDateString("en-IN", { month: "short" })}</span>
                     </div>
-                    {soon && <span className="absolute bottom-3 left-3 rounded-full bg-amber-300 px-2.5 py-1 text-[11px] font-semibold text-black">{soon}</span>}
+                    {soon && <span className="absolute bottom-3 left-3 rounded-full bg-amber-300 px-2.5 py-1 text-xs font-semibold text-black">{soon}</span>}
                 </div>
 
                 <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5">
                     <div className="min-w-0 flex-1">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-400">
                             {[TYPE_LABEL[d.event_type] || typeName(d.event_type) || "Experience", duration, d.difficulty].filter(Boolean).join(" · ")}
                         </p>
                         <h3 className="mt-1 text-lg font-semibold leading-snug text-white">{title}</h3>
                         <p className="mt-2 flex items-center gap-2 text-sm text-gray-300">
-                            <FaRegCalendarAlt className="shrink-0 text-[12px] text-gray-500" aria-hidden="true" />
+                            <FaRegCalendarAlt className="shrink-0 text-[12px] text-gray-400" aria-hidden="true" />
                             {dateRange(start, end)}
                         </p>
                         {d.cities?.length > 0 && (
                             <p className="mt-1 flex items-center gap-2 text-sm text-gray-400">
-                                <FaMapMarkerAlt className="shrink-0 text-[12px] text-gray-500" aria-hidden="true" />
+                                <FaMapMarkerAlt className="shrink-0 text-[12px] text-gray-400" aria-hidden="true" />
                                 <span className="min-w-0 truncate">From {d.cities.join(", ")}</span>
                             </p>
                         )}
                         <div className="mt-3 flex flex-wrap gap-1.5">
                             {seats && (
-                                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${seats.className}`}>
-                                    <FaUsers className="text-[10px]" aria-hidden="true" />{seats.label}
+                                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${seats.className}`}>
+                                    <FaUsers className="text-xs" aria-hidden="true" />{seats.label}
                                 </span>
                             )}
-                            {!open && <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-gray-300">Booking opens soon</span>}
-                            {d.group_discount && <span className="rounded-full bg-sky-400/10 px-2.5 py-1 text-[11px] font-medium text-sky-300">Group discount</span>}
+                            {!open && <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-xs font-medium text-gray-300">Booking opens soon</span>}
+                            {d.group_discount && <span className="rounded-full bg-sky-400/10 px-2.5 py-1 text-xs font-medium text-sky-300">Group discount</span>}
                         </div>
                     </div>
 
                     <div className="flex items-end justify-between gap-3 border-t border-white/[0.08] pt-3 sm:w-40 sm:shrink-0 sm:flex-col sm:items-end sm:border-0 sm:pt-0 sm:text-right">
                         <div>
-                            <p className="text-[11px] text-gray-500">from</p>
+                            <p className="text-xs text-gray-400">from</p>
                             <p className="text-xl font-semibold text-white tabular-nums">{formatPrice(d.from_price)}</p>
-                            <p className="text-[11px] text-gray-500">per person</p>
+                            <p className="text-xs text-gray-400">per person</p>
                         </div>
                         <span className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors ${open && !full ? "bg-white text-black group-hover:bg-amber-300" : "border border-white/20 text-white group-hover:bg-white/10"}`}>
                             {open && !full ? "Book now" : full ? "Get notified" : "View trip"}
-                            <FaArrowRight className="text-[11px]" aria-hidden="true" />
+                            <FaArrowRight className="text-xs" aria-hidden="true" />
                         </span>
                     </div>
                 </div>
@@ -165,14 +166,33 @@ function DepartureCard({ d, now }) {
     );
 }
 
+/** Same height as the real page, so nothing jumps when the dates arrive. */
 function Skeleton() {
     return (
-        <div className="animate-pulse overflow-hidden rounded-2xl border border-white/10 sm:flex" aria-hidden="true">
-            <div className="aspect-[16/8] bg-white/[0.06] sm:aspect-auto sm:h-44 sm:w-64" />
-            <div className="flex-1 space-y-3 p-5">
-                <div className="h-3 w-1/4 rounded bg-white/[0.06]" />
-                <div className="h-5 w-3/5 rounded bg-white/[0.06]" />
-                <div className="h-3 w-2/5 rounded bg-white/[0.06]" />
+        <div className="animate-pulse" aria-hidden="true">
+            <div className="mb-8 space-y-3 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 sm:p-5">
+                {[0, 1, 2].map((row) => (
+                    <div key={row} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+                        <div className="h-4 w-20 rounded bg-white/[0.06] sm:w-28" />
+                        <div className="flex h-9 gap-1.5 overflow-hidden">
+                            {[0, 1, 2].map((chip) => <div key={chip} className="h-9 w-24 shrink-0 rounded-full bg-white/[0.06]" />)}
+                        </div>
+                    </div>
+                ))}
+                <div className="pt-1"><div className="h-4 w-28 rounded bg-white/[0.06]" /></div>
+            </div>
+            <div className="mb-4 h-8 w-44 rounded bg-white/[0.06] sm:h-9" />
+            <div className="space-y-4">
+                {[0, 1, 2, 3].map((card) => (
+                    <div key={card} className="overflow-hidden rounded-2xl border border-white/10 sm:flex sm:h-44">
+                        <div className="aspect-[16/8] bg-white/[0.06] sm:aspect-auto sm:w-56 md:w-64" />
+                        <div className="h-64 flex-1 space-y-3 p-5 sm:h-auto">
+                            <div className="h-3 w-1/4 rounded bg-white/[0.06]" />
+                            <div className="h-5 w-3/5 rounded bg-white/[0.06]" />
+                            <div className="h-3 w-2/5 rounded bg-white/[0.06]" />
+                        </div>
+                    </div>
+                ))}
             </div>
         </div>
     );
@@ -235,21 +255,13 @@ export default function Departures() {
 
     return (
         <div className="min-h-screen bg-neutral-950">
-            <header className="border-b border-white/10 bg-black px-4 py-10 sm:py-12 sm:pl-24 sm:pr-6">
-                <div className="mx-auto max-w-5xl">
-                    <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-2 text-xs text-gray-500">
-                        <Link to="/" className="transition-colors hover:text-white">Home</Link>
-                        <FaChevronRight className="text-[10px]" aria-hidden="true" />
-                        <span className="text-gray-300">Upcoming dates</span>
-                    </nav>
-                    <h1 className="font-bebas text-4xl uppercase tracking-widest text-white sm:text-5xl">Upcoming dates</h1>
-                    <p className="mt-2 max-w-xl text-sm text-gray-400">
-                        {loading ? "Finding the next departures…" : list.length
-                            ? `${list.length} ${list.length === 1 ? "departure" : "departures"} coming up. Pick a date that suits you and book your seat online.`
-                            : "Every trip date, soonest first."}
-                    </p>
-                </div>
-            </header>
+            <InfoHeader title="Upcoming dates">
+                <p className="mt-2 min-h-10 max-w-xl text-sm text-gray-300 sm:min-h-0">
+                    {loading ? "Finding the next departures…" : list.length
+                        ? `${list.length} ${list.length === 1 ? "departure" : "departures"} coming up. Pick a date that suits you and book your seat online.`
+                        : "Every trip date, soonest first."}
+                </p>
+            </InfoHeader>
 
             <main className="px-4 pb-16 pt-6 sm:pl-24 sm:pr-6">
                 <div className="mx-auto max-w-5xl">
@@ -258,7 +270,7 @@ export default function Departures() {
                             {typeItems.length > 2 && <Chips label="Type" items={typeItems} current={type} onPick={(v) => setFilter("type", v)} />}
                             {monthItems.length > 2 && <Chips label="Month" items={monthItems} current={month} onPick={(v) => setFilter("month", v)} />}
                             {cityItems.length > 2 && <Chips label="Leaving from" items={cityItems} current={city} onPick={(v) => setFilter("city", v)} />}
-                            <div className="flex items-center justify-between gap-3 pt-1 text-xs text-gray-500">
+                            <div className="flex items-center justify-between gap-3 pt-1 text-xs text-gray-400">
                                 <p aria-live="polite">Showing <span className="font-semibold text-gray-200">{visible.length}</span> of {list.length}</p>
                                 {filtered && (
                                     <button type="button" onClick={() => setParams(new URLSearchParams(), { replace: true })} className="rounded-full px-3 py-1.5 font-medium text-gray-300 hover:bg-white/[0.06] hover:text-white">
@@ -270,7 +282,7 @@ export default function Departures() {
                     )}
 
                     {loading ? (
-                        <div className="space-y-4">{[0, 1, 2].map((i) => <Skeleton key={i} />)}</div>
+                        <Skeleton />
                     ) : error ? (
                         <div className="mx-auto max-w-md rounded-2xl border border-white/10 p-8 text-center">
                             <p className="font-semibold text-white">We couldn't load the dates</p>
@@ -300,7 +312,7 @@ export default function Departures() {
                                 <section key={g.key} aria-labelledby={`m-${g.key}`}>
                                     <h2 id={`m-${g.key}`} className="mb-4 flex items-baseline gap-3 font-bebas text-2xl uppercase tracking-widest text-white sm:text-3xl">
                                         {monthName(g.key)}
-                                        <span className="font-sans text-xs normal-case tracking-normal text-gray-500">{g.items.length} {g.items.length === 1 ? "date" : "dates"}</span>
+                                        <span className="font-sans text-xs normal-case tracking-normal text-gray-400">{g.items.length} {g.items.length === 1 ? "date" : "dates"}</span>
                                     </h2>
                                     <ul className="grid gap-4">
                                         {g.items.map((d) => <DepartureCard key={d.schedule_id} d={d} now={now} />)}

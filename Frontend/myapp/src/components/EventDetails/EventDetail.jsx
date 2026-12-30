@@ -4,11 +4,15 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Spinner from "../Spinner/Spinner.jsx";
 
 import Hero from "./components/Hero/Hero.jsx";
-import StarCard from "./components/Widgets/StarCard.jsx";
+import TripFacts from "./components/Widgets/TripFacts.jsx";
+import TripBar from "./components/TripBar.jsx";
+import NoDatesCard from "./components/NoDatesCard.jsx";
+import NotFound from "../Legal/NotFound.jsx";
 import Itinerary from "./components/Widgets/ItineraryFlow.jsx";
 import InclusionsExclusions from "./components/Widgets/InclusionsExclusions.jsx";
 import { downloadEventPdf } from "../../utils/eventPdf.js";
 
+const NOT_FOUND = "Event not found.";
 const PDF_RETRY_KEY = "lta-pdf-after-reload";
 const isOldFilesError = (error) =>
     /dynamically imported module|importing a module script failed|error loading dynamically imported|loading chunk|chunkloaderror|module script/i
@@ -37,7 +41,7 @@ import {
 
 import { useAuth } from "../../context/AuthContext.jsx";
 import { preferWebp } from "../Common/webp.js";
-import { formatDuration } from "../Common/EventCard/eventCardData.js";
+import { displayTitle } from "../Common/EventCard/eventCardData.js";
 import { bookingClosed } from "../../utils/bookingWindow.js";
 import { readDraft } from "../../utils/bookingDraft.js";
 import TripReviews from "../Reviews/TripReviews.jsx";
@@ -140,6 +144,13 @@ function EventDetail() {
     const [error, setError] =
         useState(null);
 
+    // The dates have been asked for and answered (or failed).
+    const [datesLoaded, setDatesLoaded] =
+        useState(false);
+
+    const [datesFailed, setDatesFailed] =
+        useState(false);
+
 
     // =========================================================
     // FETCH EVENT
@@ -177,10 +188,10 @@ function EventDetail() {
                     getStatus(err);
 
 
-                if (status === 404) {
+                if ([400, 404, 422].includes(status)) {
 
                     setError(
-                        "Event not found."
+                        NOT_FOUND
                     );
 
                 } else {
@@ -277,6 +288,7 @@ function EventDetail() {
             try {
 
                 setLoadingSchedule(true);
+                setDatesFailed(false);
 
                 setError(null);
 
@@ -334,12 +346,8 @@ function EventDetail() {
                 if (!mounted) return;
 
 
-                setError(
-                    getApiErrorMessage(
-                        err,
-                        "Failed to load schedule."
-                    )
-                );
+                console.error("Dates failed to load", err);
+                setDatesFailed(true);
 
 
             } finally {
@@ -347,6 +355,7 @@ function EventDetail() {
                 if (mounted) {
 
                     setLoadingSchedule(false);
+                    setDatesLoaded(true);
 
                 }
             }
@@ -390,35 +399,23 @@ function EventDetail() {
     // EVENT ERROR
     // =========================================================
 
-    if (error && !event) {
-
-        return (
-            <div className="
-                text-red-500
-                text-center
-                mt-20
-                px-6
-            ">
-                {error}
-            </div>
-        );
-    }
-
-
-    // =========================================================
-    // SAFETY CHECK
-    // =========================================================
-
     if (!event) {
-
+        if (error && error !== NOT_FOUND) {
+            return (
+                <NotFound
+                    label="Something went wrong"
+                    title="This trip didn't load"
+                    text="Please check your internet and try again, or pick where you'd like to go next."
+                    retry
+                />
+            );
+        }
         return (
-            <div className="
-                text-gray-400
-                text-center
-                mt-20
-            ">
-                Event not available.
-            </div>
+            <NotFound
+                label="Trip not found"
+                title="We couldn't find this trip"
+                text="The link may be old or mistyped. Pick where you'd like to go next."
+            />
         );
     }
 
@@ -426,10 +423,6 @@ function EventDetail() {
     // =========================================================
     // SAFE EVENT DATA
     // =========================================================
-
-    const eventType =
-        event.event_type?.toLowerCase();
-
 
     // =========================================================
     // SAFE SCHEDULE DATA
@@ -574,230 +567,7 @@ function EventDetail() {
                     </div>
 
 
-                    <div className="
-                        grid items-start sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 lg:gap-6
-                    ">
-
-
-                        {/* ===================================== */}
-                        {/* ADVENTURE */}
-                        {/* ===================================== */}
-
-                        {eventType === "adventure" && (
-
-                            <>
-
-                                <StarCard
-                                    title="Location"
-                                    value={
-                                        event.location
-                                    }
-                                />
-
-
-                                <StarCard
-                                    title="Category"
-                                    value={
-                                        event.adventure_activity_category
-                                    }
-                                />
-
-
-                                <StarCard
-                                    title="Duration"
-                                    value={`${event.duration_days} day${Number(event.duration_days) !== 1 ? "s" : ""} • ${event.duration_nights} night${Number(event.duration_nights) !== 1 ? "s" : ""}`}
-                                />
-
-
-                                <StarCard
-                                    title="Fitness"
-                                    value={
-                                        event.fitness_requirement
-                                    }
-                                />
-
-
-                                <StarCard
-                                    title="Age"
-                                    value={`
-                                        ${event.age_requirement}+
-                                    `}
-                                />
-
-
-                                <StarCard
-                                    title="Difficulty"
-                                    value={
-                                        event.adventure_difficulty_level
-                                    }
-                                />
-
-                            </>
-                        )}
-
-
-                        {/* ===================================== */}
-                        {/* TREK */}
-                        {/* ===================================== */}
-
-                        {eventType === "trek" && (
-
-                            <>
-
-                                <StarCard
-                                    title="Location"
-                                    value={
-                                        event.location
-                                    }
-                                />
-
-
-                                <StarCard
-                                    title="Duration"
-                                    value={`${event.duration_days} day${Number(event.duration_days) !== 1 ? "s" : ""} • ${event.duration_nights} night${Number(event.duration_nights) !== 1 ? "s" : ""}`}
-                                />
-
-
-                                <StarCard
-                                    title="Fitness"
-                                    value={
-                                        event.fitness_requirement
-                                    }
-                                />
-
-
-                                <StarCard
-                                    title="Age"
-                                    value={`
-                                        ${event.age_requirement}+
-                                    `}
-                                />
-
-
-                                <StarCard
-                                    title="Difficulty"
-                                    value={
-                                        event.trek_difficulty_level
-                                    }
-                                />
-
-                            </>
-                        )}
-
-
-                        {/* ===================================== */}
-                        {/* TRIP */}
-                        {/* ===================================== */}
-
-                        {eventType === "trip" && (
-
-                            <>
-
-                                <StarCard
-                                    title="Location"
-                                    value={
-                                        event.location
-                                    }
-                                />
-
-
-                                <StarCard
-                                    title="Duration"
-                                    value={`${event.duration_days} day${Number(event.duration_days) !== 1 ? "s" : ""} • ${event.duration_nights} night${Number(event.duration_nights) !== 1 ? "s" : ""}`}
-                                />
-
-
-                                <StarCard
-                                    title="Fitness"
-                                    value={
-                                        event.fitness_requirement
-                                    }
-                                />
-
-
-                                <StarCard
-                                    title="Age"
-                                    value={`
-                                        ${event.age_requirement}+
-                                    `}
-                                />
-
-                            </>
-                        )}
-
-
-                        {/* ===================================== */}
-                        {/* PEAK */}
-                        {/* ===================================== */}
-
-                        {eventType === "peak" && (
-
-                            <>
-
-                                <StarCard
-                                    title="Location"
-                                    value={
-                                        event.location
-                                    }
-                                />
-
-
-                                <StarCard
-                                    title="Duration"
-                                    value={`${event.duration_days} day${Number(event.duration_days) !== 1 ? "s" : ""} • ${event.duration_nights} night${Number(event.duration_nights) !== 1 ? "s" : ""}`}
-                                />
-
-
-                                <StarCard
-                                    title="Fitness"
-                                    value={
-                                        event.fitness_requirement
-                                    }
-                                />
-
-
-                                <StarCard
-                                    title="Age"
-                                    value={`
-                                        ${event.age_requirement}+
-                                    `}
-                                />
-
-
-                                <StarCard
-                                    title="Difficulty"
-                                    value={
-                                        event.peak_difficulty_level
-                                    }
-                                />
-
-
-                                <StarCard
-                                    title="Group Type"
-                                    value={
-                                        event.peak_group_type
-                                    }
-                                />
-
-                            </>
-                        )}
-
-
-                        {/* ===================================== */}
-                        {/* TABS ADDED IN THE ADMIN (CAMPING…): only what was filled in */}
-                        {/* ===================================== */}
-
-                        {!["adventure", "trek", "trip", "peak"].includes(eventType) && [
-                            ["Location", event.location],
-                            ["Duration", formatDuration(event.duration_days, event.duration_nights)],
-                            ["Fitness", event.fitness_requirement],
-                            ["Age", event.age_requirement ? `${event.age_requirement}+` : ""],
-                            ["Difficulty", event.adventure_difficulty_level],
-                        ].filter(([, value]) => value).map(([title, value]) => (
-                            <StarCard key={title} title={title} value={value} />
-                        ))}
-
-                    </div>
+                    <TripFacts event={event} />
 
                 </div>
 
@@ -987,19 +757,10 @@ function EventDetail() {
                     {/* NO SCHEDULE */}
                     {/* ========================================= */}
 
-                    {!loadingSchedule &&
+                    {!loadingSchedule && datesLoaded &&
                         !eventSchedule && (
 
-                            <div className="
-                                text-center
-                                text-gray-400
-                                mt-10
-                            ">
-
-                                Schedule is not available
-                                for this event yet.
-
-                            </div>
+                            <NoDatesCard title={displayTitle(event.title)} failed={datesFailed} />
 
                         )}
 
@@ -1059,62 +820,18 @@ function EventDetail() {
             <Footer />
 
             {event.status?.toLowerCase() === "published" && (
-                <div className="fixed inset-x-0 bottom-0 z-50 border-t border-white/15 bg-black/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md sm:px-6 sm:py-4">
-                    <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3">
-                        <div className="min-w-0">
-                            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-white sm:text-sm">
-                                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
-                                Event is live
-                            </p>
-                            <p className="mt-1 hidden text-sm text-neutral-400 sm:block">Explore the schedule and booking details.</p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-                            <button
-                                type="button"
-                                onClick={() => setShareOpen(true)}
-                                className="inline-flex items-center justify-center gap-2 rounded-full border border-white/35 bg-transparent px-3 py-3 text-xs font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:px-5 sm:text-sm"
-                                aria-label="Share this event"
-                                title="Share this event"
-                            >
-                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
-                                    <circle cx="18" cy="5" r="3" />
-                                    <circle cx="6" cy="12" r="3" />
-                                    <circle cx="18" cy="19" r="3" />
-                                    <path d="m8.7 10.6 6.6-4.2M8.7 13.4l6.6 4.2" strokeLinecap="round" />
-                                </svg>
-                                <span>Share</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={handleDownloadPdf}
-                                disabled={pdfState === "loading"}
-                                aria-busy={pdfState === "loading"}
-                                className="inline-flex items-center gap-2 rounded-full border border-white/35 bg-transparent px-3 py-3 text-xs font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-wait disabled:opacity-70 sm:px-5 sm:text-sm"
-                                aria-label={pdfState === "loading" ? "Preparing PDF" : "Download event guide as PDF"}
-                                title={pdfState === "error" ? "Could not create the PDF. Please try again." : "Download event guide (PDF)"}
-                            >
-                                {pdfState === "loading" ? (
-                                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
-                                ) : (
-                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="hidden h-4 w-4 sm:block">
-                                        <path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" />
-                                    </svg>
-                                )}
-                                <span className="hidden sm:inline" aria-live="polite">
-                                    {pdfState === "loading" ? "Preparing PDF…" : pdfState === "error" ? "Try again" : "Download PDF"}
-                                </span>
-                                <span className="sm:hidden">{pdfState === "loading" ? "…" : "PDF"}</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => document.getElementById("event-booking-section")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-                                className="shrink-0 rounded-full bg-white px-5 py-3 text-sm font-semibold text-black transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black sm:min-w-40 sm:px-8"
-                            >
-                                {selectedClosed ? (openDates.length ? "Other dates" : "Booking closed") : selectedFull ? <><span className="sm:hidden">Notify me</span><span className="hidden sm:inline">Get notified</span></> : "Book Now"}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <TripBar
+                    title={displayTitle(event.title)}
+                    schedule={eventSchedule}
+                    loading={loadingSchedule || !datesLoaded}
+                    failed={datesFailed}
+                    closed={selectedClosed}
+                    full={selectedFull}
+                    openDates={openDates.length}
+                    pdfState={pdfState}
+                    onShare={() => setShareOpen(true)}
+                    onPdf={handleDownloadPdf}
+                />
             )}
 
 

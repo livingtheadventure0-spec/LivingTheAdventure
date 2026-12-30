@@ -48,7 +48,7 @@ const sections = [
                         </tbody>
                     </table>
                 </div>
-                <p className="mt-3 text-xs text-gray-500">
+                <p className="mt-3 text-xs text-gray-400">
                     * Specific events may have different cancellation policies displayed at the time of booking.
                     Event-specific policies override the general schedule above.
                 </p>
