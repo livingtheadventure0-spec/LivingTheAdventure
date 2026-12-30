@@ -6,7 +6,10 @@ import { adjustStyles, placeOf, useTitleArt } from "../../../Common/useTitleArt.
 // A name picture moves the words of the banner to its chosen place (phones keep them in the middle).
 const ROW = { top: "sm:items-start", middle: "", bottom: "sm:items-end" };
 const COLUMN = { left: "sm:items-start sm:text-left", center: "", right: "sm:items-end sm:text-right" };
-const ART_REM = { small: 18, medium: 30, large: 44 };
+// The largest width and height of the name picture. Posters have their own sizes (Common/TitleArt.jsx).
+const ART_REM = { small: 14.4, medium: 24, large: 35.2 };
+const ART_PHONE_WIDTH = 80; // % of the words' width
+const ART_HEIGHT = 27.2; // % of the screen
 
 function Hero({
     promo_video,
@@ -100,7 +103,7 @@ function Hero({
 
                 {art ? (
                     <h1 className={`flex w-full flex-col items-center ${COLUMN[column]}`}>
-                        <img src={art.url} alt={event_title} onError={artFailed} className="object-contain" style={{ maxWidth: `min(100%, ${(ART_REM[art.horizontal?.size] || ART_REM.medium) * artScale}rem)`, maxHeight: `${34 * artScale}svh`, filter: adjustStyles(art.horizontal, row, column).picture.filter }} />
+                        <img src={art.url} alt={event_title} onError={artFailed} className="object-contain" style={{ maxWidth: `min(${ART_PHONE_WIDTH}%, ${(ART_REM[art.horizontal?.size] || ART_REM.medium) * artScale}rem)`, maxHeight: `${ART_HEIGHT * artScale}svh`, filter: adjustStyles(art.horizontal, row, column).picture.filter }} />
                     </h1>
                 ) : (
                 <h1 className="w-full max-w-full break-words [overflow-wrap:anywhere] font-bebas text-4xl uppercase leading-[1.05] tracking-[0.08em] text-white drop-shadow-lg sm:text-5xl sm:tracking-[0.12em] md:text-6xl lg:text-7xl">

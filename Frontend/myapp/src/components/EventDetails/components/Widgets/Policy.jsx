@@ -6,13 +6,6 @@ const COLLAPSED_HEIGHT = 288; // px, about 10 lines
 
 const policySections = [
     {
-        key: "general_note",
-        title: "Please note",
-        description: "Read this first. It is about the whole trip.",
-        icon: <FaRegStickyNote aria-hidden="true" className="h-5 w-5" />,
-        important: true,
-    },
-    {
         key: "things_to_carry_text",
         title: "Things to Carry",
         description: "Pack the essentials for a comfortable trip.",
@@ -32,7 +25,9 @@ const policySections = [
     },
 ];
 
+/** `important`: the trip's own note. It stands alone above the section, across the whole width. */
 function PolicyCard({ title, description, icon, important, children }) {
+    const Heading = important ? "h2" : "h3";
     const bodyRef = useRef(null);
     const [expanded, setExpanded] = useState(false);
     const [overflows, setOverflows] = useState(false);
@@ -60,14 +55,14 @@ function PolicyCard({ title, description, icon, important, children }) {
                     {icon}
                 </div>
                 <div className="min-w-0">
-                    <h3 className={`text-base font-semibold sm:text-lg ${important ? "text-amber-300" : "text-white"}`}>{title}</h3>
+                    <Heading className={`text-base font-semibold sm:text-lg ${important ? "text-amber-300" : "text-white"}`}>{title}</Heading>
                     <p className="mt-1 text-xs leading-5 text-neutral-400 sm:text-sm">{description}</p>
                 </div>
             </div>
             <div className="relative w-full">
                 <div
                     ref={bodyRef}
-                    className="overflow-hidden whitespace-pre-line break-words text-sm leading-7 text-neutral-300 sm:text-[15px]"
+                    className={`overflow-hidden whitespace-pre-line break-words text-sm leading-7 text-neutral-300 sm:text-[15px] ${important ? "max-w-[85ch]" : ""}`}
                     style={collapsed ? { maxHeight: COLLAPSED_HEIGHT } : undefined}
                 >
                     {children}
@@ -91,14 +86,34 @@ function PolicyCard({ title, description, icon, important, children }) {
     );
 }
 
+const filled = (value) => typeof value === "string" ? value.trim().length > 0 : Boolean(value);
+
 export default function Policy({ event }) {
-    const visibleSections = policySections.filter(({ key }) => {
-        const value = event?.[key];
-        return typeof value === "string" ? value.trim().length > 0 : Boolean(value);
-    });
+    const note = event?.general_note;
+    const visibleSections = policySections.filter(({ key }) => filled(event?.[key]));
 
-    if (!visibleSections.length) return null;
+    return (
+        <>
+            {filled(note) && (
+                <section className="border-t border-white/[0.06] bg-[#0a0a0a] py-10 sm:py-14">
+                    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                        <PolicyCard
+                            important
+                            title="Please note"
+                            description="Read this first. It is about the whole trip."
+                            icon={<FaRegStickyNote aria-hidden="true" className="h-5 w-5" />}
+                        >
+                            {note}
+                        </PolicyCard>
+                    </div>
+                </section>
+            )}
+            {visibleSections.length > 0 && <GoodToKnow event={event} sections={visibleSections} />}
+        </>
+    );
+}
 
+function GoodToKnow({ event, sections }) {
     return (
         <section className="border-t border-white/[0.06] bg-[#0a0a0a] py-14 sm:py-20">
             <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -133,14 +148,13 @@ export default function Policy({ event }) {
                     </p>
                 </div>
 
-                <div className={`grid grid-cols-1 items-stretch gap-4 md:gap-5 ${visibleSections.length > 1 ? "md:grid-cols-2" : ""} ${visibleSections.length === 3 ? "xl:grid-cols-3" : ""}`}>
-                    {visibleSections.map(({ key, title, description, icon, important }) => (
+                <div className={`grid grid-cols-1 items-stretch gap-4 md:gap-5 ${sections.length > 1 ? "md:grid-cols-2" : ""} ${sections.length === 3 ? "xl:grid-cols-3" : ""}`}>
+                    {sections.map(({ key, title, description, icon }) => (
                         <PolicyCard
                             key={key}
                             title={title}
                             description={description}
                             icon={icon}
-                            important={important}
                         >
                             {event[key]}
                         </PolicyCard>
