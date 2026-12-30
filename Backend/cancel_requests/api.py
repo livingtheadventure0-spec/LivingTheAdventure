@@ -10,8 +10,9 @@ Admin (area "bookings"):
     POST   /cancel-requests/admin/{id}/approve   cancel the booking + refund (the normal admin cancel)
     POST   /cancel-requests/admin/{id}/decline   keep the booking, with a note to the customer
 
-Refund policy (website Refund Policy page): 15+ days before the trip 80%,
-7–14 days 50%, under 7 days nothing.
+Refund policy (website Refund Policy page): 15+ days before the trip 90%,
+7–14 days 50%, under 7 days nothing. Tours, peak expeditions and a few activities have
+their own rules on their trip page: no amount is suggested there, the team works it out.
 """
 from __future__ import annotations
 
@@ -49,9 +50,19 @@ REASONS = ("Plans changed", "Health or injury", "Work or exams", "Weather worrie
 # Policy
 # ------------------------------------------------------------------
 
+def has_own_rules(event: Optional[Event]) -> bool:
+    """Is this trip's cancellation text different from the usual 15 / 7 day rule?"""
+    if not event:
+        return False
+    text = (event.cancellation_policy_text or "").strip().lower()
+    if text:
+        return "15 days or more" not in text
+    return (event.event_type or "").lower() in {"trip", "peak"}
+
+
 def policy_percent(days_before: int) -> int:
     if days_before >= 15:
-        return 80
+        return 90
     if days_before >= 7:
         return 50
     return 0
@@ -86,9 +97,12 @@ def _context(db: Session, booking: Booking) -> dict:
 
     paid = float(payment.amount_paid or 0) if payment and payment.payment_status == "SUCCESS" else 0.0
     already = float(payment.refunded_amount or 0) if payment else 0.0
-    percent = policy_percent(days_before) if days_before is not None else 0
-    # Whole rupees (₹13,598, not ₹13,598.40), never more than is left to refund.
-    refund = round(max(0.0, min(round(paid * percent / 100), paid - already)), 2)
+    own_rules = has_own_rules(event)
+    percent = refund = None
+    if not own_rules:
+        percent = policy_percent(days_before) if days_before is not None else 0
+        # Whole rupees (₹13,598, not ₹13,598.40), never more than is left to refund.
+        refund = round(max(0.0, min(round(paid * percent / 100), paid - already)), 2)
     return {
         "booking": booking,
         "payment": payment,
@@ -101,6 +115,7 @@ def _context(db: Session, booking: Booking) -> dict:
         "amount_paid": round(paid, 2),
         "policy_percent": percent,
         "policy_refund": refund,
+        "own_rules": own_rules,
         "paid_online": bool(payment and payment.payment_status == "SUCCESS" and payment.razorpay_payment_id),
     }
 
@@ -128,6 +143,7 @@ def _quote(ctx: dict) -> dict:
         "amount_paid": ctx["amount_paid"],
         "policy_percent": ctx["policy_percent"],
         "policy_refund": ctx["policy_refund"],
+        "own_rules": ctx["own_rules"],
         "reasons": list(REASONS),
     }
 

@@ -1,6 +1,6 @@
 import PolicyLayout from "../Legal/PolicyLayout";
 
-const EFFECTIVE = "April 9, 2026";
+const EFFECTIVE = "December 30, 2026";
 
 const sections = [
     {
@@ -60,7 +60,7 @@ const sections = [
                     In general:
                 </p>
                 <ul className="list-disc pl-5 space-y-2 mt-2">
-                    <li>Cancellations made <strong className="text-gray-300">15+ days</strong> before event start: Up to 80% refund.</li>
+                    <li>Cancellations made <strong className="text-gray-300">15+ days</strong> before event start: 90% refund.</li>
                     <li>Cancellations made <strong className="text-gray-300">7–14 days</strong> before: Up to 50% refund.</li>
                     <li>Cancellations made <strong className="text-gray-300">less than 7 days</strong> before: No refund.</li>
                 </ul>

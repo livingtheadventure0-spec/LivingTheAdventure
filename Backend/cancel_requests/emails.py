@@ -113,7 +113,7 @@ def team_email(r: dict) -> tuple[str, str, str]:
         ("Trip", f"{title}, {trip_dates(r['start_datetime'], r['end_datetime'])}"),
         ("Days before trip", str(r["days_before"]) if r["days_before"] is not None else None),
         ("Paid", rupees(r["amount_paid"])),
-        ("Policy refund", f"{rupees(r['policy_refund'])} ({r['policy_percent']}%)"),
+        ("Policy refund", f"{rupees(r['policy_refund'])} ({r['policy_percent']}%)" if r["policy_percent"] is not None else "This trip has its own rules: see its trip page"),
         ("Reason", " · ".join(x for x in (r["reason"], r["details"]) if x)),
     ]
     text = "\n".join([f"{k}: {v}" for k, v in items if v] + ["", f"Decide in admin: {ADMIN_URL}/admin/cancel-requests"])
