@@ -193,63 +193,44 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                 {/* Darker behind the text, so it reads on any photo; lifts in cinema mode too. */}
                 <div className={`pointer-events-none absolute inset-0 z-10 bg-gradient-to-r from-black/65 via-black/35 to-transparent transition-opacity sm:to-65% ${idle ? "opacity-0 duration-[1500ms]" : "opacity-100 duration-300"}`} />
 
-                {/* Content */}
+                {/* Content: small, at the bottom left (a little higher on laptops), so the photo or video stays free.
+                    Everything stays readable in cinema mode: only the dark layer behind lifts. */}
                 <div
-                    className={`relative z-20 h-full flex items-center pt-14 sm:pt-0 px-4 sm:px-6 lg:px-10 origin-left transition-all ease-out ${idle
-                        ? "translate-y-[27vh] scale-[0.88] opacity-40 duration-[1200ms]"
-                        : "translate-y-0 scale-100 opacity-100 duration-300"
-                        }`}
+                    className="relative z-20 flex h-full items-end [text-shadow:0_1px_3px_rgba(0,0,0,0.9),0_0_12px_rgba(0,0,0,0.6)] px-4 pb-5 pt-14 sm:px-6 sm:pb-[10vh] lg:px-10 lg:pb-[18vh]"
                 >
                     <div className="container mx-auto px-0 sm:px-4 md:px-20 lg:px-24 lg:ml-16">
 
                         {/* TITLE */}
-                        <h2 className="
-              text-xl
-              sm:text-2xl
-              md:text-3xl
-              lg:text-4xl
-              font-bold
-              mb-3 lg:mb-4
-              uppercase
-            ">
+                        <h2 className="mb-2 text-xl font-bold uppercase sm:mb-3 sm:text-2xl lg:text-3xl">
                             {art ? (
                                 <img
                                     key={art.url}
                                     src={art.url}
                                     alt={activeHero.title}
                                     onError={artFailed}
-                                    className="max-h-[12vh] max-w-[min(51vw,11.6rem)] object-contain object-left drop-shadow-[0_4px_14px_rgba(0,0,0,0.6)] sm:max-h-[17.6vh] sm:max-w-[16rem] lg:max-w-[22.4rem]"
+                                    className="max-h-[11vh] max-w-[min(48vw,10.5rem)] object-contain object-left drop-shadow-[0_4px_14px_rgba(0,0,0,0.6)] sm:max-h-[16vh] sm:max-w-[14.5rem] lg:max-w-[19rem]"
                                 />
                             ) : activeHero.title}
                         </h2>
 
-                        {/* META */}
-                        <div className="flex flex-wrap gap-2 sm:gap-3 mb-2 text-white/85 text-sm sm:text-base font-medium capitalize">
-                            {(activeHero.details || []).map(d => (
-                                <span key={d}>{d}</span>
-                            ))}
-                        </div>
+                        {/* META: on phones the genres share this line, to save room */}
+                        <p className="mb-1 text-[13px] font-medium capitalize text-white/85 sm:text-sm">
+                            {(activeHero.details || []).join(" • ")}
+                            {activeHero.genres?.length > 0 && (
+                                <span className="sm:hidden">{activeHero.details?.length > 0 && " • "}{activeHero.genres.join(" • ")}</span>
+                            )}
+                        </p>
 
                         {/* DESCRIPTION */}
-                        <p className="
-              max-w-xl
-              text-[15px] leading-relaxed sm:text-base md:text-lg
-              mb-4 sm:mb-6
-            ">
+                        <p className="mb-3 max-w-xl text-sm leading-snug text-white sm:mb-2 sm:text-base sm:leading-normal">
                             {activeHero.description}
                         </p>
 
                         {/* GENRES */}
-                        <div className="flex flex-wrap gap-2 mb-4 sm:mb-6 md:pr-0 text-white/85 text-sm">
-                            {(activeHero.genres || []).map((g, i) => (
-                                <span key={g}>
-                                    {g}{i < activeHero.genres.length - 1 && " •"}
-                                </span>
-                            ))}
-                        </div>
+                        {activeHero.genres?.length > 0 && <p className="mb-2 hidden text-sm text-white/85 sm:block">{activeHero.genres.join(" • ")}</p>}
 
                         {/* CTA + THUMBNAILS */}
-                        <div className="relative flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 mb-6 lg:mb-10">
+                        <div className="relative flex flex-col sm:flex-row gap-3 sm:mt-4 sm:items-end sm:gap-6">
 
                             {/* CTA */}
                             <div className="flex gap-3 sm:gap-4">
@@ -263,7 +244,7 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                                         }
                                     }}
                                     disabled={activeHero?.eventId === undefined || activeHero?.eventId === null || !String(activeHero?.eventId).trim()}
-                                    className="bg-white text-black font-bold min-h-11 min-w-32 py-2 sm:py-2.5 lg:py-3 px-5 sm:px-6 lg:px-8 rounded-lg text-sm sm:text-base transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:cursor-not-allowed disabled:opacity-60"
+                                    className="bg-white text-black [text-shadow:none] font-bold min-h-11 min-w-28 py-2 px-5 sm:px-6 rounded-lg text-sm sm:text-base transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:cursor-not-allowed disabled:opacity-60"
                                 >
                                     {noDates ? "View trip" : "Book Now"}
                                 </button>
@@ -294,22 +275,14 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                             </div>
 
                             {/* Thumbnails */}
-                            <div className="
-                flex gap-2
-                overflow-x-auto
-                sm:overflow-visible
-                sm:absolute sm:right-0 sm:top-1
-                md:pt-0
-                pt-5
-                pb-2 sm:pb-0
-              ">
+                            <div className="flex gap-2 overflow-x-auto sm:absolute sm:bottom-0 sm:right-0 sm:overflow-visible">
                                 {heroContent.map(hero => (
                                     <button
                                         key={hero.id}
                                         onClick={() => changeHero(hero)}
                                         className={`
                       w-20 h-12 shrink-0
-                      sm:w-24 sm:h-16
+                      sm:w-[5.25rem] sm:h-14
                       overflow-hidden rounded-lg
                       transition-all duration-300
                       ${activeHero.id === hero.id
