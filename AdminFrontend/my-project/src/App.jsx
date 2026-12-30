@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Login from "./login/Login";
 import ProtectedRoute from "./components/ProtectedRoute";
+import FirstPage from "./components/FirstPage";
 import OldFiltersLink from "./Tabs/OldFiltersLink";
 
 // Each page's code is a separate file, so the login screen shows sooner. Once
@@ -301,7 +302,7 @@ function App() {
         }
         />
 
-        <Route path="*" element={<Navigate to="/admin/home" replace />} />
+        <Route path="*" element={<ProtectedRoute><FirstPage /></ProtectedRoute>} />
       </Routes>
       </Suspense>
     </BrowserRouter>

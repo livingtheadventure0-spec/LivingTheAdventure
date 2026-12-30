@@ -418,7 +418,35 @@ function pickupNote(start, pickup) {
     return diff === 0 ? "same day" : diff === 1 ? "day before" : diff > 1 ? `${diff} days before` : "after the start";
 }
 
-function QuickDateForm({ eventId, schedules, onCancel, onEdit, onBlank, onSaved }) {
+/** The same box in another page (the Dashboard): it loads the trip's dates itself. `pageLink`: the event's page. */
+export function QuickDate({ eventId, pageLink, onCancel, onSaved }) {
+    const [schedules, setSchedules] = useState(null);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        let active = true;
+        API.get(`/event-schedules/by-event/${eventId}`, { headers: getAuthHeaders() })
+            .then(({ data }) => { if (active) setSchedules((Array.isArray(data) ? data : [data]).filter(startOf)); })
+            .catch((err) => { if (active) setError(errorText(err, "Couldn't load this trip's dates. Please try again.")); });
+        return () => { active = false; };
+    }, [eventId]);
+
+    if (error || schedules?.length === 0) {
+        return (
+            <p role={error ? "alert" : undefined} className="text-sm text-[#B42318]">
+                {error || "There is no earlier date to copy."} <a href={pageLink} className="font-medium text-[#1E4FB4] hover:underline">Open the event</a>
+            </p>
+        );
+    }
+    if (!schedules) return <div role="status" aria-label="Loading" className="h-24 animate-pulse rounded-xl bg-[#EEF2F6]" />;
+    return <QuickDateForm eventId={eventId} schedules={schedules} pageLink={pageLink} onCancel={onCancel} onSaved={onSaved} />;
+}
+
+function QuickDateForm({ eventId, schedules, pageLink = null, onCancel, onEdit, onBlank, onSaved }) {
+    const small = Boolean(pageLink); // inside a card of the Dashboard
+    const dateBox = useRef(null);
+    // The calendar opens by itself where the browser allows it.
+    useEffect(() => { if (small) try { dateBox.current?.showPicker?.(); } catch { /* the box is there to tap */ } }, [small]);
     // Dates that can be copied, latest first; open ones before hidden or cancelled ones.
     const sources = schedules.filter(startOf).sort((a, b) =>
         (b.status === "active") - (a.status === "active") || startOf(b).localeCompare(startOf(a)));
@@ -451,13 +479,17 @@ function QuickDateForm({ eventId, schedules, onCancel, onEdit, onBlank, onSaved 
     };
 
     return (
-        <form onSubmit={save} className="mb-5 rounded-2xl border border-[#1E4FB4]/30 bg-[#F8FAFD] p-4 md:p-5">
-            <h4 className="text-base font-semibold text-[#0F172A]">Add another date</h4>
-            <p className="mt-0.5 text-sm text-[#5B6475]">Choose the new date. Pickups, prices and everything else are copied.</p>
+        <form onSubmit={save} className={small ? "rounded-xl border border-[#1E4FB4]/30 bg-[#F8FAFD] p-3" : "mb-5 rounded-2xl border border-[#1E4FB4]/30 bg-[#F8FAFD] p-4 md:p-5"}>
+            {!small && (
+                <>
+                    <h4 className="text-base font-semibold text-[#0F172A]">Add another date</h4>
+                    <p className="mt-0.5 text-sm text-[#5B6475]">Choose the new date. Pickups, prices and everything else are copied.</p>
+                </>
+            )}
 
-            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className={`grid grid-cols-1 ${small ? "gap-3" : "mt-4 gap-4 md:grid-cols-2"}`}>
                 <Field label="New trip date" required>
-                    <input type="date" min={today} value={day} onChange={(e) => setDay(e.target.value)} className={inputClass} aria-label="New trip date" autoFocus />
+                    <input ref={dateBox} type="date" min={today} value={day} onChange={(e) => setDay(e.target.value)} className={inputClass} aria-label="New trip date" autoFocus />
                 </Field>
                 {sources.length > 1 ? (
                     <Field label="Copy details from">
@@ -470,16 +502,16 @@ function QuickDateForm({ eventId, schedules, onCancel, onEdit, onBlank, onSaved 
                         </select>
                     </Field>
                 ) : (
-                    <p className="self-end pb-2.5 text-sm text-[#5B6475]">Copied from {showDay(startOf(source))}</p>
+                    <p className={`text-sm text-[#5B6475] ${small ? "" : "self-end pb-2.5"}`}>Copied from {showDay(startOf(source))}</p>
                 )}
             </div>
 
             {past && <p role="alert" className="mt-3 text-sm text-[#B42318]">This date has passed. Choose a coming date.</p>}
-            {taken && !past && <p role="alert" className="mt-3 text-sm text-[#B42318]">This event already has {showDay(day)}. Choose another date, or edit that one below.</p>}
+            {taken && !past && <p role="alert" className="mt-3 text-sm text-[#B42318]">This event already has {showDay(day)}. Choose another date{small ? "" : ", or edit that one below"}.</p>}
 
             {copy && !taken && (
                 <div className="mt-4 rounded-xl border border-[#E3E8F0] bg-white p-4">
-                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm md:grid-cols-4">
+                    <dl className={`grid grid-cols-2 gap-x-4 gap-y-3 text-sm ${small ? "" : "md:grid-cols-4"}`}>
                         {[
                             ["Starts", showTime(copy.basic_details.start_datetime)],
                             ["Ends", copy.basic_details.end_datetime ? showTime(copy.basic_details.end_datetime) : "—"],
@@ -493,7 +525,7 @@ function QuickDateForm({ eventId, schedules, onCancel, onEdit, onBlank, onSaved 
                         ))}
                     </dl>
                     <p className="mt-4 text-xs text-[#5B6475]">Pickups</p>
-                    {copy.pickups.length === 0 && <p className="mt-1 text-sm text-[#B45309]">No pickup points to copy. Use “Edit details” to add one, or customers can't book.</p>}
+                    {copy.pickups.length === 0 && <p className="mt-1 text-sm text-[#B45309]">No pickup points to copy. {small ? "Open the event" : "Use “Edit details”"} to add one, or customers can't book.</p>}
                     <ul className="mt-1 divide-y divide-[#E3E8F0]">
                         {copy.pickups.map((p) => (
                             <li key={p.pickup_uuid} className="flex items-start justify-between gap-3 py-2 text-sm">
@@ -516,11 +548,13 @@ function QuickDateForm({ eventId, schedules, onCancel, onEdit, onBlank, onSaved 
                 <button type="submit" disabled={!ready || saving} className="rounded-xl bg-[#0F3D91] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#1E4FB4] disabled:opacity-50">
                     {saving ? "Saving…" : "Save date"}
                 </button>
-                <button type="button" disabled={!ready || saving} onClick={() => onEdit(copy)} className="rounded-xl border border-[#E3E8F0] bg-white px-4 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#0F3D91]/[0.04] disabled:opacity-50">
+                {!small && <button type="button" disabled={!ready || saving} onClick={() => onEdit(copy)} className="rounded-xl border border-[#E3E8F0] bg-white px-4 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#0F3D91]/[0.04] disabled:opacity-50">
                     Edit details
-                </button>
+                </button>}
                 <button type="button" onClick={onCancel} className="px-3 py-2.5 text-sm font-medium text-[#5B6475] hover:text-[#B42318]">Cancel</button>
-                <button type="button" onClick={onBlank} className="ml-auto py-2.5 text-xs font-medium text-[#1E4FB4] hover:underline">Start with an empty form</button>
+                {small
+                    ? <a href={pageLink} className="ml-auto py-2.5 text-xs font-medium text-[#1E4FB4] hover:underline">Open the event</a>
+                    : <button type="button" onClick={onBlank} className="ml-auto py-2.5 text-xs font-medium text-[#1E4FB4] hover:underline">Start with an empty form</button>}
             </div>
             <p className="mt-2 text-xs text-[#5B6475]">“Save date” opens it for booking on the website straight away.</p>
         </form>

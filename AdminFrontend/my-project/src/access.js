@@ -61,11 +61,11 @@ export function describePermissions(keys) {
 }
 
 // Pages in the order to try when choosing where to land after sign-in.
-// Bookings first: it's the page the team opens most.
+// The Dashboard first; who can't open it lands on their first own page.
 const LANDING = [
+    ["/admin/dashboard", "insights"],
     ["/admin/bookings", "bookings"],
     ["/admin/home", "events"],
-    ["/admin/dashboard", "insights"],
     ["/admin/heroes", "heroes"],
     ["/admin/users", "customers"],
     ["/admin/logs", "logs"],

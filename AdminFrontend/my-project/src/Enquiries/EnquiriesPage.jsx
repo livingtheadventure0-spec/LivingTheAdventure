@@ -7,6 +7,7 @@ import { errorText } from "../components/adminUi";
 import { whatsappLink } from "../components/contact";
 import { Button, Loading, Nothing, Page, Problem, SearchBox, Tabs, Tag } from "../components/page";
 import useLoad from "../hooks/useLoad";
+import useOpened from "../hooks/useOpened";
 
 /**
  * Enquiries inbox: "Interested" clicks on launched trips, Contact us messages
@@ -45,9 +46,12 @@ export default function EnquiriesPage() {
   // Opened from the admin search with ?q=...: show all tabs with that search.
   const [searchParams] = useSearchParams();
   const urlQ = searchParams.get("q") || "";
-  const start = (q) => ({ urlQ: q, tab: q ? "ALL" : "NEW", search: q, kind: "ALL", max: STEP });
-  const [saved, setView] = useState(() => start(urlQ));
-  const view = saved.urlQ === urlQ ? saved : start(urlQ);
+  // Opened from the Dashboard with ?enquiry=<id>: bring that one into view.
+  const openId = searchParams.get("enquiry") || "";
+  const from = `${urlQ}|${openId}`;
+  const start = () => ({ from, tab: urlQ || openId ? "ALL" : "NEW", search: urlQ, kind: "ALL", max: openId ? Infinity : STEP });
+  const [saved, setView] = useState(start);
+  const view = saved.from === from ? saved : start();
   const change = (part) => setView({ ...view, max: STEP, ...part });
 
   const items = useMemo(() => data?.items || [], [data]);
@@ -92,7 +96,7 @@ export default function EnquiriesPage() {
           : <Nothing title={EMPTY[tab][0]}>{EMPTY[tab][1]}</Nothing>
       ) : (
         <div className="space-y-4">
-          {shown.slice(0, max).map((e) => <EnquiryCard key={e.id} enquiry={e} onUpdated={replace} />)}
+          {shown.slice(0, max).map((e) => <EnquiryCard key={e.id} enquiry={e} onUpdated={replace} highlight={String(e.id) === openId} />)}
           {shown.length > max && <div className="flex justify-center"><Button onClick={() => change({ max: max + STEP })}>Show more ({shown.length - max} left)</Button></div>}
         </div>
       )}
@@ -100,7 +104,8 @@ export default function EnquiriesPage() {
   );
 }
 
-function EnquiryCard({ enquiry: e, onUpdated }) {
+function EnquiryCard({ enquiry: e, onUpdated, highlight }) {
+  const card = useOpened(highlight);
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -121,7 +126,7 @@ function EnquiryCard({ enquiry: e, onUpdated }) {
   };
 
   return (
-    <article className="rounded-2xl border border-[#E3E8F0] bg-white p-4 sm:p-5">
+    <article ref={card} className={`rounded-2xl border bg-white p-4 sm:p-5 ${highlight ? "border-[#1E4FB4]" : "border-[#E3E8F0]"}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-64">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">

@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Check, EyeOff, MessageSquareReply, Phone, Star } from "lucide-react";
 import API from "../api";
 import { errorText } from "../components/adminUi";
 import { Button, Loading, Nothing, Page, Problem, SearchBox, Tabs, Tag } from "../components/page";
 import useLoad from "../hooks/useLoad";
+import useOpened from "../hooks/useOpened";
 import ReviewEmails from "./ReviewEmailsPanel";
 
 /**
@@ -38,6 +39,9 @@ function Stars({ value }) {
 
 export default function ReviewsPage() {
   const { data, loading, error, reload, setData } = useLoad(loadReviews, "Couldn't load reviews.");
+  // Opened from the Dashboard with ?review=<id>: bring that one into view.
+  const [searchParams] = useSearchParams();
+  const openId = searchParams.get("review");
   const [tab, setTab] = useState("PENDING");
   const [search, setSearch] = useState("");
   const [turn, setTurn] = useState(0); // Refresh also loads the emails tab again
@@ -69,14 +73,15 @@ export default function ReviewsPage() {
           {data?.reviews.length > 0 && <SearchBox className="mb-5" label="Search reviews" value={search} onChange={setSearch} placeholder="Search name, phone, trip or words" />}
           {!data ? loading && <Loading rows={3} /> : shown.length === 0
             ? <Nothing title={search ? "No review matches your search" : STATUSES[tab][2]}>{search ? "" : STATUSES[tab][3]}</Nothing>
-            : <div className="space-y-4">{shown.map((r) => <ReviewCard key={r.id} review={r} onChanged={replace} />)}</div>}
+            : <div className="space-y-4">{shown.map((r) => <ReviewCard key={r.id} review={r} onChanged={replace} highlight={String(r.id) === openId} />)}</div>}
         </>
       )}
     </Page>
   );
 }
 
-function ReviewCard({ review: r, onChanged }) {
+function ReviewCard({ review: r, onChanged, highlight }) {
+  const card = useOpened(highlight);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [replying, setReplying] = useState(false);
@@ -98,7 +103,7 @@ function ReviewCard({ review: r, onChanged }) {
   };
 
   return (
-    <article className="rounded-2xl border border-[#E3E8F0] bg-white p-4 sm:p-5">
+    <article ref={card} className={`rounded-2xl border bg-white p-4 sm:p-5 ${highlight ? "border-[#1E4FB4]" : "border-[#E3E8F0]"}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-64">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><Stars value={r.rating} /><Tag tone={tone}>{label}</Tag></div>
