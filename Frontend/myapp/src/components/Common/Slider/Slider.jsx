@@ -218,7 +218,7 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                                     src={art.url}
                                     alt={activeHero.title}
                                     onError={artFailed}
-                                    className="max-h-[15vh] max-w-[min(64vw,14.5rem)] object-contain object-left drop-shadow-[0_4px_14px_rgba(0,0,0,0.6)] sm:max-h-[22vh] sm:max-w-xs lg:max-w-md"
+                                    className="max-h-[12vh] max-w-[min(51vw,11.6rem)] object-contain object-left drop-shadow-[0_4px_14px_rgba(0,0,0,0.6)] sm:max-h-[17.6vh] sm:max-w-[16rem] lg:max-w-[22.4rem]"
                                 />
                             ) : activeHero.title}
                         </h2>
