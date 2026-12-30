@@ -152,7 +152,7 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
             : false;
 
     const quiet = `transition-[translate,scale,opacity] ease-out motion-reduce:transition-none ${idle
-        ? "translate-y-[6vh] scale-[0.72] opacity-45 duration-[1200ms] lg:translate-y-[12vh]"
+        ? "translate-y-[6vh] scale-[0.72] opacity-60 duration-[1200ms] lg:translate-y-[12vh]"
         : "duration-300"}`;
 
     return (
