@@ -72,7 +72,7 @@ export function BookingTimes({ heat }) {
                 <>
                     <p className="mb-4 min-h-5 text-sm text-[#5B6475]" aria-live="polite">{spot || "Point at or tap a square to read it."}</p>
                     <table className="w-full table-fixed border-separate border-spacing-[3px]" onPointerLeave={() => setSpot(null)}>
-                        <thead><tr><th className="w-11 sm:w-24"><span className="sr-only">Day</span></th>{HOURS.map((h) => <th key={h} scope="col" className="pb-1 align-bottom text-[10px] font-normal leading-tight text-[#5B6475] sm:text-xs">{h}</th>)}</tr></thead>
+                        <thead><tr><th className="w-11 sm:w-24"><span className="sr-only">Day</span></th>{HOURS.map((h) => <th key={h} scope="col" className="pb-1 align-bottom text-[11px] font-normal leading-tight text-[#5B6475] sm:text-xs">{h}</th>)}</tr></thead>
                         <tbody>
                             {heat.map((row) => (
                                 <tr key={row.day}>

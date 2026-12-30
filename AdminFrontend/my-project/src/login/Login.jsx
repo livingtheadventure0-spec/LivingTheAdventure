@@ -177,7 +177,7 @@ export default function Login() {
                                 type="email"
                                 placeholder="your.email@example.com"
                                 autoComplete="username"
-                                className="w-full rounded-2xl border border-[#E3E8F0] bg-white px-4 py-3.5 text-[#0F172A] shadow-sm outline-none transition-colors placeholder:text-[#5B6475]/50 focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10"
+                                className="w-full rounded-2xl border border-[#E3E8F0] bg-white px-4 py-3.5 text-[#0F172A] shadow-sm outline-none transition-colors placeholder:text-[#5B6475] focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10"
                                 value={email}
                                 onChange={(event) => setEmail(event.target.value)}
                                 required
@@ -203,7 +203,7 @@ export default function Login() {
                                     type={showPassword ? "text" : "password"}
                                     placeholder="Enter your password"
                                     autoComplete="current-password"
-                                    className="w-full rounded-2xl border border-[#E3E8F0] bg-white px-4 py-3.5 pr-12 text-[#0F172A] shadow-sm outline-none transition-colors placeholder:text-[#5B6475]/50 focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10"
+                                    className="w-full rounded-2xl border border-[#E3E8F0] bg-white px-4 py-3.5 pr-12 text-[#0F172A] shadow-sm outline-none transition-colors placeholder:text-[#5B6475] focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10"
                                     value={password}
                                     onChange={(event) =>
                                         setPassword(event.target.value)
@@ -274,7 +274,7 @@ export default function Login() {
                         transition={{ duration: 0.6, delay: 0.5 }}
                         className="mt-12 border-t border-[#0F172A]/10 pt-7"
                     >
-                        <p className="text-center text-xs tracking-wide text-[#5B6475]/70">
+                        <p className="text-center text-xs tracking-wide text-[#5B6475]">
                             Authorized personnel only
                         </p>
                     </motion.div>

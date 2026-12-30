@@ -145,7 +145,7 @@ export default function FiltersSection({ tabs }) {
             <div className="mt-4 overflow-hidden rounded-2xl border border-[#E3E8F0]" style={{ background: "#000" }}>
                 <BrowserBar name={page.name} />
                 <div className="flex items-center justify-between gap-3 px-3 pt-4">
-                    <h3 className="flex items-center gap-2 text-sm font-semibold" style={{ color: "#fff" }}><SlidersHorizontal size={15} aria-hidden="true" />Filters <span className="text-xs font-normal" style={{ color: "#9CA3AF" }}>{counted(live.size, "live trip")}</span></h3>
+                    <h2 className="flex items-center gap-2 text-sm font-semibold" style={{ color: "#fff" }}><SlidersHorizontal size={15} aria-hidden="true" />Filters <span className="text-xs font-normal" style={{ color: "#9CA3AF" }}>{counted(live.size, "live trip")}</span></h2>
                     <button type="button" onClick={() => setDialog({})} className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold" style={{ background: "#fff", color: "#000" }}><Plus size={14} />Add a filter</button>
                 </div>
                 {here.length > 0 ? (

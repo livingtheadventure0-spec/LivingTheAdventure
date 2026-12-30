@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, Search, LogOut, Menu, Settings, X } from "lucide-react";
@@ -36,7 +36,7 @@ function SearchButton({ onClick }) {
             type="button"
             onClick={onClick}
             aria-label="Search the admin"
-            className="flex w-full items-center gap-2.5 rounded-xl border border-[#E3E8F0] bg-[#F3F6FB] py-2.5 pl-3 pr-2.5 text-left text-sm text-[#6B7586] transition-colors hover:border-[#1E4FB4] hover:text-[#0F172A]"
+            className="flex w-full items-center gap-2.5 rounded-xl border border-[#E3E8F0] bg-[#F3F6FB] py-2.5 pl-3 pr-2.5 text-left text-sm text-[#5B6475] transition-colors hover:border-[#1E4FB4] hover:text-[#0F172A]"
         >
             <Search size={16} aria-hidden="true" />
             <span className="flex-1">Search everything</span>
@@ -89,6 +89,25 @@ function NavItem({ link, active, onClick, count = 0 }) {
             )}
         </Link>
     );
+}
+
+let menuScroll = 0; // how far down the menu was, kept while going from page to page
+
+/** The part of the menu that scrolls. It stays where it was and always shows the page you are on. */
+function MenuScroll({ page, className, children }) {
+    const box = useRef(null);
+    useLayoutEffect(() => {
+        const el = box.current;
+        if (!el.clientHeight) return;
+        el.scrollTop = menuScroll;
+        const on = el.querySelector('[aria-current="page"]');
+        if (!on) return;
+        const view = el.getBoundingClientRect(), item = on.getBoundingClientRect();
+        if (item.top < view.top) el.scrollTop -= view.top - item.top + 40;
+        else if (item.bottom > view.bottom) el.scrollTop += item.bottom - view.bottom + 40;
+        menuScroll = el.scrollTop;
+    }, [page]);
+    return <div ref={box} onScroll={(e) => { menuScroll = e.currentTarget.scrollTop; }} className={className}>{children}</div>;
 }
 
 function NavLinks({ isActive, onNavigate, groups, counts = {} }) {
@@ -186,7 +205,7 @@ export default function Navbar() {
             <button
                 type="button"
                 onClick={handleLogout}
-                className="group flex items-center gap-3 rounded-2xl px-2.5 py-2 text-left text-[15px] font-medium text-[#334155] transition-colors hover:bg-[#FDECEA] hover:text-[#B42318]"
+                className="group flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-[15px] font-medium text-[#334155] transition-colors hover:bg-[#FDECEA] hover:text-[#B42318]"
             >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F3F6FB] text-[#0F172A] transition-colors group-hover:bg-white group-hover:text-[#B42318]">
                     <LogOut size={18} strokeWidth={2} aria-hidden="true" />
@@ -207,9 +226,9 @@ export default function Navbar() {
                 <div className="mt-6">
                     <SearchButton onClick={openSearch} />
                 </div>
-                <div className="mt-5 flex-1 overflow-y-auto pr-1">
+                <MenuScroll page={location.pathname} className="mt-5 flex-1 overflow-y-auto pr-1">
                     <NavLinks isActive={isActive} groups={groups} counts={counts} />
-                </div>
+                </MenuScroll>
                 {footer}
             </aside>
 
@@ -267,7 +286,7 @@ export default function Navbar() {
                                         className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-[#E3E8F0] bg-white p-1.5 shadow-xl"
                                     >
                                         <div className="px-3 py-2">
-                                            <p className="truncate text-xs text-[#6B7586]">{adminEmail}</p>
+                                            <p className="truncate text-xs text-[#5B6475]">{adminEmail}</p>
                                             {me && "permissions" in me && (
                                                 <p className="mt-0.5 text-xs font-medium text-[#0F3D91]">{me.is_super_admin ? "Super admin" : "Admin (limited access)"}</p>
                                             )}
@@ -326,9 +345,9 @@ export default function Navbar() {
                             <div className="mt-5">
                                 <SearchButton onClick={openSearch} />
                             </div>
-                            <div className="mt-5 flex-1 overflow-y-auto">
+                            <MenuScroll page={location.pathname} className="mt-5 flex-1 overflow-y-auto">
                                 <NavLinks isActive={isActive} groups={groups} counts={counts} onNavigate={() => setMobileOpen(false)} />
-                            </div>
+                            </MenuScroll>
                             {footer}
                         </motion.aside>
                     </>

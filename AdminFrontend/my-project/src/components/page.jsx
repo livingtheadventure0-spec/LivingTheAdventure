@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { RefreshCw, Search, X } from "lucide-react";
 import Navbar from "./Navbar/NavBar";
 
@@ -20,13 +21,14 @@ export function Button({ kind = "plain", icon: Icon, spin, href, className = "",
   );
 }
 
-/** The menu, the title with one line about the page, the buttons on the right, then the page itself. */
+/** The menu, the title with one line about the page, the buttons on the right, then the page itself. Narrow pages start at the same left edge as wide ones. */
 export function Page({ title, text, back, actions, onRefresh, loading, narrow, children }) {
   const refresh = (className) => onRefresh && <Button icon={RefreshCw} spin={loading} onClick={onRefresh} disabled={loading} aria-label="Refresh" title="Refresh" className={className} />;
   return (
     <div className="min-h-screen bg-[#F3F6FB] text-[#0F172A]">
       <Navbar />
-      <main className={`mx-auto px-4 pb-16 pt-6 sm:px-6 sm:pt-8 ${narrow ? "max-w-5xl" : "max-w-7xl"}`}>
+      <main className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
+        <div className={narrow ? "max-w-5xl" : ""}>
         {back}
         <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div className="w-full min-w-0 sm:w-auto sm:max-w-2xl sm:flex-1">
@@ -34,7 +36,7 @@ export function Page({ title, text, back, actions, onRefresh, loading, narrow, c
               <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A] sm:text-3xl">{title}</h1>
               {refresh("sm:hidden")}
             </div>
-            {text && <p className="mt-1 text-sm leading-relaxed text-[#5B6475]">{text}</p>}
+            {text && <p className="mt-1 text-pretty text-sm leading-relaxed text-[#5B6475]">{text}</p>}
           </div>
           <div className={`w-full flex-wrap gap-2 sm:flex sm:w-auto ${actions ? "flex" : "hidden"}`}>
             {actions}
@@ -42,6 +44,7 @@ export function Page({ title, text, back, actions, onRefresh, loading, narrow, c
           </div>
         </header>
         {children}
+        </div>
       </main>
     </div>
   );
@@ -71,8 +74,17 @@ export function Figures({ items, loading, className = "mb-5" }) {
 
 /** Choices next to each other, each with its count: [{ id, label, count }]. */
 export function Tabs({ items, value, onChange, label = "Show", className = "" }) {
+  const row = useRef(null);
+  // On a phone the row slides sideways, so bring the chosen one into view.
+  useEffect(() => {
+    const box = row.current, on = box?.querySelector('[aria-pressed="true"]');
+    if (!on || box.scrollWidth <= box.clientWidth) return;
+    const from = on.offsetLeft - box.offsetLeft, to = from + on.offsetWidth;
+    if (from < box.scrollLeft || to > box.scrollLeft + box.clientWidth - 28) box.scrollLeft = from - 40;
+  }, [value]);
   return (
-    <div role="group" aria-label={label} className={`flex flex-wrap gap-2 ${className}`}>
+    <div className={`min-w-0 max-w-full ${className}`}>
+    <div ref={row} role="group" aria-label={label} className="chip-row">
       {items.map((item) => {
         const on = item.id === value;
         return (
@@ -82,6 +94,7 @@ export function Tabs({ items, value, onChange, label = "Show", className = "" })
           </button>
         );
       })}
+    </div>
     </div>
   );
 }
@@ -108,7 +121,7 @@ export function Tag({ tone = "grey", children }) {
 /** On / off. */
 export function Switch({ on, ...rest }) {
   return (
-    <button type="button" role="switch" aria-checked={on} className={`relative h-7 w-12 shrink-0 rounded-full disabled:opacity-60 ${on ? "bg-[#0F3D91]" : "bg-[#94A3B8]"}`} {...rest}>
+    <button type="button" role="switch" aria-checked={on} className={`relative h-7 w-12 shrink-0 before:absolute before:-inset-2 before:content-[''] rounded-full disabled:opacity-60 ${on ? "bg-[#0F3D91]" : "bg-[#94A3B8]"}`} {...rest}>
       <span className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white transition-transform ${on ? "translate-x-5" : ""}`} style={{ background: "#fff" }} />
     </button>
   );
@@ -123,7 +136,7 @@ export function Nothing({ title, children, action }) {
   return (
     <div className="rounded-2xl border border-[#E3E8F0] bg-white px-5 py-12 text-center">
       <p className="font-medium text-[#0F172A]">{title}</p>
-      {children && <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-[#5B6475]">{children}</p>}
+      {children && <p className="mx-auto mt-1 max-w-md text-pretty text-sm leading-relaxed text-[#5B6475]">{children}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
   );

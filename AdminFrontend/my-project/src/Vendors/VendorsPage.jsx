@@ -99,7 +99,7 @@ export default function VendorsPage() {
         : (
           <>
             <div className="mb-3 flex flex-col gap-2 sm:flex-row">
-              <SearchBox className="flex-1" label="Search vendors" value={search} onChange={setSearch} placeholder="Search name, phone, vehicle or coupon" />
+              <SearchBox className="flex-1" label="Search vendors" value={search} onChange={setSearch} placeholder="Search name, phone or vehicle" />
               <select value={eventId} onChange={(e) => setParams(e.target.value ? { event: e.target.value } : {}, { replace: true })} aria-label="Event" className="h-11 min-w-0 rounded-xl border border-[#E3E8F0] bg-white px-3 text-base text-[#0F172A] sm:w-72 sm:text-sm">
                 <option value="">Every event</option>
                 {data.events.map((e) => <option key={e.event_id} value={e.event_id}>{e.title}</option>)}

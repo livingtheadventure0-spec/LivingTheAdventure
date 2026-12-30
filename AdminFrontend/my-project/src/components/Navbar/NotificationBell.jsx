@@ -282,7 +282,7 @@ export default function NotificationBell() {
                                                 {item.name} · {item.amount}
                                             </span>
                                             <span className="block truncate text-xs text-[#5B6475]">{item.text}</span>
-                                            <span className="mt-0.5 block text-[11px] text-[#94A3B8]">{timeAgo(item.when, now)}</span>
+                                            <span className="mt-0.5 block text-[11px] text-[#5B6475]">{timeAgo(item.when, now)}</span>
                                         </span>
                                     </Link>
                                 );

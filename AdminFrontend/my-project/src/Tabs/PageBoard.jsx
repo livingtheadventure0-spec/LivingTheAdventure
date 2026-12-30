@@ -217,7 +217,7 @@ export default function PageBoard({ tabs, groups, events = [], onGroups, onTabsM
                 {groups && (
                     <>
                         <div className="flex items-center justify-between gap-3 px-3 pt-4">
-                            <h3 className="text-sm font-semibold" style={{ color: "#fff" }}>{page ? "Groups below them" : "Rows below them"}</h3>
+                            <h2 className="text-sm font-semibold" style={{ color: "#fff" }}>{page ? "Groups below them" : "Rows below them"}</h2>
                             <button type="button" onClick={onAddGroup} className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold" style={{ background: "#fff", color: "#000" }}><Plus size={14} />Add a group</button>
                         </div>
                         <Picture key={version} page={page} rows={rows} missing={missing} idle={!pending} onSave={save} onEdit={onEdit} />

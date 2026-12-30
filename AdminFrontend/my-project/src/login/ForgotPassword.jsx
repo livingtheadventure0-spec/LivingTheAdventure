@@ -18,7 +18,7 @@ const MIN_LENGTH = 8;
 const RESEND_SECONDS = 60;
 
 const inputClass =
-    "w-full rounded-2xl border border-[#E3E8F0] bg-white px-4 py-3.5 text-[#0F172A] shadow-sm outline-none transition-colors placeholder:text-[#5B6475]/50 focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10";
+    "w-full rounded-2xl border border-[#E3E8F0] bg-white px-4 py-3.5 text-[#0F172A] shadow-sm outline-none transition-colors placeholder:text-[#5B6475] focus:border-[#1E4FB4] focus:ring-4 focus:ring-[#1E4FB4]/10";
 
 const apiError = (err, fallback) => err.response?.data?.detail || err.readableMessage || fallback;
 

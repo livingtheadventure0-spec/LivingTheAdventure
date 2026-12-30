@@ -15,7 +15,7 @@ export function groupOf(action = "") {
 export const isFailure = ({ action = "", description = "" }) =>
   action.endsWith("_FAILED") || /^failed to /i.test(description || "") || description === "Payment verification failed";
 
-const q = (name) => (name ? `“${name}”` : "");
+const q = (name) => (name ? `“${name.trim()}”` : "");
 const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** What happened, as a short phrase that follows the person's name. */

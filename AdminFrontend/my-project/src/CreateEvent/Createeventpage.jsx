@@ -5,6 +5,7 @@ import API from "../api";
 import { forgetEvents } from "../utils/sharedData";
 import { errorText } from "../components/adminUi";
 import { Loading, Page, Problem } from "../components/page";
+import { useFieldId } from "../components/fieldId";
 import ImageUploadField from "./Imageuploadfield";
 import GalleryUploadField from "./Galleryuploadfield";
 import TagListInput from "./Taglistinput";
@@ -144,12 +145,12 @@ function Section({ step, title, description, children, optional }) {
                     </span>
                 )}
                 <div>
-                    <h3 className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight text-[#0F172A]">
+                    <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight text-[#0F172A]">
                         {title}
                         {optional && (
                             <span className="rounded-full bg-[#F3F6FB] px-2 py-0.5 text-[11px] font-medium text-[#5B6475]">Optional</span>
                         )}
-                    </h3>
+                    </h2>
                     {description && <p className="mt-0.5 text-sm text-[#5B6475]">{description}</p>}
                 </div>
             </div>
@@ -159,15 +160,16 @@ function Section({ step, title, description, children, optional }) {
 }
 
 function Field({ label, hint, required, full, children }) {
+    const [id, inside] = useFieldId(children);
     return (
         <div className={full ? "md:col-span-2" : ""}>
             {label && (
-                <label className="mb-2 block text-sm font-medium text-[#0F172A]">
+                <label htmlFor={id} className="mb-2 block text-sm font-medium text-[#0F172A]">
                     {label}
                     {required && <span className="ml-0.5 text-[#B42318]">*</span>}
                 </label>
             )}
-            {children}
+            {inside}
             {hint && <p className="mt-1.5 text-xs leading-5 text-[#5B6475]">{hint}</p>}
         </div>
     );
@@ -189,7 +191,7 @@ function QuickPicks({ options, value, onPick }) {
                         key={option}
                         type="button"
                         onClick={() => onPick(option)}
-                        className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${active
+                        className={`rounded-full border px-3 py-2 text-xs font-medium transition-colors ${active
                             ? "border-[#0F3D91] bg-[#0F3D91] text-white"
                             : "border-[#E3E8F0] bg-white text-[#334155] hover:border-[#1E4FB4] hover:text-[#0F3D91]"}`}
                     >
@@ -643,9 +645,9 @@ export default function CreateEventPage() {
                                 {form.itinerary.map((day, index) => (
                                     <div key={index} className="rounded-2xl border border-[#E3E8F0] bg-[#F8FAFD] p-4 md:p-5">
                                         <div className="mb-3 flex items-center justify-between">
-                                            <h4 className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
+                                            <h3 className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
                                                 <span className="rounded-full bg-[#0F3D91] px-2.5 py-0.5 text-xs text-white">Day {index + 1}</span>
-                                            </h4>
+                                            </h3>
                                             <button
                                                 type="button"
                                                 disabled={form.itinerary.length === 1}
@@ -656,8 +658,10 @@ export default function CreateEventPage() {
                                             </button>
                                         </div>
                                         <div className="space-y-3">
-                                            <input value={day.title} onChange={(event) => updateDay(index, "title", event.target.value)} placeholder="Day title, e.g. Base village to summit" className={inputClass} />
-                                            <textarea value={day.description} onChange={(event) => updateDay(index, "description", event.target.value)} placeholder="Times, activities, meals and travel for this day…" className={textareaClass} />
+                                            <input value={day.title} onChange={(event) => updateDay(index, "title", event.target.value)} aria-label="Day title"
+                                                    placeholder="Day title, e.g. Base village to summit" className={inputClass} />
+                                            <textarea value={day.description} onChange={(event) => updateDay(index, "description", event.target.value)} aria-label="Day details"
+                                                    placeholder="Times, activities, meals and travel for this day…" className={textareaClass} />
                                             <NoteInput label={`Note for day ${index + 1}`} placeholder="Carry a torch, the trek starts in the dark." value={day.note} onChange={(note) => updateDay(index, "note", note)} />
                                         </div>
                                     </div>

@@ -29,7 +29,7 @@ export default function TripPicker({ events, picked, onChange }) {
             <label className="flex items-center gap-2 border-b border-[#E3E8F0] px-3">
                 <Search size={16} className="shrink-0 text-[#5B6475]" aria-hidden="true" />
                 <input value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
-                    placeholder="Search a name or place, e.g. Pune" aria-label="Search trips" className="w-full bg-transparent py-2.5 text-[#0F172A] outline-none placeholder:text-[#5B6475]/60" />
+                    placeholder="Search a name or place, e.g. Pune" aria-label="Search trips" className="w-full bg-transparent py-2.5 text-[#0F172A] outline-none placeholder:text-[#5B6475]" />
             </label>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E3E8F0] bg-[#F8FAFD] px-3 py-2 text-xs">
                 <span aria-live="polite" className="font-medium text-[#0F172A]">{counted(picked.length, "trip")} ticked</span>
