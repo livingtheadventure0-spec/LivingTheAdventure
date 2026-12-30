@@ -85,11 +85,11 @@ const EventCollection = ({ heroType, tab, tabs, groups = [], data = [], favourit
     const shared = { cardById, favourites, onToggleFavourite };
 
     return (
-        <main className="max-w-screen-2xl mx-auto py-8">
+        <main className="max-w-screen-2xl mx-auto pb-4 sm:py-8">
             {!isHome && shownGroups.length > 0 ? (
                 <GroupTabs groups={shownGroups} data={data} tab={tab || tabOfType(heroType, tabs || undefined)} {...shared} />
             ) : (
-                <div className="space-y-12">
+                <div className="space-y-6 sm:space-y-10">
                     {rows.map((row) => (
                         <CategoryRoller key={row.id} title={row.title} tab={row.tab} type={row.type} items={row.items} {...shared} />
                     ))}

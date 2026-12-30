@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { askLoginToSave } from "../Common/LoginToSave.jsx";
 import { Link, useNavigationType, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { FaChevronRight, FaWater, FaParachuteBox, FaHiking, FaThLarge } from "react-icons/fa";
@@ -237,6 +238,7 @@ function ViewAll({ event_type, state, tab, group }) {
             return {
                 price: plan.price ?? null,
                 next: plan.next ?? null,
+                datesKnown: Boolean(schedules.size),
                 days: (Number(event.durationDays) || 0) + (Number(event.durationNights) || 0) / 10,
                 dayCount: Number(event.durationDays) || 0,
                 tags: new Set(chosen),
@@ -350,7 +352,7 @@ function ViewAll({ event_type, state, tab, group }) {
 
     const handleToggleFavourite = async (eventId) => {
         if (!user) {
-            alert("Please login to save favourites.");
+            askLoginToSave();
             return;
         }
 

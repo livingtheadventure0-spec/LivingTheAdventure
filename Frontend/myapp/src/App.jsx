@@ -7,6 +7,7 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import BackButton from './components/Nav/BackButton.jsx';
 import FirstPhoto from './first/FirstPhoto.jsx';
 import PageMeta from './seo/PageMeta.jsx';
+import LoginToSave from './components/Common/LoginToSave.jsx';
 
 // Pages other than Home are downloaded only when visited.
 const EventDetail = lazy(() => import('./components/EventDetails/EventDetail.jsx'));
@@ -33,6 +34,7 @@ function App() {
       <Router>
         <PageMeta />
         <BackButton />
+        <LoginToSave />
         <Suspense fallback={<FirstPhoto />}>
         <Routes>
           <Route path="/" element={<Home heroType="home" />} />

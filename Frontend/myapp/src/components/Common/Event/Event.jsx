@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { askLoginToSave } from "../LoginToSave.jsx";
 import EventCollection from "../EventCollection/EventCollection";
 import fetchEvents, { peekEvents } from "./FetchEvent";
 import Spinner from "../../Spinner/Spinner";
@@ -71,7 +72,7 @@ const Event = ({ heroType, tab }) => {
 
     const handleToggleFavourite = async (eventId) => {
         if (!user) {
-            alert("Please login to save favourites.");
+            askLoginToSave();
             return;
         }
 
@@ -119,7 +120,7 @@ const Event = ({ heroType, tab }) => {
     }
 
     return (
-        <div className="min-h-screen font-sans ml-0 sm:ml-10 mt-4">
+        <div className="min-h-screen font-sans ml-0 sm:ml-10 sm:mt-4">
             <EventCollection
                 heroType={heroType}
                 tab={tab}

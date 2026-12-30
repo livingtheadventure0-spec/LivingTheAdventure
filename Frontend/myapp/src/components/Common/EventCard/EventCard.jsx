@@ -1,7 +1,6 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
-import { GoPlus, GoCheck } from "react-icons/go";
-import { FaArrowRight, FaMapMarkerAlt, FaMountain, FaRegCalendarAlt, FaRegClock } from "react-icons/fa";
+import { FaArrowRight, FaHeart, FaRegHeart, FaMapMarkerAlt, FaMountain, FaRegCalendarAlt, FaRegClock } from "react-icons/fa";
 import { STATUS, displayTitle, formatDate, formatPrice } from "./eventCardData.js";
 import Photo from "../Photo.jsx";
 import TitleArt from "../TitleArt.jsx";
@@ -54,8 +53,9 @@ function EventCard({ item, card, shape = "vertical", size = "medium", favourites
     const width = look.widths[size] || look.widths.medium;
     const status = card ? STATUS[card.status] : null;
     const facts = [card?.duration, card?.difficulty].filter(Boolean);
-    // One quiet line under the poster title on phones, e.g. "1 Day · ₹1,999".
-    const posterMeta = [card?.duration, card?.price ? formatPrice(card.price) : null].filter(Boolean).join(" · ");
+    // Under every poster: the next date you can book, then "1 Day · ₹1,999". Empty until the dates have loaded.
+    const nextDate = card?.next ? formatDate(card.next) : card?.datesKnown ? "Dates coming soon" : "";
+    const underLine = [card?.duration, card?.price ? formatPrice(card.price) : null].filter(Boolean).join(" · ");
 
     const handleFavouriteClick = (e) => {
         // Keep the click on the button, not on the card link.
@@ -102,7 +102,6 @@ function EventCard({ item, card, shape = "vertical", size = "medium", favourites
                         {/* Phones and tablets: clean poster title (desktop uses the hover layer). z-[1]: above the shade of a name picture at the bottom. */}
                         <div className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-col justify-end px-3 pb-3 pt-16 lg:hidden ${artAtBottom ? "z-[1]" : "bg-gradient-to-t from-black via-black/70 via-40% to-transparent"}`}>
                             <h3 className={art ? "sr-only" : "font-bebas line-clamp-3 text-[20px] leading-[1.02] tracking-[0.03em] text-white sm:text-[22px]"}>{title}</h3>
-                            {posterMeta && <p className="mt-1 truncate text-[10px] font-medium text-white/70">{posterMeta}</p>}
                         </div>
 
                         {/* Desktop hover layer */}
@@ -118,7 +117,7 @@ function EventCard({ item, card, shape = "vertical", size = "medium", favourites
                                 onLoad={aim}
                                 pictureClass={GLIDE_ON_HOVER}
                                 shadeClass="transition-opacity duration-500 lg:group-hover/card:opacity-0"
-                                className={`p-3 ${posterMeta && artAtBottom ? "pb-8 lg:pb-3" : ""} ${saveOnPhone && reachesTopRight(art, shape, 0.7) ? "max-lg:pt-12" : ""} ${isFavourite && reachesTopRight(art, shape) ? "lg:pt-12" : ""}`}
+                                className={`p-3 ${saveOnPhone && reachesTopRight(art, shape, 0.7) ? "max-lg:pt-12" : ""} ${isFavourite && reachesTopRight(art, shape) ? "lg:pt-12" : ""}`}
                             />
                         )}
 
@@ -196,13 +195,20 @@ function EventCard({ item, card, shape = "vertical", size = "medium", favourites
                         : "bg-black/60 text-white hover:bg-black/80 lg:opacity-0 lg:group-hover/card:opacity-100"
                         }`}
                 >
-                    {isFavourite ? <GoCheck className="text-base" /> : <GoPlus className="text-base" />}
+                    {isFavourite ? <FaHeart className="text-sm" /> : <FaRegHeart className="text-sm" />}
                 </button>}
 
                 {/* Desktop: title under the poster (hidden while the hover shows it) */}
                 {!art && (
                     <div className="mt-2 hidden px-1 transition-opacity duration-300 lg:block lg:group-hover/card:opacity-0">
                         <h3 className="truncate text-xs font-semibold text-white sm:text-sm">{title}</h3>
+                    </div>
+                )}
+
+                {card && (
+                    <div className="mt-2 min-h-[2.375rem] px-1 text-[13px] leading-[1.1875rem]">
+                        <p className={`truncate ${card.next ? "font-semibold text-white" : "text-neutral-400"}`}>{nextDate}</p>
+                        <p className="truncate text-neutral-400">{underLine}</p>
                     </div>
                 )}
             </div>

@@ -60,7 +60,7 @@ export default function GroupTabs({ groups, data, tab, cardById, favourites, onT
                     ))}
                 </div>
             ) : (
-                <div className="space-y-12">
+                <div className="space-y-6 sm:space-y-10">
                     {groups.map(({ group, events }) => (
                         <CategoryRoller key={group.key} title={group.name} to={`?group=${group.key}`} items={events.map((event) => toPoster(event))} {...row} />
                     ))}

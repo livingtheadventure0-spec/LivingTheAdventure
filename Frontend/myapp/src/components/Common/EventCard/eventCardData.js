@@ -98,6 +98,7 @@ export function toCardEvent(raw, scheduleSummary) {
         difficulty: String(raw.adventure_difficulty_level || raw.trek_difficulty_level || raw.peak_difficulty_level || "").trim(),
         price: plan.price ?? null,
         next: plan.next ?? null,
+        datesKnown: Boolean(scheduleSummary?.size),
         status: statusKey(raw.state),
     };
 }

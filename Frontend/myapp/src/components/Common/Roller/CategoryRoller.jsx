@@ -29,7 +29,7 @@ const CategoryRoller = ({ title, tab, type, to, items = [], cardById, favourites
             <div
                 className="
           flex items-center justify-between
-          mb-4
+          mb-1 sm:mb-2
           px-4 sm:px-6 md:px-8
         "
             >
@@ -37,8 +37,8 @@ const CategoryRoller = ({ title, tab, type, to, items = [], cardById, favourites
                     {title}
                 </h2>
 
-                <Link to={route} aria-label={`View all: ${title}`} className="text-xs sm:text-sm font-semibold text-gray-400 hover:text-white transition">
-                    View All &gt;
+                <Link to={route} aria-label={`View all: ${title}`} className="-mr-2 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-neutral-300 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                    View all <FiChevronRight className="text-base" aria-hidden="true" />
                 </Link>
             </div>
 
@@ -47,6 +47,8 @@ const CategoryRoller = ({ title, tab, type, to, items = [], cardById, favourites
                 {/* Left Button (hidden on mobile) */}
                 <button
                     onClick={() => scroll(scrollRef, "left")}
+                    type="button"
+                    aria-label="Show earlier trips"
                     className="
             hidden md:flex
             absolute left-2 top-1/2 -translate-y-1/2 z-20
@@ -67,7 +69,7 @@ const CategoryRoller = ({ title, tab, type, to, items = [], cardById, favourites
             scroll-smooth
             scrollbar-hide
             px-4 sm:px-6 md:px-8
-            py-4
+            py-2 sm:py-4
           "
                 >
                     {items.map((item) => (
@@ -88,6 +90,8 @@ const CategoryRoller = ({ title, tab, type, to, items = [], cardById, favourites
                 {/* Right Button (hidden on mobile) */}
                 <button
                     onClick={() => scroll(scrollRef, "right")}
+                    type="button"
+                    aria-label="Show more trips"
                     className="
             hidden md:flex
             absolute right-2 top-1/2 -translate-y-1/2 z-20
