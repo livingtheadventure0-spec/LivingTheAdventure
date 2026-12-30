@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 from uuid import uuid4
 from schedule.model.model import EventSchedule
 from schedule.schema.schema import EventScheduleCreate, EventScheduleUpdate
-from schedule.seats import lock_date, seats_left, with_seats
+from schedule.seats import count_seats, lock_date, seats_left, with_seats
 
 def get_event_schedules(db: Session, skip: int = 0, limit: int = 50):
     return db.query(EventSchedule).offset(skip).limit(limit).all()
@@ -22,6 +22,7 @@ def create_event_schedule(db: Session, payload: EventScheduleCreate):
         status=payload.status,
     )
     db.add(db_schedule)
+    count_seats(db, db_schedule)
     db.commit()
     db.refresh(db_schedule)
     return db_schedule
@@ -34,6 +35,7 @@ def update_event_schedule(db: Session, db_schedule: EventSchedule, payload: Even
         data = with_seats(data, now)
     db_schedule.schedule_data = data
     db_schedule.status = payload.status
+    count_seats(db, db_schedule)  # with pickups, seats come from the bookings, not from the form
     db.commit()
     db.refresh(db_schedule)
     return db_schedule

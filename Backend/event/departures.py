@@ -14,7 +14,8 @@ from app.cache import public_cache
 from database.database import get_db
 from event.model.model import Event
 from event.service.service import serialize_event_media
-from schedule.booking_window import booking_closed
+from schedule.booking_window import booking_closed, open_pickups
+from schedule.seats import open_seats
 from schedule.model.model import EventSchedule
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -56,7 +57,7 @@ def upcoming_departures(db: Session = Depends(get_db)):
             continue
         end = _parse(basic.get("end_datetime")) or start
         capacity = data.get("capacity_pricing") or {}
-        pickups = data.get("pickups") or []
+        pickups = open_pickups(data, now)
 
         prices = [float(p.get("price_per_person") or 0) for p in pickups]
         prices = [p for p in prices if p > 0]
@@ -75,7 +76,7 @@ def upcoming_departures(db: Session = Depends(get_db)):
                 "image_webp": (m.get("webp_urls") or {}).get("cover_image_url") or (m.get("webp_urls") or {}).get("poster_horizontal_1_url"),
             }
 
-        seats = capacity.get("seats_available")
+        seats = open_seats(data)
         out.append({
             "schedule_id": str(schedule.schedule_id),
             "event_id": str(event.event_id),
@@ -92,7 +93,7 @@ def upcoming_departures(db: Session = Depends(get_db)):
             "nights_away": max((end.date() - start.date()).days, 0),
             "from_price": min(prices),
             "cities": cities,
-            "seats_available": int(seats) if isinstance(seats, (int, float)) else None,
+            "seats_available": seats,
             "max_participants": capacity.get("max_participants"),
             "group_discount": any(p.get("discounts") for p in pickups),
             **media[event.id],

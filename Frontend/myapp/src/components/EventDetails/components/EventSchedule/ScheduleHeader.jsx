@@ -27,7 +27,9 @@ function ScheduleHeader({ start, end, duration, seats }) {
                 </span>
                 <span className="flex items-center gap-2">
                     <MdOutlinePeople />{" "}
-                    {seats !== null && seats !== undefined && seats !== "" && Number(seats) <= 0
+                    {seats === null || seats === undefined || seats === ""
+                        ? "Seats Available"
+                        : Number(seats) <= 0
                         ? <span className="font-medium text-amber-200">Fully booked</span>
                         : `${seats} ${Number(seats) === 1 ? "Seat" : "Seats"} Available`}
                 </span>

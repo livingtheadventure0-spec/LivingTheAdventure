@@ -22,7 +22,7 @@ from coupons.service import check_coupon
 from part_payment.service import balance_info, partner_terms, plan_for, settings_for_event as part_settings_for_event
 from datetime import date
 
-from schedule.booking_window import CLOSED_MESSAGE, booking_closed
+from schedule.booking_window import CLOSED_MESSAGE, PICKUP_CLOSED_MESSAGE, booking_closed, pickup_closed
 from schedule.seats import take_seats
 from vendors.partner import clean_traveller, partner_for_phone
 from payment.utils.utils import (
@@ -120,21 +120,25 @@ def create_payment_order(
         raise HTTPException(status_code=400, detail=CLOSED_MESSAGE)
 
     # ---------------------------------------------------------
-    # 4. Validate capacity
-    # ---------------------------------------------------------
-
-    validate_capacity(
-        schedule_data,
-        payload.number_of_people,
-    )
-
-    # ---------------------------------------------------------
-    # 5. Find selected pickup
+    # 4. Find selected pickup
     # ---------------------------------------------------------
 
     pickup = find_pickup(
         schedule_data,
         payload.pickup_uuid,
+    )
+
+    if pickup_closed(schedule_data, pickup):
+        raise HTTPException(status_code=400, detail=PICKUP_CLOSED_MESSAGE)
+
+    # ---------------------------------------------------------
+    # 5. Validate capacity
+    # ---------------------------------------------------------
+
+    validate_capacity(
+        schedule_data,
+        payload.number_of_people,
+        pickup,
     )
 
     # ---------------------------------------------------------

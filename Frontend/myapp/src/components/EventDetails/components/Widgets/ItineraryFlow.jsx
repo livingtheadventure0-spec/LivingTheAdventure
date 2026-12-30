@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { FaChevronLeft, FaChevronRight, FaTimes, FaImages, FaExpand, FaRegStickyNote } from "react-icons/fa";
 import Photo from "../../../Common/Photo.jsx";
+import { dayLabel, dayTitle, startsNightBefore } from "../../../../utils/dayPlan.js";
 
 function formatActivity(activity) {
     if (typeof activity === "string" || typeof activity === "number") return String(activity);
@@ -266,8 +267,9 @@ function PhotoViewer({ images, index, onChange, onClose }) {
     );
 }
 
-const Itinerary = ({ itinerary, mainItinerary, note, gallery_image_urls }) => {
+const Itinerary = ({ itinerary, mainItinerary, event, gallery_image_urls }) => {
     const days = daysToShow(itinerary, mainItinerary);
+    const nightBefore = startsNightBefore(days, event, normalizeItinerary(mainItinerary));
     const galleryImages = [...new Set(
         (Array.isArray(gallery_image_urls) ? gallery_image_urls : [])
             .filter((url) => typeof url === "string" && url.trim())
@@ -278,7 +280,7 @@ const Itinerary = ({ itinerary, mainItinerary, note, gallery_image_urls }) => {
 
     const hasItineraryAndGallery = days.length > 0 && galleryImages.length > 0;
 
-    if (days.length === 0 && galleryImages.length === 0 && !note) return null;
+    if (days.length === 0 && galleryImages.length === 0) return null;
 
     return (
         <section className="bg-neutral-950 py-12 sm:py-16 lg:py-20">
@@ -292,16 +294,6 @@ const Itinerary = ({ itinerary, mainItinerary, note, gallery_image_urls }) => {
                     </p>
                 </header>
 
-                {note && (
-                    <div className="mb-8 flex gap-3 rounded-xl border border-amber-400/25 bg-amber-400/[0.08] p-4 sm:p-5">
-                        <FaRegStickyNote aria-hidden="true" className="mt-1 shrink-0 text-amber-300" />
-                        <div className="min-w-0">
-                            <h3 className="font-semibold text-amber-300">Please note</h3>
-                            <p className="mt-1 whitespace-pre-line break-words text-sm leading-6 text-neutral-200">{note}</p>
-                        </div>
-                    </div>
-                )}
-
                 <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:gap-12">
                     {days.length > 0 && (
                         <div
@@ -311,14 +303,17 @@ const Itinerary = ({ itinerary, mainItinerary, note, gallery_image_urls }) => {
                         >
                             {days.map((day, index) => {
                                 const activities = Array.isArray(day.activities) ? day.activities.map(formatActivity).filter(Boolean) : [];
-                                const title = day.title || `Day ${index + 1}`;
+                                const title = dayTitle(day.title);
+                                const isNight = nightBefore && index === 0;
                                 return (
-                                    <article key={`${day.day || index + 1}-${index}`} className="flex min-w-0 gap-4 rounded-xl border border-white/10 bg-white/[0.04] p-4 transition-colors hover:bg-white/[0.06] sm:gap-5 sm:p-5">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 bg-neutral-900 text-sm font-semibold text-white sm:h-12 sm:w-12">
-                                            {day.day || index + 1}
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <h3 className="break-words text-base font-semibold leading-snug text-white sm:text-lg">{title}</h3>
+                                    <article key={`${day.day || index + 1}-${index}`} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.04] p-4 transition-colors hover:bg-white/[0.06] sm:p-5">
+                                        <div className="min-w-0">
+                                            <h3 className="break-words text-base font-semibold leading-snug text-white sm:text-lg">
+                                                <span className={`inline-block rounded-full border px-3 py-1 text-sm leading-5 ${isNight ? "border-amber-400/30 bg-amber-400/10 text-amber-300" : "border-white/25 bg-neutral-900 text-white"}`}>
+                                                    {dayLabel(index, nightBefore, event)}
+                                                </span>
+                                                {title && <span className="mt-3 block">{title}</span>}
+                                            </h3>
                                             {day.description && <p className="mt-2 whitespace-pre-line break-words text-sm leading-6 text-neutral-300">{day.description}</p>}
                                             {activities.length > 0 && (
                                                 <ul className="mt-3 space-y-2">

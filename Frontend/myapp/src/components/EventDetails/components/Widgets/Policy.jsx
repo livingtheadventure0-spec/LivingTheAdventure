@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from "react";
+import { FaRegStickyNote } from "react-icons/fa";
 import { FiChevronDown, FiInfo, FiPackage, FiShield, FiXCircle } from "react-icons/fi";
 
 const COLLAPSED_HEIGHT = 288; // px, about 10 lines
 
 const policySections = [
+    {
+        key: "general_note",
+        title: "Please note",
+        description: "Read this first. It is about the whole trip.",
+        icon: <FaRegStickyNote aria-hidden="true" className="h-5 w-5" />,
+        important: true,
+    },
     {
         key: "things_to_carry_text",
         title: "Things to Carry",
@@ -24,7 +32,7 @@ const policySections = [
     },
 ];
 
-function PolicyCard({ title, description, icon, children }) {
+function PolicyCard({ title, description, icon, important, children }) {
     const bodyRef = useRef(null);
     const [expanded, setExpanded] = useState(false);
     const [overflows, setOverflows] = useState(false);
@@ -46,13 +54,13 @@ function PolicyCard({ title, description, icon, children }) {
     const collapsed = overflows && !expanded;
 
     return (
-        <article className="group flex h-full flex-col items-start rounded-2xl border border-white/10 bg-neutral-900/70 p-5 transition-colors duration-200 hover:border-white/20 hover:bg-neutral-900 sm:p-6">
+        <article className={`group flex h-full flex-col items-start rounded-2xl border bg-neutral-900/70 p-5 transition-colors duration-200 hover:bg-neutral-900 sm:p-6 ${important ? "border-amber-400/30 hover:border-amber-400/50" : "border-white/10 hover:border-white/20"}`}>
             <div className="mb-5 flex items-start gap-4">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-white">
+                <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${important ? "border-amber-400/30 bg-amber-400/10 text-amber-300" : "border-white/10 bg-white/[0.06] text-white"}`}>
                     {icon}
                 </div>
                 <div className="min-w-0">
-                    <h3 className="text-base font-semibold text-white sm:text-lg">{title}</h3>
+                    <h3 className={`text-base font-semibold sm:text-lg ${important ? "text-amber-300" : "text-white"}`}>{title}</h3>
                     <p className="mt-1 text-xs leading-5 text-neutral-400 sm:text-sm">{description}</p>
                 </div>
             </div>
@@ -126,12 +134,13 @@ export default function Policy({ event }) {
                 </div>
 
                 <div className={`grid grid-cols-1 items-stretch gap-4 md:gap-5 ${visibleSections.length > 1 ? "md:grid-cols-2" : ""} ${visibleSections.length === 3 ? "xl:grid-cols-3" : ""}`}>
-                    {visibleSections.map(({ key, title, description, icon }) => (
+                    {visibleSections.map(({ key, title, description, icon, important }) => (
                         <PolicyCard
                             key={key}
                             title={title}
                             description={description}
                             icon={icon}
+                            important={important}
                         >
                             {event[key]}
                         </PolicyCard>

@@ -19,7 +19,7 @@ from database.database import get_db
 from event.model.model import Event
 from event_filters.model import EventFilter
 from logs.service.service import create_user_action_log
-from schedule.booking_window import booking_closed
+from schedule.booking_window import booking_closed, open_pickups
 from schedule.model.model import EventSchedule
 from trip_groups.model import TripGroup
 from website_tabs.model import WebsiteTab
@@ -129,7 +129,7 @@ def _pickup_cities(db: Session) -> dict:
     for event_id, status, data in db.query(EventSchedule.event_id, EventSchedule.status, EventSchedule.schedule_data).all():
         if str(status or "active").lower() == "active" and not booking_closed(data):
             cities = out.setdefault(event_id, set())
-            cities.update(str(p.get("city_name") or "").strip().lower() for p in data.get("pickups") or [])
+            cities.update(str(p.get("city_name") or "").strip().lower() for p in open_pickups(data))
     return out
 
 

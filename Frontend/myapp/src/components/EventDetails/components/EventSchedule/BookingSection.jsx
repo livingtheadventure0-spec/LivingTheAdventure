@@ -23,6 +23,7 @@ import { calculateDiscount, money, partPlan } from "../utils/pricing.js";
 import { fetchPartSettings } from "../utils/payment.js";
 
 import usePayment from "../../hooks/usePayment.js";
+import { closingTime, openPickups, openSeats, pickupClosed, pickupClosesAt } from "../../../../utils/bookingWindow.js";
 import { clearDraft, readDraft } from "../../../../utils/bookingDraft.js";
 import BookingTicketPopup from "../../../BookingTicket/BookingTicketPopup.jsx";
 import SeatAlertCard from "../../../SeatAlerts/SeatAlertCard.jsx";
@@ -36,6 +37,7 @@ function BookingSection({
     user,
     navigate,
     closed = false,
+    now,
     otherDates = false,
     onSeatsChanged,
 }) {
@@ -113,23 +115,26 @@ function BookingSection({
         schedule?.schedule_data?.pickups ||
         [];
 
+    // Each pickup closes 1 hour before it leaves, also while the page is open.
+    const pickupGone = Boolean(selectedPickup) && pickupClosed(schedule?.schedule_data, selectedPickup, now);
 
-    const capacity =
-        schedule?.schedule_data
-            ?.capacity_pricing;
+    // Seats can change while the page is open, so read the chosen pickup from today's list.
+    const chosen = pickups.find((pickup) => pickup.pickup_uuid === selectedPickup?.pickup_uuid);
+    const pickupFull = chosen?.room === 0;
 
-
-    // Seats are set by the team in admin; 0 means this date is full.
-    const seatsValue = Number(capacity?.seats_available);
-    const seatsKnown = capacity?.seats_available !== null && capacity?.seats_available !== undefined && capacity?.seats_available !== "" && Number.isFinite(seatsValue);
-    const isFull = seatsKnown && seatsValue <= 0;
+    const seats = openSeats(schedule?.schedule_data, now);
+    const isFull = seats !== null && seats <= 0;
+    // A vehicle can still grow, so "room" can be more than the seats shown. No room given: no limit.
+    const seatLimit = chosen && "room" in chosen ? chosen.room ?? Infinity
+        : pickups.some((pickup) => "room" in pickup) ? Infinity
+        : seats ?? Infinity;
 
     const maxParticipants =
         Math.max(1, Math.min(
             event?.max_participants_allowed ||
             20,
 
-            seatsKnown ? seatsValue : 20,
+            seatLimit,
 
             20
         ));
@@ -320,7 +325,8 @@ function BookingSection({
 
             <PickupPoints
                 pickups={pickups}
-                eventStart={schedule?.schedule_data?.basic_details?.start_datetime}
+                scheduleData={schedule?.schedule_data}
+                now={now}
 
                 selectedPickup={
                     selectedPickup
@@ -353,6 +359,12 @@ function BookingSection({
 
                 onDecrease={
                     decreasePeople
+                }
+
+                note={
+                    Number.isInteger(chosen?.seats_left) && chosen.seats_left < numberOfPeople && !pickupFull
+                        ? "Your group is bigger than the seats left in this vehicle. You can still book: we will bring a bigger one."
+                        : ""
                 }
             />
 
@@ -488,7 +500,7 @@ function BookingSection({
                 }
 
                 disabled={
-                    !selectedPickup
+                    !selectedPickup || pickupGone || pickupFull
                 }
 
                 label={
@@ -499,6 +511,19 @@ function BookingSection({
             />
             </div>
 
+
+            {pickupGone && !paymentLoading && (
+                <p className="text-sm text-amber-200" role="alert">
+                    Booking from {selectedPickup.pickup_point} closed on {closingTime(pickupClosesAt(schedule?.schedule_data, selectedPickup))}.
+                    {openPickups(schedule?.schedule_data, now).length > 0 && " Please choose another pickup above."}
+                </p>
+            )}
+
+            {pickupFull && !pickupGone && !paymentLoading && (
+                <p className="text-sm text-amber-200" role="alert">
+                    {selectedPickup.pickup_point} is full now. Please choose another pickup above.
+                </p>
+            )}
 
             {!selectedPickup && (
 

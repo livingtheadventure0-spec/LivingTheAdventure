@@ -14,7 +14,7 @@ from html import escape
 from typing import Iterable, Optional
 
 from event.share_preview import IST, SITE_NAME, _clean, _parse_datetime, format_duration, format_inr
-from schedule.booking_window import booking_closed
+from schedule.booking_window import booking_closed, open_pickups
 from seo.texts import MAIN_PAGE_FOR_TYPE, PAGES, TYPE_LABELS
 
 SITE = "https://www.livingtheadventure.in"
@@ -42,7 +42,18 @@ def section(title: str, html: str) -> str:
     return f"<section><h2>{e(title)}</h2>{html}</section>" if html else ""
 
 
-def itinerary_html(value) -> str:
+def night_before(days: list, event) -> bool:
+    """Same rule as Frontend/myapp/src/utils/dayPlan.js: the first part can be the night pickup."""
+    if len(days) < 2:
+        return False
+    chosen = days[0].get("night_before") if isinstance(days[0], dict) else None
+    if isinstance(chosen, bool):
+        return chosen
+    count = getattr(event, "duration_days", None) or 0
+    return getattr(event, "event_type", None) not in ("trip", "peak") and count > 0 and len(days) == count + 1
+
+
+def itinerary_html(value, event=None) -> str:
     """The plan: a JSON list of days, or plain text on older events."""
     days = value
     if isinstance(value, str):
@@ -52,18 +63,20 @@ def itinerary_html(value) -> str:
             return paragraphs(value)
     if not isinstance(days, list):
         return ""
+    night = night_before(days, event)
+    word = {"trek": "trek", "adventure": "adventure", "peak": "expedition"}.get(getattr(event, "event_type", None), "trip")
     out = []
-    for number, day in enumerate(days, 1):
+    for number, day in enumerate(days, 0 if night else 1):
         if not isinstance(day, dict):
             out.append(paragraphs(day))
             continue
-        title = _clean(day.get("title"))
+        title = re.sub(r"^\((.*)\)$", r"\1", re.sub(r"^day\s*\d+\s*(?:[:\-–]\s*|(?=\()|$)", "", _clean(day.get("title")), flags=re.I))
         body = paragraphs(day.get("description"))
         note = _clean(day.get("note"))
         if note:
             body += f"<p>Note: {e(note)}</p>"
         if title or body:
-            label = f"Day {day.get('day') or number}" + (f": {title}" if title else "")
+            label = (f"Day {number}" if number else f"Night before the {word}") + (f": {title}" if title else "")
             out.append(f"<h3>{e(label)}</h3>{body}")
     return "".join(out)
 
@@ -79,7 +92,7 @@ def open_dates(schedules: Iterable, now: Optional[datetime] = None) -> list[dict
         if (status and status != "active") or not start or booking_closed(data, now):
             continue
         prices, cities = [], []
-        for pickup in data.get("pickups") or []:
+        for pickup in open_pickups(data, now):
             try:
                 price = float(pickup.get("price_per_person"))
             except (TypeError, ValueError):
@@ -171,7 +184,7 @@ def event_body(event, schedules: Iterable, more: Iterable = (), image: str = "",
         + paragraphs(getattr(event, "short_description", ""))
         + section("Event highlights", bullets(getattr(event, "highlights", None)))
         + section("Open dates and prices", bullets(dates))
-        + section("Itinerary", itinerary_html(getattr(event, "itinerary", None)))
+        + section("Itinerary", itinerary_html(getattr(event, "itinerary", None), event))
         + section("Please note", paragraphs(note))
         + section("Included", bullets(getattr(event, "included_services", None)))
         + section("Not included", bullets(getattr(event, "excluded_services", None)))

@@ -21,8 +21,8 @@ from coupons.service import coupon_amount, status_of, today_ist, uses_by_code
 from database.database import get_db
 from event.model.model import Event
 from part_payment.service import balance_info, partner_terms
-from schedule.booking_window import departure_of, is_night_before
-from schedule.seats import seats_left
+from schedule.booking_window import departure_of, is_night_before, open_pickups
+from schedule.seats import open_seats
 from trips.api import _departure_detail, _parse_dt
 from upload.s3 import private_media_url
 from upload.webp import webp_url
@@ -84,7 +84,9 @@ def _offers(db: Session, partner: Vendor) -> list[dict]:
             data = s.schedule_data or {}
             basic = data.get("basic_details") or {}
             pickups = []
-            for p in data.get("pickups") or []:
+            for p in open_pickups(data):
+                if p.get("room") == 0:
+                    continue  # its biggest vehicle is full
                 price = pickup_price(p)
                 off = coupon_amount(coupon, price) if price > 0 else 0
                 if off > 0:
@@ -92,7 +94,7 @@ def _offers(db: Session, partner: Vendor) -> list[dict]:
                         "pickup_point": p.get("pickup_point"), "city_name": p.get("city_name"),
                         "web_price": price, "price": round(price - off, 2), "saves": off,
                     })
-            left = seats_left(data)
+            left = open_seats(data)
             if pickups and (left is None or left > 0):
                 trips.append({
                     "schedule_id": str(s.schedule_id), "start_datetime": basic.get("start_datetime"),

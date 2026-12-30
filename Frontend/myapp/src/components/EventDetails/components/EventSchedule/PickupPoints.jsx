@@ -5,6 +5,7 @@ import {
 
 import DiscountList from "./DiscountList.jsx";
 import BorderBeam from "../../../ui/border-beam.jsx";
+import { closingTime, pickupClosed, pickupClosesAt } from "../../../../utils/bookingWindow.js";
 import { isNightBefore } from "../../../../utils/pickupDay.js";
 
 
@@ -24,8 +25,10 @@ function PickupPoints({
     pickups = [],
     selectedPickup,
     onSelectPickup,
-    eventStart,
+    scheduleData,
+    now,
 }) {
+    const eventStart = scheduleData?.basic_details?.start_datetime;
 
     return (
 
@@ -49,7 +52,14 @@ function PickupPoints({
 
                 {pickups.map((pickup, index) => {
 
-                    const isSelected =
+                    // Closed 1 hour before this pickup leaves; the others can still be open.
+                    const closed = pickupClosed(scheduleData, pickup, now);
+
+                    const full = !closed && pickup.room === 0;
+                    const blocked = closed || full;
+                    const seats = pickup.seats_left;
+
+                    const isSelected = !blocked &&
                         selectedPickup?.pickup_uuid ===
                         pickup.pickup_uuid;
 
@@ -58,12 +68,13 @@ function PickupPoints({
 
                         <div
                             key={pickup.pickup_uuid}
-                            onClick={() =>
+                            onClick={blocked ? undefined : () =>
                                 onSelectPickup(pickup)
                             }
+                            aria-disabled={blocked || undefined}
                             className={`
                                 relative
-                                cursor-pointer
+                                ${blocked ? "cursor-not-allowed" : "cursor-pointer"}
                                 p-6
                                 rounded-2xl
                                 border
@@ -71,7 +82,9 @@ function PickupPoints({
 
                                 ${isSelected
                                     ? "bg-white/[0.10] border-white/40"
-                                    : "bg-white/[0.04] border-white/10 hover:bg-white/[0.07]"
+                                    : blocked
+                                        ? "bg-white/[0.02] border-white/10"
+                                        : "bg-white/[0.04] border-white/10 hover:bg-white/[0.07]"
                                 }
                             `}
                         >
@@ -96,6 +109,12 @@ function PickupPoints({
                                     ({pickup.city_name})
                                 </h4>
 
+
+                                {blocked && (
+                                    <span className="shrink-0 rounded-full bg-white/10 px-2 py-1 text-xs font-medium text-gray-200">
+                                        {closed ? "Booking closed" : "Full"}
+                                    </span>
+                                )}
 
                                 {isSelected && (
                                     <span className="
@@ -150,6 +169,16 @@ function PickupPoints({
 
                             </div>
 
+
+                            {!blocked && Number.isInteger(seats) && (
+                                <p className={`mt-3 text-sm font-medium ${seats <= 5 ? "text-amber-200" : "text-emerald-300"}`}>
+                                    {seats <= 5 && "Only "}{seats} {seats === 1 ? "seat" : "seats"} left from here
+                                </p>
+                            )}
+
+                            <p className={`mt-3 text-xs ${closed ? "text-gray-400" : "text-amber-200"}`}>
+                                {closed ? "Booking closed on" : "Book before"} {closingTime(pickupClosesAt(scheduleData, pickup))}
+                            </p>
 
                             <DiscountList
                                 discounts={

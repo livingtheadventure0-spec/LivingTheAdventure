@@ -1,3 +1,4 @@
+import { dayLabel, nightLabel, startsNightBefore } from "../utils/dayPlan";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
@@ -316,7 +317,7 @@ export default function CreateEventPage() {
         const payload = {
             ...form,
             title_art: titleArtToSave(form.title_art),
-            itinerary: JSON.stringify(form.itinerary.map((day, index) => ({ day: index + 1, title: day.title.trim(), description: day.description.trim(), note: String(day.note || "").trim() })).filter((day) => day.title || day.description || day.note)),
+            itinerary: JSON.stringify(form.itinerary.map((day, index) => ({ day: index + 1, title: day.title.trim(), description: day.description.trim(), note: String(day.note || "").trim(), ...(index === 0 && typeof day.night_before === "boolean" ? { night_before: day.night_before } : {}) })).filter((day) => day.title || day.description || day.note)),
             age_requirement: Number(form.age_requirement) || 0,
             duration_days: Number(form.duration_days) || 0,
             duration_nights: Number(form.duration_nights) || 0,
@@ -381,6 +382,7 @@ export default function CreateEventPage() {
     });
     const pick = (key) => (value) => setForm((current) => ({ ...current, [key]: value }));
 
+    const nightBefore = startsNightBefore(form.itinerary, form);
     const updateDay = (index, key, value) => setForm((current) => ({
         ...current,
         itinerary: current.itinerary.map((item, i) => (i === index ? { ...item, [key]: value } : item)),
@@ -646,7 +648,7 @@ export default function CreateEventPage() {
                                     <div key={index} className="rounded-2xl border border-[#E3E8F0] bg-[#F8FAFD] p-4 md:p-5">
                                         <div className="mb-3 flex items-center justify-between">
                                             <h3 className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
-                                                <span className="rounded-full bg-[#0F3D91] px-2.5 py-0.5 text-xs text-white">Day {index + 1}</span>
+                                                <span className="rounded-full bg-[#0F3D91] px-2.5 py-0.5 text-xs text-white">{dayLabel(index, nightBefore, form)}</span>
                                             </h3>
                                             <button
                                                 type="button"
@@ -658,11 +660,20 @@ export default function CreateEventPage() {
                                             </button>
                                         </div>
                                         <div className="space-y-3">
+                                            {index === 0 && form.itinerary.length > 1 && (
+                                                <label className="flex items-start gap-3 rounded-xl border border-[#E3E8F0] bg-white px-4 py-3">
+                                                    <input type="checkbox" checked={nightBefore} onChange={(event) => updateDay(0, "night_before", event.target.checked)} className="mt-1 h-4 w-4 accent-[#1E4FB4]" />
+                                                    <span>
+                                                        <span className="block text-sm font-medium text-[#0F172A]">This part is the night before</span>
+                                                        <span className="mt-0.5 block text-xs leading-5 text-[#5B6475]">For the night pickup and travel. Customers see “{nightLabel(form)}”, and the next part is Day 1.</span>
+                                                    </span>
+                                                </label>
+                                            )}
                                             <input value={day.title} onChange={(event) => updateDay(index, "title", event.target.value)} aria-label="Day title"
                                                     placeholder="Day title, e.g. Base village to summit" className={inputClass} />
                                             <textarea value={day.description} onChange={(event) => updateDay(index, "description", event.target.value)} aria-label="Day details"
                                                     placeholder="Times, activities, meals and travel for this day…" className={textareaClass} />
-                                            <NoteInput label={`Note for day ${index + 1}`} placeholder="Carry a torch, the trek starts in the dark." value={day.note} onChange={(note) => updateDay(index, "note", note)} />
+                                            <NoteInput label={`Note for ${dayLabel(index, nightBefore, form).replace(/^[DN]/, (letter) => letter.toLowerCase())}`} placeholder="Carry a torch, the trek starts in the dark." value={day.note} onChange={(note) => updateDay(index, "note", note)} />
                                         </div>
                                     </div>
                                 ))}
@@ -674,7 +685,7 @@ export default function CreateEventPage() {
                                     + Add another day
                                 </button>
                                 <NoteInput
-                                    label="General note for the whole event"
+                                    label="General note for the whole event (shown first in “Good to know”)"
                                     placeholder="Carry your ID card. Timings can change with weather and traffic."
                                     rows={3}
                                     value={form.general_note}

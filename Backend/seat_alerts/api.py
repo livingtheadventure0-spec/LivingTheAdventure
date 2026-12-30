@@ -35,6 +35,7 @@ from payment.service.booking_email import CONTACT_EMAIL
 from payment.service.service import get_current_user
 from schedule.booking_window import CLOSED_MESSAGE, booking_closed
 from schedule.model.model import EventSchedule
+from schedule.seats import open_seats
 from seat_alerts.email import build_seat_alert_email
 from seat_alerts.model import SeatAlert
 from trips.reminders import _smtp
@@ -69,11 +70,7 @@ def _start(schedule: EventSchedule) -> Optional[datetime]:
 
 
 def seats_of(schedule: EventSchedule) -> Optional[int]:
-    seats = ((schedule.schedule_data or {}).get("capacity_pricing") or {}).get("seats_available")
-    try:
-        return int(seats) if seats is not None and seats != "" else None
-    except (TypeError, ValueError):
-        return None
+    return open_seats(schedule.schedule_data)
 
 
 def _upcoming(schedule: EventSchedule) -> bool:

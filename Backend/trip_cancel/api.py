@@ -34,9 +34,10 @@ from part_payment.service import get_settings, today_ist
 from payment.model.Booking import Booking
 from payment.model.Payment import Payment
 from payment.service.admin_actions import cancel_booking, online_parts
-from schedule.booking_window import IST, _parse, booking_closed
+from payment.utils.utils import validate_capacity
+from schedule.booking_window import IST, PICKUP_CLOSED_MESSAGE, _parse, booking_closed, open_pickups, pickup_closed
 from schedule.model.model import EventSchedule
-from schedule.seats import give_back_seats, seats_left, take_seats
+from schedule.seats import count_seats, give_back_seats, lock_date, open_seats, take_seats
 from seat_alerts.email import trip_dates
 from trip_cancel.emails import cancelled_email, moved_email
 from trip_cancel.model import TripOutcome
@@ -185,10 +186,10 @@ def one_date(schedule_id: uuid.UUID, db: Session = Depends(get_db), _: str = Dep
             {
                 "schedule_id": str(o.schedule_id),
                 "start_datetime": _basic(o).get("start_datetime"),
-                "seats": seats_left(o.schedule_data),
+                "seats": open_seats(o.schedule_data),
                 "pickups": [
-                    {"pickup_uuid": str(p.get("pickup_uuid")), "city": p.get("city_name"), "point": p.get("pickup_point"), "time": p.get("pickup_datetime")}
-                    for p in (o.schedule_data or {}).get("pickups") or [] if p.get("pickup_uuid")
+                    {"pickup_uuid": str(p.get("pickup_uuid")), "city": p.get("city_name"), "point": p.get("pickup_point"), "time": p.get("pickup_datetime"), "room": p.get("room"), "counted": "room" in p}
+                    for p in open_pickups(o.schedule_data) if p.get("pickup_uuid")
                 ],
             }
             for o in _open_dates(db, event_id, schedule_id)
@@ -331,10 +332,11 @@ def _move(db: Session, b: Booking, payload: SettleIn, title: str, when: Optional
     pickup = next((p for p in (new.schedule_data or {}).get("pickups") or [] if str(p.get("pickup_uuid")) == payload.new_pickup_uuid), None)
     if not pickup:
         raise HTTPException(status_code=400, detail="Choose a pickup point.")
-    seats = seats_left(new.schedule_data)
-    if seats is not None and seats < b.number_of_people:
-        raise HTTPException(status_code=409, detail=f"Only {seats} seats are left on that date, and this booking is for {b.number_of_people}.")
+    if pickup_closed(new.schedule_data, pickup):
+        raise HTTPException(status_code=409, detail=PICKUP_CLOSED_MESSAGE)
+    validate_capacity(new.schedule_data, b.number_of_people, pickup)
 
+    old = b.schedule_id
     give_back_seats(db, b)
     b.seats_held = None
     b.schedule_id = new.schedule_id
@@ -345,6 +347,7 @@ def _move(db: Session, b: Booking, payload: SettleIn, title: str, when: Optional
         due = start.date() - timedelta(days=get_settings(db)["due_days_before"])
         b.balance_due_by = max(due, today_ist() + timedelta(days=1))
     db.flush()
+    count_seats(db, lock_date(db, EventSchedule.schedule_id == old))  # without this booking
     take_seats(db, b)
     db.commit()
     return moved_email(_name(user), title, when, _basic(new), pickup, b.number_of_people, note)
