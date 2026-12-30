@@ -1,6 +1,6 @@
 import PolicyLayout from "../Legal/PolicyLayout";
 
-const EFFECTIVE = "April 9, 2026";
+const EFFECTIVE = "December 30, 2026";
 
 const sections = [
     {
@@ -20,37 +20,37 @@ const sections = [
         content: (
             <>
                 <p>If you wish to cancel your booking, the following schedule applies based on how far in advance the cancellation is made relative to the event start date:</p>
-                <div className="mt-4 rounded-xl overflow-hidden border border-gray-700">
+                <div className="mt-4 rounded-xl overflow-hidden border border-white/20">
                     <table className="w-full text-sm">
                         <thead>
-                            <tr className="bg-[#1e293b] border-b border-gray-700">
+                            <tr className="bg-white/[0.06] border-b border-white/20">
                                 <th className="text-left px-4 py-3 text-gray-300 font-semibold">Cancellation Period</th>
                                 <th className="text-left px-4 py-3 text-gray-300 font-semibold">Refund Amount</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-800">
-                            <tr className="bg-[#020617]/60">
-                                <td className="px-4 py-3 text-gray-400">15 or more days before event</td>
-                                <td className="px-4 py-3 text-green-400 font-medium">80% of booking amount</td>
+                        <tbody className="divide-y divide-white/10">
+                            <tr className="bg-black/30">
+                                <td className="px-4 py-3 text-gray-300">15 or more days before event</td>
+                                <td className="px-4 py-3 text-green-400 font-medium">90% of booking amount</td>
                             </tr>
-                            <tr className="bg-[#020617]/40">
-                                <td className="px-4 py-3 text-gray-400">7–14 days before event</td>
+                            <tr className="bg-black/10">
+                                <td className="px-4 py-3 text-gray-300">7–14 days before event</td>
                                 <td className="px-4 py-3 text-yellow-400 font-medium">50% of booking amount</td>
                             </tr>
-                            <tr className="bg-[#020617]/60">
-                                <td className="px-4 py-3 text-gray-400">Less than 7 days before event</td>
+                            <tr className="bg-black/30">
+                                <td className="px-4 py-3 text-gray-300">Less than 7 days before event</td>
                                 <td className="px-4 py-3 text-red-400 font-medium">No refund</td>
                             </tr>
-                            <tr className="bg-[#020617]/40">
-                                <td className="px-4 py-3 text-gray-400">No-show on event day</td>
+                            <tr className="bg-black/10">
+                                <td className="px-4 py-3 text-gray-300">No-show on event day</td>
                                 <td className="px-4 py-3 text-red-400 font-medium">No refund</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
                 <p className="mt-3 text-xs text-gray-400">
-                    * Specific events may have different cancellation policies displayed at the time of booking.
-                    Event-specific policies override the general schedule above.
+                    * This schedule is for treks and adventure activities. Tours, peak expeditions and some
+                    activities have their own cancellation policy on the trip page, and that policy applies instead.
                 </p>
             </>
         ),

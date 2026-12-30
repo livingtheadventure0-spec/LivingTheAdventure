@@ -58,7 +58,7 @@ export default function CancelRequestsPage() {
       {!data ? loading && <Loading rows={3} /> : shown.length === 0 ? (
         <Nothing title={tab === "PENDING" ? "Nobody is waiting" : "No answered requests yet"}>{tab === "PENDING" ? "When a customer asks to cancel, it shows here and you get an email." : ""}</Nothing>
       ) : <div className="space-y-4">{shown.map((r) => <RequestCard key={r.id} r={r} onDone={done} highlight={r === focused} />)}</div>}
-      <p className="mt-6 text-sm leading-relaxed text-[#5B6475]">Refund policy: 80% back when they ask 15 or more days before the trip, 50% for 7 to 14 days, nothing under 7 days. You can always choose another amount.</p>
+      <p className="mt-6 text-sm leading-relaxed text-[#5B6475]">Treks and adventures: 90% back when they ask 15 or more days before the trip, 50% for 7 to 14 days, nothing under 7 days. Tours, peak expeditions and paragliding have their own rules: check the trip page. You can always choose another amount.</p>
     </Page>
   );
 }
@@ -111,7 +111,7 @@ function RequestCard({ r, onDone, highlight }) {
 
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-[#F8FAFD] px-4 py-3 sm:grid-cols-4">
         <Fact label="Paid">{money(r.amount_paid)}</Fact>
-        <Fact label="Refund by policy">{money(r.policy_refund)}{r.policy_percent != null ? ` (${r.policy_percent}%)` : ""}</Fact>
+        <Fact label="Refund by policy">{r.policy_percent != null ? `${money(r.policy_refund)} (${r.policy_percent}%)` : "See the trip page"}</Fact>
         {r.days_before != null && <Fact label="Asked">{r.days_before <= 0 ? "On the trip day" : `${daysText(r.days_before)} before`}</Fact>}
         {r.status === "APPROVED" ? <Fact label="Refunded">{money(r.refund_amount)}</Fact> : <Fact label="Trip">{tripIn(r.days_left_now)}</Fact>}
       </dl>
@@ -138,7 +138,7 @@ function RequestCard({ r, onDone, highlight }) {
 function ApproveDialog({ r, onClose, onDone }) {
   const refundable = Number(r.refundable_now || 0);
   const policy = Math.min(Number(r.policy_refund || 0), refundable);
-  const [choice, setChoice] = useState(r.paid_online ? (policy > 0 ? "policy" : "none") : "none");
+  const [choice, setChoice] = useState(!r.paid_online ? "none" : policy > 0 ? "policy" : r.policy_percent == null ? "other" : "none");
   const [amount, setAmount] = useState(String(policy || ""));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);

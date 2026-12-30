@@ -205,7 +205,11 @@ function CancelDialog({ booking, user, onClose, onSent }) {
                                 <p className="text-xs text-gray-400">
                                     Your trip is {days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`} · you paid {money(quote.amount_paid)}
                                 </p>
-                                {refund > 0 ? (
+                                {quote.own_rules ? (
+                                    <p className="mt-1.5 text-sm leading-relaxed text-gray-200">
+                                        This trip has its own cancellation rules, shown on its trip page. Our team will check them and tell you your refund.
+                                    </p>
+                                ) : refund > 0 ? (
                                     <>
                                         <p className="mt-1.5 text-2xl font-semibold tabular-nums text-white">{money(refund)}</p>
                                         <p className="text-sm text-gray-300">back to you ({quote.policy_percent}% under our refund policy)</p>
@@ -216,7 +220,7 @@ function CancelDialog({ booking, user, onClose, onSent }) {
                                     </p>
                                 )}
                                 <p className="mt-2 text-xs text-gray-500">
-                                    80% back 15+ days before · 50% back 7–14 days before · <Link to="/refund-policy" className="text-gray-300 underline underline-offset-2 hover:text-white">Refund policy</Link>
+                                    {!quote.own_rules && "90% back 15+ days before · 50% back 7–14 days before · "}<Link to="/refund-policy" className="text-gray-300 underline underline-offset-2 hover:text-white">Refund policy</Link>
                                 </p>
                             </div>
 
