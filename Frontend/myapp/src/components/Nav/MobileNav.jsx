@@ -72,8 +72,31 @@ function MobileNav({ user, partner, onSearch }) {
         };
     }, []);
 
+    // Scrolling down slides the bar and the search button away, so they never cover the
+    // trips; scrolling up a little, or reaching the top or the end, brings them back.
+    const [away, setAway] = useState(false);
+    useEffect(() => {
+        let last = window.scrollY;
+        const onScroll = () => {
+            const now = window.scrollY;
+            const left = document.documentElement.scrollHeight - window.innerHeight - now;
+            if (now < 80 || left < 40) setAway(false);
+            else if (Math.abs(now - last) < 8) return;
+            else setAway(now > last);
+            last = now;
+        };
+        const onKeyDown = () => setAway(false);
+        window.addEventListener('scroll', onScroll, { passive: true });
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+            window.removeEventListener('scroll', onScroll);
+            document.removeEventListener('keydown', onKeyDown);
+        };
+    }, []);
+
     // Any move to another page closes the More menu.
     useEffect(() => {
+        setAway(false);
         setOpen(false);
         setTapped(null);
     }, [path]);
@@ -157,7 +180,7 @@ function MobileNav({ user, partner, onSearch }) {
                     type="button"
                     onClick={onSearch}
                     aria-label="Search adventures"
-                    className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-black/90 text-white shadow-lg shadow-black/50 outline-none backdrop-blur-md transition active:scale-95 focus-visible:ring-2 focus-visible:ring-white"
+                    className={`fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-black/90 text-white shadow-lg shadow-black/50 outline-none backdrop-blur-md transition-[translate,scale] duration-300 ease-out active:scale-95 focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none ${away ? 'translate-y-48' : 'translate-y-0'}`}
                 >
                     <FaSearch className="h-5 w-5" />
                 </button>
@@ -166,6 +189,7 @@ function MobileNav({ user, partner, onSearch }) {
             {/* LumaBar: floating glass bar, a yellow glow slides under the chosen icon. */}
             <LumaBar
                 compact={compact && !open}
+                away={away && !open}
                 items={[
                     ...barTabs.map(({ href, label, Icon }) => ({ id: href, label, icon: <Icon className="h-[22px] w-[22px]" /> })),
                     { id: 'more', label: 'More', icon: <FaThLarge className="h-[22px] w-[22px]" /> },

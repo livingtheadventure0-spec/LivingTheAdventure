@@ -25,16 +25,18 @@ interface LumaBarProps {
   onSelect: (item: LumaBarItem) => void;
   /** Smaller bar, e.g. while the page is being scrolled down. */
   compact?: boolean;
+  /** Slid off the bottom of the screen, while the visitor scrolls down. */
+  away?: boolean;
   className?: string;
 }
 
-const LumaBar = ({ items, activeId, onSelect, compact = false, className = "" }: LumaBarProps) => {
+const LumaBar = ({ items, activeId, onSelect, compact = false, away = false, className = "" }: LumaBarProps) => {
   const active = Math.max(0, items.findIndex((item) => item.id === activeId));
 
   return (
     <nav
       aria-label="Explore"
-      className={`fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 ${className}`}
+      className={`fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 transition-[translate] duration-300 ease-out motion-reduce:transition-none ${away ? "translate-y-[calc(100%+3rem)]" : "translate-y-0"} ${className}`}
     >
       <div
         className={`relative flex items-center justify-center bg-black/40 backdrop-blur-2xl rounded-full shadow-xl shadow-black/50 border border-white/15 transition-[padding,gap] duration-300 ease-out ${

@@ -9,7 +9,7 @@ import { Part, Switch } from "./tabParts";
 import { counted, inputClass } from "./tabOptions";
 import { bannerType, isShown } from "./banners";
 
-const EMPTY = { event_id: "", title: "", thumbnail_image_url: "", video_url: "", description: "", facts: "" };
+const EMPTY = { event_id: "", title: "", thumbnail_image_url: "", video_url: "", description: "", facts: "", kind: "" };
 
 /** What a trip fills in on its banner. */
 const fromTrip = (trip) => ({
@@ -17,6 +17,7 @@ const fromTrip = (trip) => ({
     thumbnail_image_url: trip.poster_horizontal_1_url || trip.cover_image_url || "",
     video_url: trip.promo_video_url || "",
     description: trip.short_description || "",
+    kind: "",
     facts: [trip.duration_days ? counted(trip.duration_days, "day") : "", trip.location].filter(Boolean).join("\n"),
 });
 
@@ -26,6 +27,7 @@ export default function BannerDialog({ banner, page, pages, nextRank, onClose, o
     const [form, setForm] = useState(() => (banner ? {
         event_id: banner.event_id || "", title: banner.title || "", thumbnail_image_url: banner.thumbnail_image_url || "",
         video_url: banner.video_url || "", description: banner.description || "", facts: (banner.details || []).join("\n"),
+        kind: (banner.genres || []).join("\n"),
     } : EMPTY));
     const [place, setPlace] = useState(page);
     const [shown, setShown] = useState(banner ? isShown(banner) : true);
@@ -63,6 +65,7 @@ export default function BannerDialog({ banner, page, pages, nextRank, onClose, o
         const payload = {
             event_id: form.event_id, title: form.title.trim(), thumbnail_image_url: form.thumbnail_image_url, video_url: form.video_url || null,
             description: form.description.trim() || null, details: form.facts.split("\n").map((line) => line.trim()).filter(Boolean),
+            genres: form.kind.split("\n").map((line) => line.trim()).filter(Boolean),
             active: shown, status: shown ? "published" : "draft",
             ...(!banner || place !== page ? { hero_type: bannerType(place), rank: nextRank(place) } : {}),
         };
@@ -128,6 +131,7 @@ export default function BannerDialog({ banner, page, pages, nextRank, onClose, o
                             </div>
                             <Part title="Text"><textarea rows={3} value={form.description} onChange={(e) => set("description")(e.target.value)} aria-label="Text" className={inputClass} /></Part>
                             <Part title="Small facts" hint="One on each line, such as 2 days."><textarea rows={3} value={form.facts} onChange={(e) => set("facts")(e.target.value)} aria-label="Small facts" className={inputClass} /></Part>
+                            <Part title="Line above the button" hint="Such as High Endurance Trek. One on each line."><textarea rows={2} value={form.kind} onChange={(e) => set("kind")(e.target.value)} aria-label="Line above the button" className={inputClass} /></Part>
                         </div>
                     )}
                 </div>

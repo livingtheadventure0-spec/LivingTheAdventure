@@ -209,7 +209,7 @@ const Footer = () => {
                             </span>
 
                             <span className="min-w-0">
-                                <span className="block text-[11px] uppercase tracking-wider text-gray-500">
+                                <span className="block text-xs text-gray-400">
                                     Call us directly
                                 </span>
                                 <span className="mt-0.5 block break-words text-base font-semibold text-white">
@@ -231,7 +231,7 @@ const Footer = () => {
                             </span>
 
                             <span className="min-w-0">
-                                <span className="block text-[11px] uppercase tracking-wider text-gray-500">
+                                <span className="block text-xs text-gray-400">
                                     WhatsApp us
                                 </span>
                                 <span className="mt-0.5 block text-base font-semibold text-white">
@@ -250,7 +250,7 @@ const Footer = () => {
                             </span>
 
                             <span className="min-w-0">
-                                <span className="block text-[11px] uppercase tracking-wider text-gray-500">
+                                <span className="block text-xs text-gray-400">
                                     Email us
                                 </span>
                                 <span className="mt-0.5 block break-words text-base font-semibold text-white">
@@ -271,7 +271,7 @@ const Footer = () => {
                             </span>
 
                             <span className="min-w-0">
-                                <span className="block text-[11px] uppercase tracking-wider text-gray-500">
+                                <span className="block text-xs text-gray-400">
                                     Our location
                                 </span>
 
@@ -290,7 +290,7 @@ const Footer = () => {
 
                 {/* Copyright */}
                 <div className="mt-7 flex flex-col items-center gap-3 border-t border-white/10 pt-4 text-center sm:mt-8 sm:flex-row sm:justify-between sm:text-left">
-                    <p className="text-[10px] leading-5 text-gray-500 sm:text-xs">
+                    <p className="text-xs leading-5 text-gray-400">
                         © {new Date().getFullYear()} Living The Adventure.
                         All Rights Reserved.
                     </p>

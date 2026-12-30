@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo } from "react";
-import { GoPlus, GoCheck } from "react-icons/go";
+import { FaHeart, FaRegHeart } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import Photo from "../Photo.jsx";
 import { useTitleArt } from "../useTitleArt.js";
+import { fetchScheduleSummary, peekScheduleSummary } from "../EventCard/eventCardData.js";
 
 // After this long with no mouse, touch, key or scroll, the text fades so the video can be watched.
 const IDLE_AFTER_MS = 4000;
@@ -55,6 +56,13 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
     const [idle, setIdle] = useState(false);
     const [isPhone, setIsPhone] = useState(isPhoneScreen);
     const [phoneFailed, setPhoneFailed] = useState(false);
+    const [dates, setDates] = useState(() => peekScheduleSummary() || null);
+
+    useEffect(() => {
+        let mounted = true;
+        fetchScheduleSummary().then((summary) => { if (mounted) setDates(summary); }).catch(() => {});
+        return () => { mounted = false; };
+    }, []);
 
     useEffect(() => {
         const query = window.matchMedia?.(PHONE_QUERY);
@@ -134,6 +142,9 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
     // Phones get a copy cropped to their shape; the normal photo if that one cannot be made.
     const bannerPhoto = (isPhone && !phoneFailed && activeHero.photoPhone) || activeHero.thumbnailSmall || activeHero.thumbnail;
 
+    // "Book Now" only when there is a date to book ("View trip" otherwise).
+    const noDates = Boolean(dates?.size) && !dates.get(activeHero.eventId)?.next;
+
     const isFavourite =
         favourites instanceof Set && activeHero?.eventId
             ? favourites.has(activeHero.eventId)
@@ -179,6 +190,9 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                 <div className={`absolute inset-0 z-10 bg-gradient-to-b from-black/40 via-black/50 to-black transition-opacity ${idle ? "opacity-0 duration-[1500ms]" : "opacity-100 duration-300"}`} />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-40 bg-gradient-to-b from-transparent to-black" />
 
+                {/* Darker behind the text, so it reads on any photo; lifts in cinema mode too. */}
+                <div className={`pointer-events-none absolute inset-0 z-10 bg-gradient-to-r from-black/65 via-black/35 to-transparent transition-opacity sm:to-65% ${idle ? "opacity-0 duration-[1500ms]" : "opacity-100 duration-300"}`} />
+
                 {/* Content */}
                 <div
                     className={`relative z-20 h-full flex items-center pt-14 sm:pt-0 px-4 sm:px-6 lg:px-10 origin-left transition-all ease-out ${idle
@@ -210,7 +224,7 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                         </h2>
 
                         {/* META */}
-                        <div className="flex flex-wrap gap-2 sm:gap-3 mb-2 text-gray-400 text-xs sm:text-sm capitalize">
+                        <div className="flex flex-wrap gap-2 sm:gap-3 mb-2 text-white/85 text-sm sm:text-base font-medium capitalize">
                             {(activeHero.details || []).map(d => (
                                 <span key={d}>{d}</span>
                             ))}
@@ -219,15 +233,14 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                         {/* DESCRIPTION */}
                         <p className="
               max-w-xl
-              text-sm sm:text-base md:text-lg
+              text-[15px] leading-relaxed sm:text-base md:text-lg
               mb-4 sm:mb-6
-              capitalize
             ">
                             {activeHero.description}
                         </p>
 
                         {/* GENRES */}
-                        <div className="flex flex-wrap gap-2 mb-4 sm:mb-6 md:pr-0 text-gray-300 text-xs sm:text-sm">
+                        <div className="flex flex-wrap gap-2 mb-4 sm:mb-6 md:pr-0 text-white/85 text-sm">
                             {(activeHero.genres || []).map((g, i) => (
                                 <span key={g}>
                                     {g}{i < activeHero.genres.length - 1 && " •"}
@@ -250,18 +263,22 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                                         }
                                     }}
                                     disabled={activeHero?.eventId === undefined || activeHero?.eventId === null || !String(activeHero?.eventId).trim()}
-                                    className="bg-white text-black font-bold py-2 sm:py-2.5 lg:py-3 px-5 sm:px-6 lg:px-8 rounded-lg text-sm sm:text-base transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:cursor-not-allowed disabled:opacity-60"
+                                    className="bg-white text-black font-bold min-h-11 min-w-32 py-2 sm:py-2.5 lg:py-3 px-5 sm:px-6 lg:px-8 rounded-lg text-sm sm:text-base transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:cursor-not-allowed disabled:opacity-60"
                                 >
-                                    Book Now
+                                    {noDates ? "View trip" : "Book Now"}
                                 </button>
 
                                 <button
                                     className="
                   bg-white/20 text-white
-                  p-2.5 sm:p-3
-                  rounded-xl
+                  flex min-w-11 items-center justify-center sm:p-3
+                  rounded-xl transition-colors hover:bg-white/30
+                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white
                 "
                                     type="button"
+                                    aria-pressed={isFavourite}
+                                    aria-label={isFavourite ? `Remove ${activeHero.title} from saved trips` : `Save ${activeHero.title}`}
+                                    title={isFavourite ? "Saved" : "Save this trip"}
                                     onClick={() =>
                                         onToggleFavourite &&
                                         activeHero?.eventId &&
@@ -269,9 +286,9 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                                     }
                                 >
                                     {isFavourite ? (
-                                        <GoCheck className="h-4 sm:h-5" />
+                                        <FaHeart className="h-4 w-4 sm:h-5 sm:w-5" />
                                     ) : (
-                                        <GoPlus className="h-4 sm:h-5" />
+                                        <FaRegHeart className="h-4 w-4 sm:h-5 sm:w-5" />
                                     )}
                                 </button>
                             </div>
@@ -291,7 +308,7 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                                         key={hero.id}
                                         onClick={() => changeHero(hero)}
                                         className={`
-                      w-20 h-12
+                      w-20 h-12 shrink-0
                       sm:w-24 sm:h-16
                       overflow-hidden rounded-lg
                       transition-all duration-300

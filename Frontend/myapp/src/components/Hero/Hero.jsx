@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { askLoginToSave } from "../Common/LoginToSave.jsx";
 import fetchHero, { peekHero } from "./FetchHero";
 import Spinner from "../Spinner/Spinner";
 import MainPage from "../Common/MainPage/MainPage";
@@ -101,7 +102,7 @@ function Hero({ heroType, tab, group, bannerOnly = false, fallback = null }) {
 
     const handleToggleFavourite = async (eventId) => {
         if (!user) {
-            alert("Please login to save favourites.");
+            askLoginToSave();
             return;
         }
 
