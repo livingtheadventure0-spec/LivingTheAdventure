@@ -5,6 +5,7 @@ import whiteLogo from "../assets/livinglogowhite.png";
 import { apiUrl } from "../api/config.js";
 import { isNightBefore, pickupOnEarlierDay } from "./pickupDay.js";
 import { saveFile } from "./saveFile.js";
+import { serviceList } from "./serviceList.js";
 
 const SITE_URL = "https://www.livingtheadventure.in";
 const PHONE_DISPLAY = "+91 93077 85807";
@@ -221,8 +222,8 @@ export async function downloadEventPdf(event, schedules = []) {
         })),
         note: textToBullets(event.general_note),
         highlights: toList(event.highlights),
-        included: toList(event.included_services),
-        excluded: toList(event.excluded_services),
+        included: toList(serviceList(event.included_services)),
+        excluded: toList(serviceList(event.excluded_services)),
         thingsToCarry: textToBullets(event.things_to_carry_text),
         fitness: [...textToBullets(event.fitness_requirement), event.age_requirement ? `Minimum age: ${event.age_requirement} years` : ""].filter(Boolean),
         safety: textToBullets(event.safety_guidelines_text),

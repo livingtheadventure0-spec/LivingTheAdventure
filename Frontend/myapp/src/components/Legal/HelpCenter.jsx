@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { FaChevronRight, FaChevronDown, FaChevronUp } from "react-icons/fa";
+import { FaChevronDown, FaChevronUp } from "react-icons/fa";
+import Footer from "../Footer/Footer";
+import InfoHeader from "./InfoHeader.jsx";
 
 // KEEP THE SAME as Backend/seo/help.py, which search engines are given.
 const FAQ_CATEGORIES = [
@@ -102,17 +104,17 @@ const FAQ_CATEGORIES = [
 function FAQItem({ q, a }) {
     const [open, setOpen] = useState(false);
     return (
-        <div className="border border-gray-800 rounded-lg overflow-hidden">
+        <div className="border border-white/10 rounded-lg overflow-hidden">
             <button
                 onClick={() => setOpen(!open)}
                 aria-expanded={open}
                 className="w-full flex items-center justify-between px-5 py-4 text-left text-sm font-medium text-gray-200 hover:bg-white/[0.03] transition-colors cursor-pointer"
             >
                 <span>{q}</span>
-                {open ? <FaChevronUp className="text-gray-500 text-xs shrink-0 ml-4" /> : <FaChevronDown className="text-gray-500 text-xs shrink-0 ml-4" />}
+                {open ? <FaChevronUp className="text-gray-400 text-xs shrink-0 ml-4" /> : <FaChevronDown className="text-gray-400 text-xs shrink-0 ml-4" />}
             </button>
             {/* Always on the page, only hidden while closed, so search engines can read it too. */}
-            <div hidden={!open} className="px-5 pb-5 pt-1 text-sm text-gray-400 leading-relaxed border-t border-gray-800 bg-[#020617]/40">
+            <div hidden={!open} className="px-5 pb-5 pt-1 text-sm text-gray-300 leading-relaxed border-t border-white/10 bg-black/30">
                 {a}
             </div>
         </div>
@@ -121,22 +123,13 @@ function FAQItem({ q, a }) {
 
 export default function HelpCenter() {
     return (
-        <div className="min-h-screen bg-[#0f172a] text-white">
+        <div className="min-h-screen bg-neutral-950 text-white">
 
-            {/* Hero strip */}
-            <div className="bg-black border-b border-gray-800 py-12 px-4 pl-20 sm:pl-24">
-                <div className="max-w-5xl mx-auto">
-                    <div className="flex items-center gap-2 text-xs text-gray-500 mb-4">
-                        <Link to="/" className="hover:text-gray-300 transition-colors">Home</Link>
-                        <FaChevronRight className="text-[10px]" />
-                        <span className="text-gray-400">Help Center</span>
-                    </div>
-                    <h1 className="font-bebas text-4xl sm:text-5xl tracking-widest text-white uppercase">Help Center</h1>
-                    <p className="mt-2 text-sm text-gray-400">Find answers to common questions about bookings, payments, and more.</p>
-                </div>
-            </div>
+            <InfoHeader title="Help Center">
+                <p className="mt-2 text-sm text-gray-300">Find answers to common questions about bookings, payments, and more.</p>
+            </InfoHeader>
 
-            <div className="max-w-5xl mx-auto px-4 pl-20 sm:pl-24 pr-6 sm:pr-8 py-12 pb-24 space-y-10">
+            <div className="max-w-[71.5rem] mx-auto px-4 py-10 pb-16 sm:py-12 sm:pb-24 sm:pl-24 sm:pr-6 space-y-10">
 
                 {/* Quick Links */}
                 <div className="grid sm:grid-cols-3 gap-4">
@@ -148,10 +141,10 @@ export default function HelpCenter() {
                         <Link
                             key={link.href}
                             to={link.href}
-                            className="bg-[#1e293b] border border-gray-800 rounded-xl p-5 hover:border-gray-700 transition-colors group"
+                            className="bg-white/[0.03] border border-white/10 rounded-xl p-5 hover:border-white/25 transition-colors group"
                         >
                             <p className="text-sm font-semibold text-white group-hover:text-gray-100">{link.label}</p>
-                            <p className="text-xs text-gray-500 mt-1">{link.desc}</p>
+                            <p className="text-xs text-gray-400 mt-1">{link.desc}</p>
                         </Link>
                     ))}
                 </div>
@@ -160,9 +153,9 @@ export default function HelpCenter() {
                 {FAQ_CATEGORIES.map((cat) => (
                     <div key={cat.category}>
                         <h2 className="text-base font-semibold text-white mb-4 flex items-center gap-3">
-                            <span className="h-px flex-1 bg-gray-800" />
+                            <span className="h-px flex-1 bg-white/10" />
                             {cat.category}
-                            <span className="h-px flex-1 bg-gray-800" />
+                            <span className="h-px flex-1 bg-white/10" />
                         </h2>
                         <div className="space-y-2">
                             {cat.faqs.map((faq) => (
@@ -173,9 +166,9 @@ export default function HelpCenter() {
                 ))}
 
                 {/* Still stuck */}
-                <div className="bg-[#1e293b] border border-gray-800 rounded-xl p-8 text-center">
+                <div className="bg-white/[0.03] border border-white/10 rounded-xl p-8 text-center">
                     <p className="text-white font-semibold text-lg">Still need help?</p>
-                    <p className="text-sm text-gray-400 mt-2 mb-5">Our support team is happy to assist you directly.</p>
+                    <p className="text-sm text-gray-300 mt-2 mb-5">Our support team is happy to assist you directly.</p>
                     <Link
                         to="/contact-us"
                         className="inline-block bg-white text-black rounded-lg px-6 py-2.5 text-sm font-semibold hover:bg-gray-200 transition-colors"
@@ -184,6 +177,7 @@ export default function HelpCenter() {
                     </Link>
                 </div>
             </div>
+            <Footer />
         </div>
     );
 }
