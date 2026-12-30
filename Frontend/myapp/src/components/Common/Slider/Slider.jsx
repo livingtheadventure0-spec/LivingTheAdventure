@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { FaHeart, FaRegHeart } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import Photo from "../Photo.jsx";
+import Previews from "./Previews.jsx";
 import { useTitleArt } from "../useTitleArt.js";
 import { fetchScheduleSummary, peekScheduleSummary } from "../EventCard/eventCardData.js";
 
@@ -150,6 +151,10 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
             ? favourites.has(activeHero.eventId)
             : false;
 
+    const quiet = `transition-[translate,scale,opacity] ease-out motion-reduce:transition-none ${idle
+        ? "translate-y-[6vh] scale-[0.72] opacity-45 duration-[1200ms] lg:translate-y-[12vh]"
+        : "duration-300"}`;
+
     return (
         <div className="bg-black text-white">
             <section className="relative h-[max(70vh,34rem)] sm:h-[80vh] lg:h-screen w-full sm:pl-10 md:pl-0 overflow-hidden">
@@ -194,11 +199,12 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                 <div className={`pointer-events-none absolute inset-0 z-10 bg-gradient-to-r from-black/65 via-black/35 to-transparent transition-opacity sm:to-65% ${idle ? "opacity-0 duration-[1500ms]" : "opacity-100 duration-300"}`} />
 
                 {/* Content: small, at the bottom left (a little higher on laptops), so the photo or video stays free.
-                    Everything stays readable in cinema mode: only the dark layer behind lifts. */}
+                    In cinema mode it turns see-through, shrinks and moves down, but never out of the banner. */}
                 <div
                     className="relative z-20 flex h-full items-end [text-shadow:0_1px_3px_rgba(0,0,0,0.9),0_0_12px_rgba(0,0,0,0.6)] px-4 pb-5 pt-14 sm:px-6 sm:pb-[10vh] lg:px-10 lg:pb-[18vh]"
                 >
-                    <div className="container mx-auto px-0 sm:px-4 md:px-20 lg:px-24 lg:ml-16">
+                    <div className="container relative mx-auto px-0 sm:px-4 md:px-20 lg:px-24 lg:ml-16">
+                      <div className={`origin-bottom-left ${quiet}`}>
 
                         {/* TITLE */}
                         <h2 className="mb-2 text-xl font-bold uppercase sm:mb-3 sm:text-2xl lg:text-3xl">
@@ -274,37 +280,12 @@ function Slider({ heroContent = [], favourites, onToggleFavourite }) {
                                 </button>
                             </div>
 
-                            {/* Thumbnails */}
-                            <div className="flex gap-2 overflow-x-auto sm:absolute sm:bottom-0 sm:right-0 sm:overflow-visible">
-                                {heroContent.map(hero => (
-                                    <button
-                                        key={hero.id}
-                                        onClick={() => changeHero(hero)}
-                                        className={`
-                      w-20 h-12 shrink-0
-                      sm:w-[5.25rem] sm:h-14
-                      overflow-hidden rounded-lg
-                      transition-all duration-300
-                      ${activeHero.id === hero.id
-                                                ? "border-2 border-white opacity-100"
-                                                : "opacity-60 hover:opacity-100"}
-                    `}
-                                    >
-                                        <Photo
-                                            src={hero.thumbnailSmall || hero.thumbnail}
-                                            alt={hero.title}
-                                            width="96"
-                                            height="64"
-                                            sizes="(min-width: 640px) 96px, 80px"
-                                            loading="lazy"
-                                            decoding="async"
-                                            className="w-full h-full object-cover"
-                                        />
-                                    </button>
-                                ))}
-                            </div>
-
                         </div>
+                      </div>
+
+                      <div className={`mt-3 origin-bottom-right sm:absolute sm:bottom-0 sm:right-4 sm:mt-0 md:right-20 lg:right-24 ${quiet}`}>
+                        <Previews heroes={heroContent} activeId={activeHero.id} onPick={changeHero} />
+                      </div>
                     </div>
                 </div>
             </section>
