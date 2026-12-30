@@ -58,11 +58,14 @@ function EventDetail() {
     const [shareOpen, setShareOpen] = useState(false);
     const closeShare = useCallback(() => setShareOpen(false), []);
     const [pdfState, setPdfState] = useState("idle");
+    const datesForPdf = useRef({ loaded: false, dates: null });
     const handleDownloadPdf = async () => {
         if (pdfState === "loading") return;
         setPdfState("loading");
         try {
-            await downloadEventPdf(event, openDates.length ? openDates : eventSchedule);
+            // Tapped before the dates came in: wait for them, so the PDF never misses dates and prices.
+            for (let i = 0; i < 40 && !datesForPdf.current.loaded; i += 1) await new Promise((done) => setTimeout(done, 200));
+            await downloadEventPdf(event, datesForPdf.current.dates);
             sessionStorage.removeItem(PDF_RETRY_KEY);
             setPdfState("idle");
         } catch (error) {
@@ -100,6 +103,10 @@ function EventDetail() {
     // Closed dates stay visible (marked closed) until the trip starts; running trips only when nothing else is left.
     const notStarted = eventSchedules.filter((item) => !isClosed(item) || new Date(item.schedule_data.basic_details.start_datetime).getTime() > now);
     const shownDates = notStarted.length ? notStarted : eventSchedules;
+
+    useEffect(() => {
+        datesForPdf.current = { loaded: datesLoaded, dates: openDates.length ? openDates : eventSchedule };
+    });
 
     // After the reload above: make the PDF the customer asked for.
     const pdfRetryDone = useRef(false);

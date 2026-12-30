@@ -200,10 +200,11 @@ async function coverImage(urls, { width, height }) {
 async function titlePicture(urls) {
     const bitmap = await firstBitmap(urls);
     if (!bitmap) return null;
-    const fit = Math.min(340 / bitmap.width, 175 / bitmap.height);
+    // The same share of the cover as the name picture has in the website's banner.
+    const fit = Math.min(210 / bitmap.width, 84 / bitmap.height);
     const width = bitmap.width * fit;
     const height = bitmap.height * fit;
-    const sharp = Math.min(3, 1 / fit); // pixels for each point
+    const sharp = Math.min(4, 1 / fit); // pixels for each point
     const [canvas, ctx] = newCanvas(width * sharp, height * sharp);
     ctx.shadowColor = "rgba(0,0,0,0.6)";
     ctx.shadowBlur = 5 * sharp;
@@ -304,7 +305,19 @@ export async function downloadEventPdf(event, schedules = []) {
         address: BUSINESS_ADDRESS,
     };
 
-    const blob = await pdf(React.createElement(EventPdfDocument, { data })).toBlob();
+    const make = async (spacing) => {
+        let pages = 0;
+        EventPdfDocument.setSpacing(spacing);
+        const file = await pdf(React.createElement(EventPdfDocument, { data: { ...data, onPages: (count) => { pages = count; } } })).toBlob();
+        return { file, pages };
+    };
+    // A little less air between the lines, when that saves a (nearly empty) last page.
+    let best = await make("normal");
+    for (const spacing of ["tight", "tighter"]) {
+        const next = await make(spacing);
+        if (next.pages && next.pages < best.pages) best = next;
+    }
+    const blob = best.file;
     await saveFile(blob, fileNameFor(title));
     return blob;
 }
